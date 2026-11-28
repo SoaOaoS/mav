@@ -7,7 +7,7 @@
    ================================================================ */
 function currentSettingsTab() {
   const a = $("[data-stab].is-active");
-  return a ? a.dataset.stab : isOwner() && !MODEL_MANAGED ? "model" : "general";
+  return a ? a.dataset.stab : isOwner() ? "model" : "general";
 }
 function openSettingsTab(tab) {
   if (tab === "agents") tab = "helpers";
@@ -17,8 +17,6 @@ function openSettingsTab(tab) {
   }
   if (!$(`#spanel-${tab}`)) tab = "model";
   if (!isOwner()) tab = "general"; // the rest is the owner's
-  if (tab === "model" && MODEL_MANAGED) tab = "general"; // the plan's model
-  if (tab === "usage" && !feature("usage")) tab = "general";
   $$("[data-stab]").forEach((t) =>
     t.classList.toggle("is-active", t.dataset.stab === tab),
   );
@@ -38,6 +36,7 @@ function openSettingsTab(tab) {
       general: () => {
         if (!isOwner()) return;
         loadCode();
+        loadWebSearch();
         loadAdvanced();
         checkVersion();
         loadFamily();
@@ -108,6 +107,7 @@ async function loadUsage() {
   $("#budgetAmount").value = b.monthly_usd || "";
   setBudgetAction(b.action);
   $("#smallModel").value = u.small_model || "";
+  $("#routingSwitch").setAttribute("aria-checked", String(u.routing === "auto"));
   // Suggestions: the models of the provider already connected.
   try {
     const cur = ((await api.get("config/provider")).current || {});
@@ -152,6 +152,19 @@ $("#budgetSave").addEventListener("click", async () => {
     toast(ex.message, { error: true });
   }
 });
+$("#routingSwitch").addEventListener("click", async () => {
+  const sw = $("#routingSwitch");
+  if (!needLive()) return;
+  const on = sw.getAttribute("aria-checked") !== "true";
+  try {
+    await api.post("config/routing", { mode: on ? "auto" : "off" });
+    sw.setAttribute("aria-checked", String(on));
+    toast(on ? "Mav now picks the model for each message." : "Every message uses your main model.");
+  } catch (e) {
+    toast(e.message, { error: true });
+  }
+});
+
 $("#smallModelSave").addEventListener("click", async () => {
   if (!needLive()) return;
   try {
@@ -584,9 +597,35 @@ $("#agentsEditor").addEventListener("keydown", (e) => {
   }
 });
 
-/* Code and commands: Mav's code tools (the "code" connection). Self-hosted,
-   the owner turns them on knowingly; in Mav Cloud they run in the person's
-   own sandbox and are always on. */
+/* Code and commands: Mav's code tools (the "code" connection). The owner
+   turns them on knowingly; they run on this machine. */
+/* Built-in web search (the engine's websearch tool, through Exa). */
+async function loadWebSearch() {
+  if (!LIVE) return;
+  let w;
+  try {
+    w = await api.get("config/websearch");
+  } catch (_) {
+    return;
+  }
+  $("#webSearchRow").hidden = false;
+  $("#webSearchSwitch").setAttribute("aria-checked", String(!!w.enabled));
+}
+$("#webSearchSwitch").addEventListener("click", async () => {
+  const sw = $("#webSearchSwitch");
+  if (sw.disabled || !needLive()) return;
+  const on = sw.getAttribute("aria-checked") !== "true";
+  sw.disabled = true;
+  try {
+    await api.post("config/websearch", { enabled: on });
+    toast(on ? "Web search on. Mav restarts for a few seconds." : "Web search off. Mav restarts for a few seconds.");
+  } catch (ex) {
+    toast(ex.message, { error: true });
+  }
+  sw.disabled = false;
+  loadWebSearch();
+});
+
 async function loadCode() {
   if (!LIVE) return;
   let c;
@@ -598,10 +637,7 @@ async function loadCode() {
   $("#codeRow").hidden = false;
   const sw = $("#codeSwitch");
   sw.setAttribute("aria-checked", String(!!c.enabled));
-  sw.disabled = !!c.managed;
-  $("#codeText").textContent = c.managed
-    ? "On: Mav runs Python and shell commands in your own sandbox, which holds none of your keys or data."
-    : c.enabled
+  $("#codeText").textContent = c.enabled
       ? `On: Mav runs Python and shell commands on this machine, in ${c.dir}.`
       : "Lets Mav run Python and shell commands on this machine, to compute, convert and build files for you.";
 }

@@ -154,7 +154,8 @@ class AppE2E(unittest.TestCase):
 
     def test_4_reload_keeps_the_history(self):
         page = self.page()
-        self.send(page, "remember the word pistachio")
+        # A question (a sentence starting with "remember" would go to memory).
+        self.send(page, "what rhymes with pistachio?")
         page.wait_for_function("location.hash.startsWith('#chat/')", timeout=10000)
         page.wait_for_function(
             "[...document.querySelectorAll('.bubble')].some(b => b.textContent.includes('You said'))",
@@ -171,6 +172,29 @@ class AppE2E(unittest.TestCase):
         # The question and its answer each show once after the reload.
         self.assertEqual(page.locator(".msg.me").count(), 1)
         self.assertEqual(texts.count("You said"), 1)
+
+    def test_4a_a_message_sent_while_the_app_starts_waits_for_it(self):
+        """Before the app knows it is live, a message must not get the demo's answer."""
+        context = signed_in(self.browser, self.stack)
+        self.addCleanup(context.close)
+        # Hold the first status check back, as a slow server would.
+        context.add_init_script(
+            "(() => { const f = window.fetch; window.fetch = (u, o) => String(u).includes('api/status')"
+            " ? new Promise(r => setTimeout(r, 1500)).then(() => f(u, o)) : f(u, o); })();")
+        page = context.new_page()
+        errors = watch_errors(page)
+        self.addCleanup(lambda: self.assertEqual(errors, [], "JavaScript errors on the page"))
+        page.goto(self.stack.url)
+        page.wait_for_selector("#chatInput", state="visible", timeout=10000)
+        # Enter, not a click: a click waits for the start-up screen to go.
+        page.fill("#chatInput", "what time is it in Lima?")
+        page.press("#chatInput", "Enter")
+        page.wait_for_function("location.hash.startsWith('#chat/')", timeout=10000)
+        page.wait_for_function(
+            "[...document.querySelectorAll('.bubble')].some(b => b.textContent.includes('You said'))",
+            timeout=20000)
+        self.assertEqual(page.evaluate("document.body.dataset.mode"), "live")
+        self.assertNotIn("live demo", " ".join(page.locator(".bubble").all_inner_texts()))
 
     def test_4b_a_short_window_still_reaches_the_bottom(self):
         # The new-chat screen taller than the window scrolls, from its top to

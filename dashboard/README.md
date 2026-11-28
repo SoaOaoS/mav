@@ -74,6 +74,8 @@ exactly one module:
 | `mav_chat.py` | sessions, titles, learned facts, the after-answer queue, messages, uploads |
 | `mav_stream.py` | the engine's event stream, the run registry, the streamed answer |
 | `mav_media.py` | media archive, assets and downloads, charts, Web Push |
+| `mav_router.py` | which model answers each message (fast or main), by readable rules |
+| `mav_fs.py` | atomic writes and the cross-process lock for `opencode.json` |
 | `mav_auth.py`, `mav_backup.py`, `mav_mail.py`, `mav_provider.py` | sign-in, backup/restore, mail, model providers |
 
 Modules call each other as `mav_chat.session_title(…)`, so circular imports
@@ -83,7 +85,8 @@ assigning (tests set `mav_api.JOBS_FILE`), because it forwards to the owner.
 The front-end is plain classic scripts in `assets/js/`, loaded in order by
 `index.html` and sharing one global scope: `util`, `state`, `chat`, `stream`,
 `markdown`, `routines`, `watch`, `settings`, `connections`, `notify`,
-`search`, then `app` (start-up, demo, PWA). No bundler.
+`search`, `ideas`, `desk` (Today and the intent bar), then `app` (start-up,
+demo, PWA). No bundler.
 
 - Chats are opencode sessions titled `dash: …`; their helper, pin and title
   lock live in `BOT_DIR/dash_sessions.json`.
@@ -125,7 +128,14 @@ The front-end is plain classic scripts in `assets/js/`, loaded in order by
 | GET      | `/api/stream?prompt=&session=&agent=`                                                | **SSE** answer (`start`, `delta`, `reset`, `tool`, `done`, `error`); `&from=N` resumes |
 | GET      | `/api/sessions`, `/api/session?id=`                                                  | chats, one chat's messages (one per turn; `running` = answer in progress) |
 | POST     | `/api/session/new` · `rename` · `delete` · `abort` · `summary` · `agent` · `pin`     | chat actions                                                                     |
-| GET      | `/api/session/export?id=`                                                            | Markdown export                                                                  |
+| GET      | `/api/session/export?id=` · `/api/sessions/export`                                   | Markdown export of one chat · every chat in a zip                                |
+| POST     | `/api/session/revert` (`{id, message?}`)                                             | take back a question and what follows (regenerate, edit); returns its text       |
+| POST     | `/api/session/fork` (`{id, message?}`)                                               | a new chat copied from this one, up to that answer                               |
+| POST     | `/api/session/compact` · `/api/session/model` (`{id, model}`)                        | summarise a long chat (engine compaction) · a model for this chat only           |
+| GET      | `/api/models`                                                                        | models of the configured provider, for a chat's own model                        |
+| GET/POST | `/api/config/websearch` (`{enabled}`)                                                | built-in web search (opencode's websearch tool through Exa, off by default)     |
+| GET/POST | `/api/config/routing` (`{mode: auto|off}`)                                           | pick the model for each message (needs a background model)                      |
+| GET      | `/api/metrics`                                                                       | Prometheus text: engine and database up, running answers, routines, cost         |
 | GET      | `/api/agents`                                                                        | helpers with descriptions, and the default                                       |
 | GET/POST | `/api/jobs`, `/api/job/save` · `delete` · `toggle` · `run`                           | routines                                                                         |
 | GET      | `/api/job-results`                                                                   | latest report of each routine                                                    |
@@ -189,31 +199,13 @@ and `/api/hooks/*` (webhooks carry their own token). `sudo mav password` resets
 it from the machine; `MAV_AUTH=off` turns sign-in off (only behind your own
 authenticating proxy). Stored in `BOT_DIR/auth.json` (PBKDF2-SHA256).
 
-**Three versions, one app.** `MAV_EDITION` (`self`, the default; `mymav`;
-`cloudmav`, set by Mav Cloud) decides which parts the app has
-(`server/mav_edition.py`, one table). Self-hosted has everything. MyMav
-(Mav Cloud with your own key) has no family, password, backup, updates,
-advanced section, webhook or "Run code" switch: the platform does those
-(e-mail sign-in, nightly backups and export, updates, a sandbox that is always
-on). CloudMav also has no model settings, or costs and budget. Parts that
-are off are hidden (`/api/auth/state` carries `edition` and `features`)
-and their routes answer 404; in the cloud, Ollama (local) and the "Your files"
-and "Web browser" connections are not offered.
-
-**A model that comes with the plan.** `MAV_MODEL_MANAGED=1` (set by Mav Cloud
-for CloudMav) makes the model part of the plan, not a setting: the Model tab,
-the background-model setting and the welcome flow's model step are hidden, and
-`POST /api/config/provider`, `/api/config/provider/test` and
-`/api/usage/small-model` answer 403. `/api/auth/state` carries `model_managed`.
-
 **Running code.** `dashboard/tools/mav_code.py` is a stdio MCP server (the
 `code` connection): `run_python`, `run_command`, `write_file`, `read_file`,
 `list_files`, `save_to_chat` (a workspace file → `mav-files/`, shown as a
 download card) and `load_from_chat`. Self-hosted, the owner turns it on with
 `POST /api/config/code {"enabled": true}` (Settings → General): commands run on
 this machine in `MAV_CODE_DIR` (default `~/workspace/code`) with secrets
-removed from the environment. With `MAV_CODE_URL` and `MAV_CODE_TOKEN` (set by
-Mav Cloud) they run in the person's sandbox instead, and the setting is locked.
+removed from the environment.
 
 **Family accounts.** The owner can add people (Settings → General → Family;
 `/api/family/*`). Members sign in with their name; their chats, memory,

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="description" content="Mav — your personal assistant" />
+    <meta name="description" content="Mav — your open-source, self-hosted everyday assistant" />
     <title>Mav</title>
 
     <!-- Before first paint: the saved theme, and a splash safety net. -->
@@ -16,12 +16,12 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <meta
       name="theme-color"
-      content="#fafaf7"
+      content="#f6f2ea"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#0b0d10"
+      content="#0f0e0b"
       media="(prefers-color-scheme: dark)"
     />
     <link
@@ -46,7 +46,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="assets/css/style.css" />
@@ -88,7 +88,7 @@
       <div class="splash-inner">
         <span class="splash-orb"></span>
         <span class="splash-name">Mav</span>
-        <span class="splash-tag">works while you don't</span>
+        <span class="splash-tag">hand it over, get it done</span>
         <span class="splash-bar"><i></i></span>
       </div>
     </div>
@@ -106,90 +106,77 @@
 
     <div class="app">
       <!-- ============ SIDEBAR ============ -->
-      <aside class="sidebar" id="sidebar">
-        <div class="brand">
-          <div class="orb" aria-hidden="true"></div>
-          <span class="brand-name">Mav</span>
-          <button
-            class="icon-btn"
-            id="searchOpen"
-            title="Search (⌘K)"
-            aria-label="Search"
-          >
-            <i data-i="search"></i>
-          </button>
-          <button
-            class="icon-btn sidebar-close"
-            id="sidebarClose"
-            aria-label="Close menu"
-          >
-            <i data-i="x"></i>
-          </button>
-        </div>
-
-        <button class="btn btn-primary new-chat" id="newChat">
-          <i data-i="edit"></i> New chat
-          <kbd class="kbd-hint">⌥N</kbd>
-        </button>
-
-        <nav class="nav" aria-label="Main">
-          <button class="nav-item" data-view="ideas">
-            <i data-i="sparkle"></i> Ideas
-          </button>
-          <button class="nav-item" data-view="routines">
-            <i data-i="bolt"></i> Routines
-            <span class="nav-count" id="navRoutinesCount"></span>
-          </button>
-          <button class="nav-item" data-view="memory">
-            <i data-i="brain"></i> Memory
-          </button>
-          <button class="nav-item" data-view="settings">
-            <i data-i="settings"></i> Settings
-          </button>
-        </nav>
-
-        <div class="recents">
-          <div class="recents-head">
-            <span>Chats</span>
-            <input
-              type="search"
-              id="convFilter"
-              placeholder="Filter"
-              aria-label="Filter chats"
-            />
-          </div>
-          <div class="conv-list" id="convList"></div>
-        </div>
-
-        <div class="demo-banner" id="demoBanner" hidden>
-          <span class="demo-dot"></span>
-          <span>Live demo with sample data — nothing leaves your browser.</span>
-          <a href="https://github.com/SoaOaoS/mav#install" target="_blank" rel="noopener">Install Mav</a>
-        </div>
-
-
-        <button class="update-pill f-updates" id="updatePill" hidden>
-          <i data-i="download"></i>
-          <span id="updatePillText">Update available</span>
-        </button>
-
-        <div class="side-foot">
-          <button
-            class="engine-chip"
-            id="engineChip"
-            title="Assistant status and model"
-          >
-            <span class="dot" id="engineChipDot"></span>
-            <span class="engine-chip-text" id="engineChipText"
-              >connecting…</span
-            >
-          </button>
-          <div class="side-tools">
-            <button class="icon-btn" id="notifyToggle" title="Notifications">
+      <aside class="sidebar" id="sidebar" aria-label="Navigation">
+        <!-- The rail: where you go -->
+        <div class="rail">
+          <span class="orb rail-brand" aria-hidden="true"></span>
+          <nav class="nav" aria-label="Main">
+            <button class="nav-item" data-view="chat" title="Chats">
+              <i data-i="chat"></i><span>Chats</span>
+            </button>
+            <button class="nav-item" data-view="ideas" title="Ideas">
+              <i data-i="sparkle"></i><span>Ideas</span>
+            </button>
+            <button class="nav-item" data-view="routines" title="Routines">
+              <i data-i="bolt"></i><span>Routines</span>
+              <span class="nav-count" id="navRoutinesCount"></span>
+            </button>
+            <button class="nav-item" data-view="memory" title="Memory">
+              <i data-i="brain"></i><span>Memory</span>
+            </button>
+            <button class="nav-item" data-view="settings" title="Settings">
+              <i data-i="settings"></i><span>Settings</span>
+            </button>
+          </nav>
+          <div class="rail-foot side-tools">
+            <button class="icon-btn" id="notifyToggle" title="Notifications" aria-label="Notifications">
               <i data-i="bell"></i>
             </button>
-            <button class="icon-btn" id="themeToggle" title="Theme">
+            <button class="icon-btn" id="themeToggle" title="Theme" aria-label="Theme">
               <i data-i="moon"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- The panel: your chats -->
+        <div class="panel">
+          <div class="brand">
+            <span class="brand-name">Mav</span>
+            <button class="icon-btn" id="searchOpen" title="Search (⌘K)" aria-label="Search">
+              <i data-i="search"></i>
+            </button>
+            <button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close menu">
+              <i data-i="x"></i>
+            </button>
+          </div>
+
+          <button class="btn btn-primary new-chat" id="newChat">
+            <i data-i="edit"></i> New chat
+            <kbd class="kbd-hint">⌥N</kbd>
+          </button>
+
+          <div class="recents">
+            <div class="recents-head">
+              <input type="search" id="convFilter" placeholder="Filter chats" aria-label="Filter chats" />
+            </div>
+            <div class="conv-list" id="convList"></div>
+          </div>
+
+          <div class="demo-banner" id="demoBanner" hidden>
+            <span class="demo-dot"></span>
+            <span>Live demo with sample data — nothing leaves your browser.</span>
+            <a href="https://github.com/SoaOaoS/mav#install" target="_blank" rel="noopener">Install Mav</a>
+          </div>
+
+          <button class="update-pill" id="updatePill" hidden>
+            <i data-i="download"></i>
+            <span id="updatePillText">Update available</span>
+          </button>
+
+          <div class="side-foot">
+            <button class="engine-chip" id="engineChip" title="Assistant status and model">
+              <span class="dot" id="engineChipDot"></span>
+              <span class="engine-chip-text" id="engineChipText">connecting…</span>
             </button>
           </div>
         </div>
@@ -227,6 +214,9 @@
                 <div class="menu" id="chatMenu" role="menu" hidden>
                   <button role="menuitem" id="pinBtn"><i data-i="pin"></i><span>Pin</span></button>
                   <button role="menuitem" id="summaryBtn"><i data-i="sparkle"></i><span>Summarise</span></button>
+                  <button role="menuitem" id="modelBtn"><i data-i="cpu"></i><span>Model for this chat</span></button>
+                  <button role="menuitem" id="forkBtn"><i data-i="branch"></i><span>Copy to a new chat</span></button>
+                  <button role="menuitem" id="compactBtn"><i data-i="compress"></i><span>Compact</span></button>
                   <button role="menuitem" id="exportBtn"><i data-i="download"></i><span>Download</span></button>
                   <button role="menuitem" class="danger" id="deleteChatBtn"><i data-i="trash"></i><span>Delete</span></button>
                 </div>
@@ -258,9 +248,10 @@
                 <textarea
                   id="chatInput"
                   rows="1"
-                  placeholder="Ask Mav anything — type / for shortcuts"
+                  placeholder="Ask, delegate, schedule, watch or remember — Mav picks the form"
                   aria-label="Message"
                 ></textarea>
+                <div class="intent" id="intentForms" role="radiogroup" aria-label="What Mav does with it"></div>
                 <div class="composer-bar">
                   <label class="icon-btn" title="Attach a file">
                     <i data-i="paperclip"></i>
@@ -301,12 +292,13 @@
                   </button>
                 </div>
               </form>
+              <p class="intent-why" id="intentWhy" aria-live="polite"></p>
               <p class="composer-foot">
                 Mav can make mistakes. Check important information.
               </p>
             </div>
 
-            <!-- Shown only on the new-chat screen -->
+            <!-- Today: shown on the new-chat screen -->
             <div class="below" id="below">
               <div class="suggest" id="suggestions">
                 <button class="chip chip-accent" data-brief="1">
@@ -324,18 +316,32 @@
                 >
                   <i data-i="edit"></i> Draft a message
                 </button>
-                <button class="chip chip-accent" data-goto="ideas">
+                <button class="chip" data-goto="ideas">
                   <i data-i="sparkle"></i> More ideas
                 </button>
               </div>
-              <section class="inbox" id="inboxWrap" hidden>
-                <div class="inbox-head">
-                  <h2>For you</h2>
-                  <button class="link" data-goto="routines">Routines</button>
-                </div>
-                <p class="inbox-sum" id="inboxSum" hidden></p>
-                <ul class="inbox-list" id="inbox"></ul>
-              </section>
+              <div class="desk" id="desk">
+                <section class="desk-sec is-needs" id="deskNeeds" hidden>
+                  <header class="desk-head"><h2>Needs you</h2><span class="count"></span>
+                    <button class="link" data-goto="routines:drafts">Drafts</button></header>
+                  <ul class="desk-list"></ul>
+                </section>
+                <section class="desk-sec" id="deskRunning" hidden>
+                  <header class="desk-head"><h2>In progress</h2></header>
+                  <ul class="desk-list"></ul>
+                </section>
+                <section class="desk-sec inbox" id="inboxWrap" hidden>
+                  <header class="desk-head inbox-head"><h2>Delivered</h2>
+                    <button class="link" data-goto="routines">Routines</button></header>
+                  <p class="inbox-sum" id="inboxSum" hidden></p>
+                  <ul class="inbox-list" id="inbox"></ul>
+                </section>
+                <section class="desk-sec" id="deskNext" hidden>
+                  <header class="desk-head"><h2>Coming up</h2>
+                    <button class="link" data-goto="routines">All routines</button></header>
+                  <ul class="desk-list"></ul>
+                </section>
+              </div>
             </div>
           </div>
         </section>
@@ -585,13 +591,13 @@
             </header>
 
             <div class="tabs" role="tablist">
-              <button class="tab is-active owner-only model-only f-model" data-stab="model">Model</button>
+              <button class="tab is-active owner-only" data-stab="model">Model</button>
               <button class="tab owner-only" data-stab="instructions">
                 Custom instructions
               </button>
               <button class="tab owner-only" data-stab="helpers">Helpers</button>
               <button class="tab owner-only" data-stab="connections">Connections</button>
-              <button class="tab owner-only f-usage" data-stab="usage">Usage</button>
+              <button class="tab owner-only" data-stab="usage">Usage</button>
               <button class="tab" data-stab="general">General</button>
             </div>
 
@@ -823,7 +829,7 @@
                     <button class="btn btn-primary btn-sm" id="budgetSave">Save</button>
                   </div>
                 </div>
-                <div class="setting-row model-only">
+                <div class="setting-row">
                   <div>
                     <strong>Model for background work</strong>
                     <span>Titles, memory and summaries — a small, cheap model is plenty (e.g. a "mini" or "haiku" model). Empty = your main model.</span>
@@ -833,6 +839,14 @@
                     <datalist id="smallModelList"></datalist>
                     <button class="btn btn-ghost btn-sm" id="smallModelSave">Save</button>
                   </div>
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <strong>Pick the model for each message</strong>
+                    <span>Short questions go to the model above — faster and cheaper; real work (a plan, an analysis, a file, a long letter) to your main model. Each answer says which one wrote it, and why.</span>
+                  </div>
+                  <button class="switch" id="routingSwitch" role="switch" aria-checked="false"
+                    aria-label="Pick the model for each message"></button>
                 </div>
               </div>
               <p class="hint">Costs come from your model provider's prices as reported by the engine; a local model (Ollama) costs nothing here.</p>
@@ -921,7 +935,15 @@
                     Manage
                   </button>
                 </div>
-                <div class="setting-row owner-only f-code_setting" id="codeRow" hidden>
+                <div class="setting-row owner-only" id="webSearchRow" hidden>
+                  <div>
+                    <strong>Built-in web search</strong>
+                    <span id="webSearchText">Lets the helpers search the web themselves (Exa, free, no key). Your searches go to Exa; off, they still read the pages you give them.</span>
+                  </div>
+                  <button class="switch" id="webSearchSwitch" role="switch" aria-checked="false"
+                    aria-label="Built-in web search"></button>
+                </div>
+                <div class="setting-row owner-only" id="codeRow" hidden>
                   <div>
                     <strong>Run code and commands</strong>
                     <span id="codeText">Lets Mav run Python and shell commands to compute, convert and build files for you.</span>
@@ -961,9 +983,9 @@
                   <button class="btn btn-ghost btn-sm" id="obReopen">Open</button>
                 </div>
               </div>
-              <h3 class="set-group f-backup">Account and data</h3>
-              <div class="card f-backup">
-                <div class="setting-row f-password" id="accountRow">
+              <h3 class="set-group">Account and data</h3>
+              <div class="card">
+                <div class="setting-row" id="accountRow">
                   <div>
                     <strong>Password</strong>
                     <span id="accountText">Only people with the password can open Mav.</span>
@@ -973,15 +995,22 @@
                     <button class="btn btn-ghost btn-sm" id="signOut">Sign out</button>
                   </div>
                 </div>
-                <div class="setting-row owner-only f-family" id="familyRow" hidden>
+                <div class="setting-row owner-only" id="familyRow" hidden>
                   <div>
                     <strong>Family</strong>
                     <span>Give each person their own sign-in. Their chats, memory and routines stay theirs; the model, connections and helpers stay yours.</span>
                   </div>
                   <button class="btn btn-ghost btn-sm" id="familyAdd">Add a person</button>
                 </div>
-                <div class="chan-list owner-only f-family" id="familyList" hidden></div>
-                <div class="setting-row owner-only f-backup">
+                <div class="chan-list owner-only" id="familyList" hidden></div>
+                <div class="setting-row">
+                  <div>
+                    <strong>Your chats</strong>
+                    <span>Every chat as a Markdown file, in one zip.</span>
+                  </div>
+                  <a class="btn btn-ghost btn-sm" id="chatsExport" href="/api/sessions/export" download>Export all chats</a>
+                </div>
+                <div class="setting-row owner-only">
                   <div>
                     <strong>Backup</strong>
                     <span>Memory, routines, chats, helpers and settings in one file. Restoring replaces everything.</span>
@@ -992,7 +1021,7 @@
                     <input type="file" id="backupFile" accept=".gz,.tgz,application/gzip" hidden />
                   </div>
                 </div>
-                <div class="setting-row owner-only f-updates">
+                <div class="setting-row owner-only">
                   <div>
                     <strong>Version</strong>
                     <span id="versionText">—</span>
@@ -1002,20 +1031,9 @@
                   </button>
                 </div>
               </div>
-              <h3 class="set-group cloud-only">Your account</h3>
-              <div class="card cloud-only">
-                <div class="setting-row">
-                  <div>
-                    <strong>Mav Cloud</strong>
-                    <span>Your plan, invoices and card; export everything or delete your account.</span>
-                  </div>
-                  <a class="btn btn-ghost btn-sm" href="/account">Open my account</a>
-                </div>
-              </div>
-
-              <details class="card advanced owner-only f-advanced" id="advanced">
+              <details class="card advanced owner-only" id="advanced">
                 <summary>Advanced</summary>
-                <div class="setting-row owner-only f-webhook">
+                <div class="setting-row owner-only">
                   <div>
                     <strong>Webhook</strong>
                     <span>Let other services start a routine (a form, a payment, GitHub…). They need the address and its token.</span>
@@ -1096,7 +1114,7 @@
         <section class="ob-step" data-ob="1">
           <span class="splash-orb ob-orb" aria-hidden="true"></span>
           <h2 class="serif" id="obTitle">Welcome to Mav</h2>
-          <p class="ob-lead">Three quick steps and Mav is yours. First, the model it thinks with — local or in the cloud.</p>
+          <p class="ob-lead">Three quick steps and Mav is yours. First, the model it thinks with — on your machine or from a provider you choose.</p>
           <div class="ob-ready" id="obModelReady" hidden></div>
           <div id="obModelForm">
             <div class="ob-providers" id="obProviders"></div>
@@ -1224,6 +1242,7 @@
     <script src="assets/js/notify.js"></script>
     <script src="assets/js/search.js"></script>
     <script src="assets/js/ideas.js"></script>
+    <script src="assets/js/desk.js"></script>
     <script src="assets/js/app.js"></script>
   </body>
 </html>

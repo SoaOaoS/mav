@@ -24,7 +24,7 @@ const PAL_ACTIONS = [
       $("#factInput").focus();
     },
   },
-  { text: "Change the model", ico: "cpu", feature: "model", run: () => go("settings", "model") },
+  { text: "Change the model", ico: "cpu", run: () => go("settings", "model") },
   {
     text: "Custom instructions",
     ico: "edit",
@@ -50,7 +50,6 @@ const PAL_ACTIONS = [
   {
     text: "Check for updates",
     ico: "download",
-    feature: "updates",
     run: () => {
       go("settings", "general");
       checkVersion(true).then((v) => v && v.update_available && openUpdate());
@@ -62,6 +61,16 @@ const PAL_ACTIONS = [
     run: () => $("#themeToggle").click(),
   },
   { text: "Keyboard shortcuts", ico: "key", run: () => showHelp() },
+  { text: "Model for this chat", ico: "cpu", run: () => $("#modelBtn").click() },
+  { text: "Copy this chat to a new one", ico: "branch", run: () => forkChat(null) },
+  { text: "Compact this chat", ico: "compress", run: () => $("#compactBtn").click() },
+  {
+    text: "Export all chats",
+    ico: "download",
+    run: () => {
+      if (needLive()) location.href = "/api/sessions/export";
+    },
+  },
   { text: "Routines", ico: "arrow", run: () => go("routines") },
   { text: "Memory", ico: "arrow", run: () => go("memory") },
   { text: "Settings", ico: "arrow", run: () => go("settings") },
@@ -103,7 +112,7 @@ function renderPalette(q) {
         run: () => newChat(a),
       }),
     );
-  PAL_ACTIONS.filter((a) => !(a.feature && !feature(a.feature)) && !(a.feature === "model" && MODEL_MANAGED) && (!q || a.text.toLowerCase().includes(ql))).forEach(
+  PAL_ACTIONS.filter((a) => !q || a.text.toLowerCase().includes(ql)).forEach(
     (a) => items.push({ group: "Actions", ...a }),
   );
   palItems = items;

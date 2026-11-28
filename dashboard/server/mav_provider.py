@@ -32,6 +32,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import mav_fs
+
 # id -> preset. `native` providers are built into opencode: we only set the
 # model and the key env var. The others are declared as OpenAI-compatible.
 PRESETS: dict[str, dict] = {
@@ -55,7 +57,6 @@ PRESETS: dict[str, dict] = {
     },
     "ollama": {
         "label": "Ollama (local)",
-        "self_only": True,  # on this machine: unreachable from Mav Cloud
         "hint": "Models running on your own machine or LAN. No key needed.",
         "native": False,
         "env": "OLLAMA_API_KEY",
@@ -127,10 +128,7 @@ def _write_private(path: Path, text: str) -> None:
     they land in 0644, readable by every local user; we always clamp to 0600
     instead of preserving whatever mode the file happened to have.
     """
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text)
-    os.chmod(tmp, 0o600)
-    tmp.replace(path)
+    mav_fs.atomic_write(path, text, mode=0o600)
 
 
 def set_env(path: Path, values: dict) -> None:
@@ -279,6 +277,11 @@ def _tune(cfg: dict) -> bool:
 
 
 def tune(config_dir: Path) -> bool:
+    with mav_fs.locked(Path(config_dir) / "opencode.json"):
+        return _tune_file(config_dir)
+
+
+def _tune_file(config_dir: Path) -> bool:
     """Bring an existing install to the fast-answer defaults (once). True if
     the engine's config changed, so the engine must restart to take it up."""
     cfg_path = Path(config_dir) / "opencode.json"
@@ -304,6 +307,11 @@ def apply(
     name: str = "",
 ) -> dict:
     """Write the provider config. `api_key=None` keeps the existing key."""
+    with mav_fs.locked(Path(config_dir) / "opencode.json"):
+        return _apply(config_dir, env_server, pid, model, base_url, api_key, env_files, name)
+
+
+def _apply(config_dir, env_server, pid, model, base_url, api_key, env_files, name) -> dict:
     pid = (pid or "").strip().lower()
     model = (model or "").strip()
     # "anthropic/claude-…" as well as "claude-…": the provider is given apart.
@@ -336,8 +344,8 @@ def apply(
         if base_url and base_url.rstrip("/") != preset["base"].rstrip("/"):
             blk = blocks.setdefault(pid, {})
             blk.setdefault("options", {})["baseURL"] = base_url
-            # Behind another endpoint (Mav Cloud's proxy), the model may be
-            # newer than the engine's catalogue: declare it.
+            # Behind another endpoint (a proxy such as LiteLLM), the model
+            # may be newer than the engine's catalogue: declare it.
             blk.setdefault("models", {}).setdefault(model, {"name": model})
     else:
         base = base_url or preset["base"]

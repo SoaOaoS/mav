@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generates Mav's PWA icons (brand v3 mark) as PNG, no external dependency.
+"""Generates Mav's PWA icons as PNG, no external dependency.
 
-The mark: a flat emerald disc and an amber dot that cuts a notch into it,
-on a midnight tile. Same geometry as icons/favicon.svg.
+The mark: an ember pebble (a superellipse) with a seed of light, on a night
+tile. Same geometry as icons/favicon.svg.
 
 Usage: python3 make_icons.py
 Writes to icons/: 192, 512, 512-maskable, apple-touch (180).
@@ -16,15 +16,15 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "icons"
 OUT.mkdir(exist_ok=True)
 
-TILE = (14, 17, 22)          # midnight
-EMERALD = (52, 211, 157)
-AMBER = (245, 176, 79)
+TILE = (14, 13, 11)          # night
+EMBER = (255, 106, 61)
+CREAM = (244, 239, 228)
 SS = 4                       # supersampling per axis (anti-aliasing)
 
-# The mark in a 100x100 box: disc, dot, and the notch the dot cuts.
-DISC = (44, 56, 44)
-DOT = (82, 18, 16)
-NOTCH = 23
+# The mark in a 64x64 box: the pebble (centre, half-width, half-height,
+# exponent) and the seed (centre, radius).
+PEBBLE = (32, 34, 23, 19.5, 2.3)
+SEED = (41, 26.5, 5)
 
 
 def sample(x, y, size, maskable):
@@ -32,19 +32,20 @@ def sample(x, y, size, maskable):
     R = size / 2
     dx, dy = x - R, y - R
     if not maskable:
-        rr = size * 0.234
+        rr = size * 0.28
         qx = max(abs(dx) - (R - rr), 0)
         qy = max(abs(dy) - (R - rr), 0)
         if math.hypot(qx, qy) > rr:
             return TILE, 0.0
-    box = size * (0.56 if maskable else 0.68)
-    u = (x - (size - box) / 2) / box * 100
-    v = (y - (size - box) / 2) / box * 100
-    if math.hypot(u - DOT[0], v - DOT[1]) <= DOT[2]:
-        return AMBER, 1.0
-    if (math.hypot(u - DISC[0], v - DISC[1]) <= DISC[2]
-            and math.hypot(u - DOT[0], v - DOT[1]) > NOTCH):
-        return EMERALD, 1.0
+    scale = 64 / (size * (0.78 if maskable else 1.0))
+    off = size * (0.11 if maskable else 0.0)
+    u = (x - off) * scale
+    v = (y - off) * scale
+    if math.hypot(u - SEED[0], v - SEED[1]) <= SEED[2]:
+        return CREAM, 1.0
+    cx, cy, a, b, n = PEBBLE
+    if abs((u - cx) / a) ** n + abs((v - cy) / b) ** n <= 1:
+        return EMBER, 1.0
     return TILE, 1.0
 
 

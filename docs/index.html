@@ -1,646 +1,326 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mav — ChatGPT answers. Mav takes care of it.</title>
+    <title>Mav — l'assistant à qui l'on confie les choses</title>
     <meta
       name="description"
-      content="Mav is the AI assistant that does things for you: it checks, reminds, compares and prepares, every day, and only speaks up when it matters. Say it in your own words — nothing to learn, nothing to install."
+      content="Mav est un assistant libre qui tourne chez vous. Vous lui confiez une chose une fois : il répond, s'en occupe en arrière-plan, la refait chaque semaine, la surveille ou la retient. Open source, MIT, sans compte ni télémétrie."
     />
-    <meta property="og:title" content="Mav — ChatGPT answers. Mav takes care of it." />
-    <meta
-      property="og:description"
-      content="An AI assistant for everyone that gets things done while you live your life: price alerts, weekly plans, spreadsheets from your statements, a briefing every morning. Ready in a minute."
-    />
+    <meta property="og:title" content="Mav — l'assistant à qui l'on confie les choses" />
+    <meta property="og:description" content="Libre, auto-hébergé, avec le modèle de votre choix. Il répond, délègue, surveille, retient — et ne revient vers vous que quand ça compte." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://getmav.dev/assets/video/mav-promo-poster.jpg" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#fafaf7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)" />
+    <meta property="og:image" content="https://getmav.dev/assets/screenshots/today.png" />
+    <meta name="theme-color" content="#0f0e0b" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
-    <script>
-      try {
-        var t = localStorage.getItem("mav-theme");
-        if (t) document.documentElement.dataset.theme = t;
-      } catch (e) {}
-      document.documentElement.classList.add("js");
-    </script>
   </head>
   <body>
-    <div class="progress" id="progress" aria-hidden="true"></div>
+    <a class="skip" href="#formes">Aller au contenu</a>
 
-    <!-- ============ NAV ============ -->
-    <header class="nav" id="nav">
+    <header class="nav">
       <div class="wrap">
-        <a class="brand" href="./" aria-label="Mav home"><span class="mark"></span>Mav</a>
-        <nav class="nav-links" id="navLinks">
-          <a href="#tasks">What it does</a>
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
-          <a href="#cloud">Pricing</a>
-          <a href="#install">Self-host</a>
-          <a href="docs.html">Docs</a>
-          <a href="demo/">Live demo</a>
+        <a class="brand" href="./" aria-label="Mav, accueil">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M58 34 C58 50 46 54 32 54 C18 54 6 50 6 34 C6 18 18 14 32 14 C46 14 58 18 58 34 Z" fill="#ff6a3d"/><circle cx="41" cy="26.5" r="5" fill="#f4efe4"/></svg>
+          mav
+        </a>
+        <nav class="nav-links" id="navLinks" aria-label="Sections">
+          <a href="#formes">Comment ça marche</a>
+          <a href="#journee">Une journée</a>
+          <a href="#fiche">Fiche technique</a>
+          <a href="docs.html">Documentation</a>
+          <a href="demo/">Démo</a>
+          <a href="https://github.com/SoaOaoS/mav" rel="noopener">GitHub</a>
         </nav>
-        <div class="nav-end">
-          <button class="icon-btn theme-btn" data-theme-toggle aria-label="Switch light or dark theme">
-            <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
-            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-          </button>
-          <a class="gh-star" href="https://github.com/SoaOaoS/mav" target="_blank" rel="noopener">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>
-            <span>Star</span><b data-stars></b>
-          </a>
-          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-          </button>
-        </div>
+        <a class="btn sm ember" href="#installer">Installer</a>
+        <button class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h16M4 16h16" /></svg>
+        </button>
       </div>
     </header>
 
     <main>
-      <!-- ============ HERO ============ -->
-      <section class="hero">
-        <div class="hero-bg" aria-hidden="true">
-          <div class="grid"></div>
-          <span class="glow g1"></span><span class="glow g2"></span>
-        </div>
+      <!-- Ouverture -->
+      <section class="opening">
+        <canvas class="field" id="field" aria-hidden="true"></canvas>
         <div class="wrap">
-          <div class="hero-copy">
-            <a class="pill" id="versionPill" href="#cloud" data-reveal
-              ><b>Soon</b> Mav Cloud: your own Mav, nothing to install →</a
-            >
-            <h1 class="split" data-split>ChatGPT answers. <em>Mav takes care of it.</em></h1>
-            <p class="lede" data-reveal style="--i: 3">
-              Tell it once, in your own words. Mav <strong>checks</strong>,
-              <strong>reminds</strong>, <strong>compares</strong> and
-              <strong>prepares</strong> things for you, every day, and only speaks up when it
-              matters. Nothing to learn.
-            </p>
-            <div class="hero-cta" data-reveal style="--i: 4">
-              <a class="btn" href="#install">
-                Get Mav, free
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
-              </a>
-              <a class="btn ghost" href="#tasks">See what it can do</a>
-              <a class="btn ghost" href="demo/">Try the live demo</a>
-              <a class="btn ghost" href="#film">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
-                Watch the film
-              </a>
+          <p class="kicker mono">
+            <span>Logiciel libre · MIT</span><span>Chez vous, sans compte</span><span>Le modèle de votre choix</span>
+          </p>
+          <h1>Confiez-le <em>à Mav.</em></h1>
+          <p class="lede">
+            Un assistant qui tourne sur votre machine. Vous lui dites une chose une fois :
+            il <strong>répond</strong>, s'en <strong>occupe</strong> en arrière-plan, la
+            <strong>refait</strong> chaque semaine, la <strong>surveille</strong> ou la
+            <strong>retient</strong>. Et il ne revient vers vous que quand ça compte.
+          </p>
+          <div class="actions">
+            <div class="cmd">
+              <code><b>curl</b> -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash</code>
+              <button type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash">Copier</button>
             </div>
-            <ul class="hero-points" data-reveal style="--i: 5">
-              <li>Free and open source</li>
-              <li>Private, on your own machine</li>
-              <li>Mav Cloud coming soon</li>
+            <a class="btn" href="demo/">Essayer la démo</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 01 -->
+      <section class="part" id="formes">
+        <div class="wrap">
+          <header class="part-head">
+            <span class="part-num mono">01 — Comment ça marche</span>
+            <h2>Une phrase. <em>Cinq façons</em> de la confier.</h2>
+            <p>
+              Les assistants habituels transforment tout en conversation. Mav lit ce que vous
+              écrivez, en devine la forme et vous la montre avant d'agir. Un clic suffit pour
+              la corriger. Seules les vraies questions ouvrent une conversation.
+            </p>
+          </header>
+          <div class="forms">
+            <div class="bar" id="demoBar" aria-hidden="true">
+              <div class="bar-text"></div>
+              <div class="bar-chips">
+                <span data-form="ask">Demander</span><span data-form="task">Déléguer</span><span data-form="routine">Chaque…</span><span data-form="watch">Surveiller</span><span data-form="remember">Retenir</span>
+              </div>
+              <p class="bar-why mono"></p>
+            </div>
+            <ul class="form-list">
+              <li data-form="ask">
+                <h3>Demander<small>Une réponse, maintenant</small></h3>
+                <p class="say">« Combien de temps de train entre Lyon et Turin ? »</p>
+                <p class="does">Mav répond dans une conversation, cherche sur le web si vous l'avez activé, et vous montre chaque étape : les pages lues, les outils utilisés, le temps passé.</p>
+              </li>
+              <li data-form="task">
+                <h3>Déléguer<small>Un travail, en arrière-plan</small></h3>
+                <p class="say">« Compare les vélos électriques à moins de 2 000 € et fais-moi un tableau. »</p>
+                <p class="does">Pas d'attente devant l'écran. La tâche apparaît dans « En cours », le résultat arrive dans « Livré » avec une notification, et vous pouvez en discuter ensuite.</p>
+              </li>
+              <li data-form="routine">
+                <h3>Chaque…<small>Une routine</small></h3>
+                <p class="say">« Chaque vendredi à 18 h, rappelle-moi d'arroser les plantes. »</p>
+                <p class="does">Le formulaire s'ouvre déjà rempli : quoi, quand, avec quelle aide. Une routine peut être conditionnelle (« seulement s'il pleut ») et a sa propre conversation.</p>
+              </li>
+              <li data-form="watch">
+                <h3>Surveiller<small>Une alerte, au bon moment</small></h3>
+                <p class="say">« Préviens-moi quand ce téléviseur passe sous 400 €. »</p>
+                <p class="does">Une page, un prix, un flux ou un sujet d'actualité. Mav vérifie régulièrement et ne vous écrit que si quelque chose a vraiment changé.</p>
+              </li>
+              <li data-form="remember">
+                <h3>Retenir<small>Un fait sur vous</small></h3>
+                <p class="say">« Retiens que j'habite à Lyon jusqu'en juin, puis à Nantes. »</p>
+                <p class="does">Directement en mémoire, sans conversation. Mav s'en sert dans les échanges suivants, le corrige quand ça change, et vous pouvez tout relire ou effacer.</p>
+              </li>
             </ul>
           </div>
+        </div>
+      </section>
 
-          <!-- Live product scene, scripted by site.js -->
-          <div class="stage" id="stage" aria-label="Mav at work: a scripted preview of the app">
-            <span class="float-chip c1"><i></i>Remembers what matters to you</span>
-            <span class="float-chip c2 amber"><i></i>Comes to you, only when it counts</span>
-            <div class="app" aria-hidden="true">
-              <aside class="app-side">
-                <span class="brand"><span class="mark"></span>Mav</span>
-                <span class="app-new">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                  New chat
-                </span>
-                <span class="app-lbl">Today</span>
-                <span class="app-item on"><span class="av">A</span>Subscriptions check</span>
-                <span class="app-item"><span class="av">A</span>Saturday in Lyon</span>
-                <span class="app-item"><span class="av p">P</span>Plan next week</span>
-                <span class="app-lbl">Routines</span>
-                <span class="app-item"><span class="av r">R</span>Umbrella · 7:30</span>
-                <span class="app-item"><span class="av r">R</span>Inbox · every 2 h</span>
-                <span class="app-item"><span class="av r">R</span>Flight to Lisbon</span>
-              </aside>
-              <div class="app-main">
-                <div class="push" id="scenePush">
-                  <span class="mark"></span>
-                  <div>
-                    <em>For you · Price watch</em>
-                    <strong>Paris → Lisbon dropped to 89 €</strong>
-                    <small>Was 132 € · 14–18 May, direct. Want me to hold it?</small>
+      <!-- 02 -->
+      <section class="part" id="journee">
+        <div class="wrap">
+          <header class="part-head">
+            <span class="part-num mono">02 — Une journée</span>
+            <h2>Ce que Mav fait <em>pendant que vous vivez.</em></h2>
+            <p>Un mardi ordinaire, avec trois routines, une surveillance de prix et une tâche déléguée la veille au soir.</p>
+          </header>
+          <ol class="day">
+            <li class="is-signal">
+              <time>06:52</time>
+              <h3>Parapluie</h3>
+              <p>Averses à Lyon à partir de 16 h, 80 % de risque. Mav le dit, puis se tait.</p>
+            </li>
+            <li class="is-signal">
+              <time>07:30</time>
+              <h3>Briefing</h3>
+              <p>Météo, deux rendez-vous, un brouillon à valider, une info sur la Formule 1.</p>
+            </li>
+            <li class="is-act">
+              <time>08:41</time>
+              <h3>Brouillon prêt</h3>
+              <p>Une réponse au propriétaire pour le plombier, jeudi entre 9 h et 11 h. À relire, puis envoyer.</p>
+            </li>
+            <li class="is-signal">
+              <time>12:17</time>
+              <h3>Vol en baisse</h3>
+              <p>Paris – Lisbonne du 14 mai : 89 € au lieu de 132 €, sous votre seuil de 100 €.</p>
+            </li>
+            <li class="is-act">
+              <time>15:05</time>
+              <h3>Tâche livrée</h3>
+              <p>Le comparatif des vélos : six modèles, un tableau, une recommandation argumentée.</p>
+            </li>
+            <li>
+              <time>19:00</time>
+              <h3>Récap du soir</h3>
+              <p>Les petites choses du jour, réunies en un seul message au lieu de dix.</p>
+            </li>
+          </ol>
+          <p class="day-note mono">Vous réglez le niveau : « Discret » ne dérange que pour l'urgent, « Bavard » envoie aussi les détails. Le reste attend le récap.</p>
+        </div>
+      </section>
+
+      <!-- 03 -->
+      <section class="part" id="appli">
+        <div class="wrap">
+          <header class="part-head">
+            <span class="part-num mono">03 — L'application</span>
+            <h2>Aujourd'hui, <em>sur une page.</em></h2>
+            <p>L'écran d'accueil n'est pas une boîte vide : ce qui attend votre décision, ce qui est en cours, ce qui a été livré, ce qui arrive. Sur ordinateur et sur téléphone, installable comme une application.</p>
+          </header>
+          <div class="screens">
+            <figure class="screen main">
+              <img src="assets/screenshots/today.png" alt="L'écran Aujourd'hui : la barre d'intention, deux brouillons à valider, trois rapports livrés" loading="lazy" width="1360" height="860" />
+              <figcaption class="mono"><b>Aujourd'hui</b> À décider, en cours, livré, à venir.</figcaption>
+            </figure>
+            <figure class="screen a">
+              <img src="assets/screenshots/chat.png" alt="Une réponse avec ses étapes : recherche, pages lues" loading="lazy" width="1360" height="860" />
+              <figcaption class="mono"><b>Réponse</b> Chaque étape visible, là où elle a eu lieu.</figcaption>
+            </figure>
+            <figure class="screen b">
+              <img src="assets/screenshots/routines.png" alt="La liste des routines avec leurs horaires" loading="lazy" width="1360" height="860" />
+              <figcaption class="mono"><b>Routines</b> Chacune avec sa conversation.</figcaption>
+            </figure>
+            <figure class="screen c">
+              <img src="assets/screenshots/mobile.png" alt="Mav sur un téléphone" loading="lazy" width="390" height="844" />
+              <figcaption class="mono"><b>Téléphone</b></figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 -->
+      <section class="part" id="modele">
+        <div class="wrap">
+          <header class="part-head">
+            <span class="part-num mono">04 — Le bon modèle</span>
+            <h2>Petit modèle pour les petites questions, <em>grand pour le vrai travail.</em></h2>
+            <p>Si vous l'activez, Mav choisit le modèle de chaque message selon des règles lisibles, et indique sous la réponse lequel a écrit et pourquoi. Les questions simples coûtent moins cher et arrivent plus vite.</p>
+          </header>
+          <div class="route">
+            <table>
+              <thead>
+                <tr><th>Message</th><th>Modèle</th><th>Raison affichée</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>« Quelle heure est-il à Tokyo ? »</td><td><span class="tag fast">rapide</span></td><td class="mono">a short question</td></tr>
+                <tr><td>« Traduis "merci beaucoup" en espagnol »</td><td><span class="tag fast">rapide</span></td><td class="mono">a short question</td></tr>
+                <tr><td>« Compare ces trois forfaits mobiles »</td><td><span class="tag main">principal</span></td><td class="mono">real work</td></tr>
+                <tr><td>« Que dit cette page sur les remboursements ? » + un lien</td><td><span class="tag main">principal</span></td><td class="mono">a page to read</td></tr>
+                <tr><td>« Résume ce contrat » + un PDF</td><td><span class="tag main">principal</span></td><td class="mono">a file to read</td></tr>
+              </tbody>
+            </table>
+            <p class="route-note">Fonctionne avec Anthropic, OpenAI, OpenRouter, Ollama (sur votre machine ou dans son cloud) et toute API compatible OpenAI. Une conversation peut aussi garder son propre modèle.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 -->
+      <section class="part" id="fiche">
+        <div class="wrap">
+          <header class="part-head">
+            <span class="part-num mono">05 — Fiche technique</span>
+            <h2>Ce qu'il y a <em>sous le capot.</em></h2>
+          </header>
+          <div class="spec">
+            <dl>
+              <div><dt>Licence</dt><dd>MIT. Tout le code est public, aucune fonction réservée.</dd></div>
+              <div><dt>Installation</dt><dd>Docker Compose (images amd64 et arm64) ou installeur pour Linux avec systemd : Debian 12+, Ubuntu 22.04+, Arch et dérivés, Fedora.</dd></div>
+              <div><dt>Mémoire vive</dt><dd>Environ 400 Mo au repos. <span>Moteur 258 Mo, Postgres 43 Mo, application 35 Mo, worker 29 Mo, mesurés.</span></dd></div>
+              <div><dt>Raspberry Pi</dt><dd>Pi 4 ou 5 en 64 bits, données de préférence sur SSD. Testé à chaque modification sur une machine arm64.</dd></div>
+              <div><dt>Moteur</dt><dd>opencode 1.18.35, épinglé et réglé pour un assistant : réponses diffusées mot à mot, aides spécialisées, sans les outils de programmation dont il n'a pas besoin.</dd></div>
+              <div><dt>Vos données</dt><dd>Mémoire et historique dans votre Postgres, fichiers sur votre disque, clés lisibles par le seul propriétaire. Rien ne sort, sauf ce que vous envoyez au modèle choisi.</dd></div>
+              <div><dt>Connexions</dt><dd>Plus de 60 services prêts (MCP) avec un guide pas à pas : Notion, Todoist, Linear, GitHub, Home Assistant, météo, cartes, cours de bourse…</dd></div>
+              <div><dt>Notifications</dt><dd>Web Push sur téléphone et ordinateur, ntfy, Gotify, Discord, Slack. Heures calmes respectées.</dd></div>
+              <div><dt>Plusieurs personnes</dt><dd>Comptes famille : conversations, mémoire et routines séparées ; le propriétaire garde les réglages.</dd></div>
+              <div><dt>Sauvegarde</dt><dd>Tout dans un fichier .tar.gz, restauré en un clic, y compris vers une autre machine.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- 06 -->
+      <section class="part" id="installer">
+        <div class="wrap">
+          <header class="part-head">
+            <span class="part-num mono">06 — Installer</span>
+            <h2>Chez vous en <em>trois étapes.</em></h2>
+          </header>
+          <div class="install">
+            <ol class="steps">
+              <li>
+                <div>
+                  <h3>Lancez-le</h3>
+                  <p>Avec Docker, sur n'importe quelle machine qui le fait tourner :</p>
+                  <div class="term">
+                    <div class="term-head"><span class="mono">docker</span><button class="copy" type="button" data-copy="git clone https://github.com/SoaOaoS/mav.git && cd mav && docker compose up -d">Copier</button></div>
+                    <pre><b>git clone</b> https://github.com/SoaOaoS/mav.git &amp;&amp; cd mav
+<b>docker compose up -d</b>   <i># port 8787</i></pre>
+                  </div>
+                  <p>Ou avec l'installeur, sur Linux avec systemd :</p>
+                  <div class="term">
+                    <div class="term-head"><span class="mono">installeur</span><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash">Copier</button></div>
+                    <pre><b>curl</b> -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash</pre>
                   </div>
                 </div>
-                <div class="app-msgs" id="sceneMsgs"></div>
-                <div class="composer">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10 17.4a1.7 1.7 0 0 1-2.4-2.4l8-8" /></svg>
-                  <span id="sceneInput">Ask Mav anything…</span>
-                  <b id="sceneSend"
-                    ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg
-                  ></b>
+              </li>
+              <li>
+                <div>
+                  <h3>Ouvrez l'application</h3>
+                  <p>Sur <code>http://votre-machine:8787</code>, choisissez un mot de passe. L'accueil connecte votre modèle : un fournisseur, une clé vérifiée sur le champ, un modèle choisi dans sa liste.</p>
                 </div>
-              </div>
-            </div>
-            <svg class="cursor" id="sceneCursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5 20 12l-7.2 1.6L9.4 21z" fill="#fff" stroke="#0b0d10" stroke-width="1.4" stroke-linejoin="round" /></svg>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ WHAT PEOPLE ASK ============ -->
-      <section class="marquee-block asks" aria-label="Things people ask Mav to take care of">
-        <p>Things people hand over to Mav</p>
-        <div class="marquee">
-          <div class="marquee-track">
-            <span>“Tell me when the Lisbon flight drops under 100 €”</span><span>“Every Sunday, plan my dinners and the shopping list”</span><span>“Turn my bank statement into a spreadsheet”</span><span>“Remind me what bills are due on the 1st”</span><span>“Is it going to rain? Only tell me if it is”</span><span>“Find the subscriptions I could cancel”</span><span>“New job offers for me, every morning”</span><span>“Teach me Spanish, 5 minutes a day”</span><span>“Reply to my landlord, politely but firmly”</span><span>“3 ideas for the weekend, on Fridays”</span>
-            <span aria-hidden="true">“Tell me when the Lisbon flight drops under 100 €”</span><span aria-hidden="true">“Every Sunday, plan my dinners and the shopping list”</span><span aria-hidden="true">“Turn my bank statement into a spreadsheet”</span><span aria-hidden="true">“Remind me what bills are due on the 1st”</span><span aria-hidden="true">“Is it going to rain? Only tell me if it is”</span><span aria-hidden="true">“Find the subscriptions I could cancel”</span><span aria-hidden="true">“New job offers for me, every morning”</span><span aria-hidden="true">“Teach me Spanish, 5 minutes a day”</span><span aria-hidden="true">“Reply to my landlord, politely but firmly”</span><span aria-hidden="true">“3 ideas for the weekend, on Fridays”</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ TASKS ============ -->
-      <section class="section" id="tasks">
-        <div class="wrap">
-          <header class="section-head" data-reveal>
-            <span class="eyebrow">What it does</span>
-            <h2>Just say it. <em>Mav handles the rest.</em></h2>
-            <p>No prompts to learn, no workflows to build. Pick an idea in the app, or say it your way — it becomes something Mav does for you.</p>
-          </header>
-          <div class="task-filters" role="tablist" aria-label="Kinds of tasks" id="taskFilters" data-reveal>
-            <button role="tab" aria-selected="true" data-tcat="all">Everything</button>
-            <button role="tab" aria-selected="false" data-tcat="money">Money</button>
-            <button role="tab" aria-selected="false" data-tcat="travel">Travel</button>
-            <button role="tab" aria-selected="false" data-tcat="home">Home &amp; family</button>
-            <button role="tab" aria-selected="false" data-tcat="work">Work &amp; learning</button>
-          </div>
-          <div class="tasks" id="taskGrid">
-            <article class="task" data-tcat="travel" data-reveal style="--i: 0">
-              <span class="task-ico" aria-hidden="true">✈️</span>
-              <p class="task-say">“Tell me when the Lisbon flight drops under 100 €.”</p>
-              <p class="task-does">Mav keeps checking and pings you the moment a fare clears your bar.</p>
-              <span class="task-when">Keeps watch</span>
-            </article>
-            <article class="task" data-tcat="money" data-reveal style="--i: 1">
-              <span class="task-ico" aria-hidden="true">📊</span>
-              <p class="task-say">“Here's my bank statement: sort it and make me a spreadsheet.”</p>
-              <p class="task-does">A real Excel file, every line in a category, with a chart of where the money goes.</p>
-              <span class="task-when">In a minute</span>
-            </article>
-            <article class="task" data-tcat="money" data-reveal style="--i: 2">
-              <span class="task-ico" aria-hidden="true">✂️</span>
-              <p class="task-say">“Which subscriptions could I cancel?”</p>
-              <p class="task-does">It spots the overlaps and the ones you never use, and adds up what you'd save in a year.</p>
-              <span class="task-when">In a minute</span>
-            </article>
-            <article class="task" data-tcat="money" data-reveal style="--i: 0">
-              <span class="task-ico" aria-hidden="true">🧾</span>
-              <p class="task-say">“On the 1st, remind me what's due this month.”</p>
-              <p class="task-does">Rent, phone, insurance, subscriptions — one short list, every month.</p>
-              <span class="task-when">Every month</span>
-            </article>
-            <article class="task" data-tcat="travel" data-reveal style="--i: 1">
-              <span class="task-ico" aria-hidden="true">🗺️</span>
-              <p class="task-say">“Plan us a weekend in Lyon, with a budget.”</p>
-              <p class="task-does">Where to stay, what to do, where to eat, how to get there — day by day.</p>
-              <span class="task-when">In a minute</span>
-            </article>
-            <article class="task" data-tcat="travel" data-reveal style="--i: 2">
-              <span class="task-ico" aria-hidden="true">🧳</span>
-              <p class="task-say">“Make me a packing list for 5 days in Lisbon.”</p>
-              <p class="task-does">A checklist that knows the forecast, as a file you can keep.</p>
-              <span class="task-when">In a minute</span>
-            </article>
-            <article class="task" data-tcat="home" data-reveal style="--i: 0">
-              <span class="task-ico" aria-hidden="true">🥗</span>
-              <p class="task-say">“Every Sunday, plan dinners and the shopping list.”</p>
-              <p class="task-does">Five simple meals that fit your diet, and a list sorted by aisle.</p>
-              <span class="task-when">Every Sunday</span>
-            </article>
-            <article class="task" data-tcat="home" data-reveal style="--i: 1">
-              <span class="task-ico" aria-hidden="true">☔</span>
-              <p class="task-say">“Tell me if I need an umbrella — only if I do.”</p>
-              <p class="task-does">A message at 7 on rainy days. Silence on the others.</p>
-              <span class="task-when">Every morning</span>
-            </article>
-            <article class="task" data-tcat="home" data-reveal style="--i: 2">
-              <span class="task-ico" aria-hidden="true">🎈</span>
-              <p class="task-say">“On Fridays, 3 ideas for the weekend near home.”</p>
-              <p class="task-does">Outings and events chosen for the weather, close to where you live.</p>
-              <span class="task-when">Every Friday</span>
-            </article>
-            <article class="task" data-tcat="work" data-reveal style="--i: 0">
-              <span class="task-ico" aria-hidden="true">☀️</span>
-              <p class="task-say">“Every morning, tell me what matters today.”</p>
-              <p class="task-does">Weather, your calendar and 3 headlines worth knowing, in one short message.</p>
-              <span class="task-when">Every weekday</span>
-            </article>
-            <article class="task" data-tcat="work" data-reveal style="--i: 1">
-              <span class="task-ico" aria-hidden="true">💼</span>
-              <p class="task-say">“New job offers that fit me, every morning.”</p>
-              <p class="task-does">Fresh offers only, five at most, each with why it fits. Quiet when there's nothing new.</p>
-              <span class="task-when">Every weekday</span>
-            </article>
-            <article class="task" data-tcat="work" data-reveal style="--i: 2">
-              <span class="task-ico" aria-hidden="true">🎓</span>
-              <p class="task-say">“Teach me Spanish, 5 minutes a day.”</p>
-              <p class="task-does">Short lessons that build on each other, with a mini quiz at the end.</p>
-              <span class="task-when">Every day</span>
-            </article>
-          </div>
-          <div class="trust" data-reveal>
-            <div><b>Talk normally</b><span>“Every Friday, remind me to…” is all it takes. English, French, Spanish…</span></div>
-            <div><b>It asks before it acts</b><span>Messages and replies come as drafts you send yourself. Nothing goes out behind your back.</span></div>
-            <div><b>You see everything</b><span>Every routine, every fact it remembers, what it costs — on one page, editable, deletable.</span></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ FILM ============ -->
-      <section class="film band" id="film">
-        <div class="wrap">
-          <header class="section-head" data-reveal>
-            <span class="eyebrow">The film</span>
-            <h2>Meet Mav in <em>45 seconds.</em></h2>
-            <p>What it does, how it feels, and why it stays on your machine.</p>
-          </header>
-          <div class="film-frame" id="filmFrame" data-reveal>
-            <video
-              id="film-video"
-              src="assets/video/mav-promo.mp4"
-              poster="assets/video/mav-promo-poster.jpg"
-              preload="none"
-              playsinline
-              controls
-            ></video>
-            <button class="play" id="playBtn" aria-label="Play the Mav film (45 seconds, with sound)">
-              <span class="play-disc"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg></span>
-              <span class="play-meta">Watch with sound <span>0:45</span></span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ HOW: notice / decide / do ============ -->
-      <section class="section" id="how">
-        <div class="wrap">
-          <header class="section-head" data-reveal>
-            <span class="eyebrow">Proactive, not noisy</span>
-            <h2>It doesn't just answer. <em>It acts.</em></h2>
-            <p>Three layers keep Mav useful without turning it into a nag.</p>
-          </header>
-          <div class="story" id="story">
-            <div class="story-steps">
-              <div class="story-step active" data-step="0">
-                <span class="num">01 — It notices</span>
-                <h3>Triggers that fire on their own</h3>
-                <p>
-                  On a schedule — daily, weekly, monthly or every few hours. On an event from another
-                  service. Or only when a condition is met.
-                </p>
-                <ul>
-                  <li>Say it in a chat, in your own words</li>
-                  <li>Or pick a ready-made idea in one tap</li>
-                  <li>Snooze any routine without losing it</li>
-                </ul>
-              </div>
-              <div class="story-step" data-step="1">
-                <span class="num">02 — It decides</span>
-                <h3>Every alert is ranked</h3>
-                <p>
-                  Mav only interrupts you when something clears the bar <em>you</em> set. Everything
-                  else waits in one calm daily recap.
-                </p>
-                <ul>
-                  <li>Quiet, Normal or Chatty, per routine</li>
-                  <li>Conditions like “only if it rains”</li>
-                </ul>
-              </div>
-              <div class="story-step" data-step="2">
-                <span class="num">03 — It does</span>
-                <h3>Drafts and background work</h3>
-                <p>
-                  When a reply is needed, Mav writes it for you to review. Long tasks run in the
-                  background and come back when they're done. The chat stays yours.
-                </p>
-                <ul>
-                  <li>Copy, send or discard a draft in one tap</li>
-                  <li>Files land in the chat as download cards</li>
-                </ul>
-              </div>
-            </div>
-            <div class="story-visual" aria-hidden="true">
-              <div class="panel active" data-panel="0">
-                <h4>Triggers</h4>
-                <div class="trig">
-                  <span class="trig-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></svg></span>
-                  <div><strong>Morning briefing</strong><small>Weather, overnight news, your day</small></div>
-                  <span class="when">daily 07:30</span>
+              </li>
+              <li>
+                <div>
+                  <h3>Laissez-le travailler</h3>
+                  <p>Gardez les routines proposées selon votre usage, activez les notifications. Votre premier briefing arrive tout de suite.</p>
                 </div>
-                <div class="trig">
-                  <span class="trig-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM4 4l8 8 8-8" /></svg></span>
-                  <div><strong>Inbox triage</strong><small>Only mail that needs you</small></div>
-                  <span class="when">every 2 h</span>
-                </div>
-                <div class="trig">
-                  <span class="trig-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z" /></svg></span>
-                  <div><strong>Bills this month</strong><small>Rent, phone, subscriptions</small></div>
-                  <span class="when">1st of the month</span>
-                </div>
-                <div class="trig">
-                  <span class="trig-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg></span>
-                  <div><strong>Flight to Lisbon</strong><small>Only if under 100 €</small></div>
-                  <span class="when">if price &lt; 100</span>
-                </div>
-              </div>
-              <div class="panel" data-panel="1">
-                <h4>Priority</h4>
-                <div class="lad"><span>Critical</span><div class="bar"><i style="--w: 100%; --c: #c2412d"></i><b style="color: #fff">Always pushed</b></div></div>
-                <div class="lad"><span>Important</span><div class="bar"><i style="--w: 78%; --c: var(--signal)"></i><b>Pushed on Normal</b></div></div>
-                <div class="lad"><span>Useful</span><div class="bar"><i style="--w: 52%; --c: color-mix(in srgb, var(--accent) 55%, transparent)"></i><b>Daily recap</b></div></div>
-                <div class="lad"><span>FYI</span><div class="bar"><i style="--w: 30%; --c: var(--line)"></i><b>Kept, silent</b></div></div>
-                <div class="seg"><span>Quiet</span><span class="on">Normal</span><span>Chatty</span></div>
-              </div>
-              <div class="panel" data-panel="2">
-                <h4>Ready for you</h4>
-                <div class="draft">
-                  <span class="draft-kind">● Reply to your landlord · draft</span>
-                  <p id="draftText"></p>
-                  <span class="draft-acts"><b>Send</b><b class="g">Copy</b><b class="g">Discard</b></span>
-                </div>
-                <div class="bg-task">
-                  <span class="av r">R</span>
-                  <span>Comparing 14 gyms near you…</span>
-                  <span class="meter"><i></i></span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ SHOWCASE ============ -->
-      <section class="section band" id="showcase">
-        <div class="wrap">
-          <header class="section-head" data-reveal>
-            <span class="eyebrow">The app</span>
-            <h2>Familiar on day one. <em>Yours</em> by day three.</h2>
-            <p>A clean chat app for your computer and your phone, installable as a PWA.</p>
-          </header>
-          <div class="show-tabs" role="tablist" aria-label="Screens" id="showTabs">
-            <button role="tab" aria-selected="true" data-shot="0">Home<i></i></button>
-            <button role="tab" aria-selected="false" data-shot="1">Chat<i></i></button>
-            <button role="tab" aria-selected="false" data-shot="2">Routines<i></i></button>
-            <button role="tab" aria-selected="false" data-shot="3">Memory<i></i></button>
-          </div>
-          <div class="show" id="show" data-reveal>
-            <div class="browser">
-              <div class="browser-bar"><i></i><i></i><i></i><span>mav.home:8787</span></div>
-              <div class="shots">
-                <img class="on" src="assets/screenshots/home.png" alt="Mav home screen with the For you list" loading="lazy" />
-                <img src="assets/screenshots/chat.png" alt="A chat in Mav with tool steps" loading="lazy" />
-                <img src="assets/screenshots/routines.png" alt="The routines page" loading="lazy" />
-                <img src="assets/screenshots/memory.png" alt="The memory page" loading="lazy" />
-              </div>
-            </div>
-            <div class="show-copy">
-              <h3 id="showTitle">For you, first thing.</h3>
-              <p id="showText">Reports and alerts wait on the home screen. Tap “Tell me more” to pick up the thread.</p>
-              <div class="phone"><img src="assets/screenshots/mobile.png" alt="Mav on a phone" loading="lazy" /></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ FEATURES (bento) ============ -->
-      <section class="section" id="features">
-        <div class="wrap">
-          <header class="section-head" data-reveal>
-            <span class="eyebrow">Everything included</span>
-            <h2>An assistant for <em>everyday life.</em></h2>
-            <p>It answers when you ask, and gets things done when you don't.</p>
-          </header>
-          <div class="bento">
-            <article class="tile hero-tile" data-reveal>
-              <span class="tile-ico amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg></span>
-              <h3>A briefing every morning</h3>
-              <p>The weather where you live, what happened overnight, and what needs you today, in one short message at the time you choose.</p>
-              <div class="brief">
-                <div class="brief-row" data-reveal style="--i: 1"><i>☔</i>Showers after 4 pm. Take an umbrella.<small>07:30</small></div>
-                <div class="brief-row" data-reveal style="--i: 2"><i>📬</i>3 emails need you. One draft is ready.<small>07:30</small></div>
-                <div class="brief-row" data-reveal style="--i: 3"><i>✈️</i>Lisbon fare dropped to 89 €.<small>07:30</small></div>
-              </div>
-            </article>
-            <article class="tile" data-reveal style="--i: 1">
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3a3 3 0 0 0-2.9 4A3 3 0 0 0 6 13a3 3 0 0 0 1.5 5.6A3 3 0 0 0 12 21V4a3 3 0 0 0-3-1Z" /><path d="M15 3a3 3 0 0 1 2.9 4A3 3 0 0 1 18 13a3 3 0 0 1-1.5 5.6A3 3 0 0 1 12 21" /></svg></span>
-              <h3>It remembers you</h3>
-              <p>Your city, your diet, your projects. See and edit every fact on the Memory page.</p>
-            </article>
-            <article class="tile" data-reveal style="--i: 2">
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><circle cx="17.5" cy="9" r="2.5" /><path d="M16 14.2a5 5 0 0 1 6 4.8" /></svg></span>
-              <h3>Helpers with a speciality</h3>
-              <p>A Researcher, a Writer, a Planner and Money step in when it helps. You see who answers.</p>
-            </article>
-            <article class="tile wide" data-reveal>
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg></span>
-              <h3>Files, right in the chat</h3>
-              <p>“Make me a CSV of my subscriptions.” Mav writes it and hands you a download card.</p>
-            </article>
-            <article class="tile wide" data-reveal style="--i: 1">
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg></span>
-              <h3>Keeps an eye on things</h3>
-              <p>A web page, a price, a news topic. You hear about it only when something changes.</p>
-            </article>
-            <article class="tile" data-reveal>
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span>
-              <h3>No surprise bills</h3>
-              <p>See what each chat and routine costs, and set a monthly budget.</p>
-            </article>
-            <article class="tile" data-reveal style="--i: 1">
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg></span>
-              <h3>Comes to you</h3>
-              <p>Push notifications on your phone, and a <em>For you</em> list on the home screen.</p>
-            </article>
-            <article class="tile" data-reveal style="--i: 2">
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2M4 7h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z" /><path d="M8 11h8M8 15h5" /></svg></span>
-              <h3>Connections</h3>
-              <p>Web pages, a browser, search, Notion, Home Assistant, GitHub. Paste a key.</p>
-            </article>
-            <article class="tile wide" data-reveal>
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
-              <h3>Private by design</h3>
-              <p>Self-hosted, everything stays at home. In the cloud, your Mav is yours alone, kept in Europe, exported or deleted in one click.</p>
-            </article>
-            <article class="tile wide" data-reveal style="--i: 1">
-              <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5" /></svg></span>
-              <h3>Any model, no terminal</h3>
-              <p>Claude, GPT, Ollama, OpenRouter… Paste a key in the app, pick from the list. Or take CloudMav: the model is included.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ CLOUD / PRICING ============ -->
-      <section class="section band" id="cloud">
-        <div class="wrap">
-          <header class="section-head" data-reveal>
-            <span class="eyebrow">Mav Cloud · coming soon</span>
-            <h2>Your own Mav, <em>without a server.</em></h2>
-            <p>Sign in with your e-mail and Mav is running a minute later: same app, same routines, kept in Europe. It sleeps when you do and wakes for its routines.</p>
-          </header>
-          <div class="plans">
-            <article class="plan" data-reveal>
-              <span class="plan-tag">Soon</span>
-              <header>
-                <h3>MyMav</h3>
-                <p class="plan-for">For people who already have a model key.</p>
-              </header>
-              <p class="price"><b>9 €</b><span>/ month · or 90 € / year</span></p>
-              <ul class="plan-list">
-                <li>Your own Mav in the cloud, always on</li>
-                <li><strong>Your model, your key</strong>: Claude, GPT, Mistral, OpenRouter…</li>
-                <li>Pick and change the model in the app, any time</li>
-                <li>You pay your provider directly, no markup</li>
-                <li>Routines, memory, watch, files, push</li>
-              </ul>
-              <span class="btn ghost is-soon" aria-disabled="true">Coming soon</span>
-            </article>
-            <article class="plan featured" data-reveal style="--i: 1">
-              <span class="plan-tag">Soon · nothing to set up</span>
-              <header>
-                <h3>CloudMav</h3>
-                <p class="plan-for">For everyone else: the model comes with it.</p>
-              </header>
-              <p class="price"><b>19 €</b><span>/ month · or 190 € / year</span></p>
-              <ul class="plan-list">
-                <li>Your own Mav in the cloud, always on</li>
-                <li><strong>Model included</strong>: Claude Haiku, fast and capable</li>
-                <li>No key, no account elsewhere, no bill to watch</li>
-                <li>A generous monthly allowance, shown on your account</li>
-                <li>Routines, memory, watch, files, push</li>
-              </ul>
-              <span class="btn is-soon" aria-disabled="true">Coming soon</span>
-            </article>
-            <article class="plan" data-reveal style="--i: 2">
-              <header>
-                <h3>Self-hosted</h3>
-                <p class="plan-for">For tinkerers with a home server.</p>
-              </header>
-              <p class="price"><b>Free</b><span>/ forever · MIT</span></p>
-              <ul class="plan-list">
-                <li>On your machine, NAS, Raspberry Pi or VPS</li>
-                <li>Any model, even local with Ollama</li>
-                <li>Nothing leaves your home</li>
-                <li>One Docker command, amd64 and arm64</li>
-                <li>Every feature, no limits</li>
-              </ul>
-              <a class="btn ghost" href="#install">Install it yourself</a>
-            </article>
-          </div>
-          <p class="plans-note" data-reveal>Prices include VAT where it applies. Cancel in one click from your account; export or delete everything yourself, any time.</p>
-        </div>
-      </section>
-
-      <!-- ============ INSTALL ============ -->
-      <section class="section" id="install" style="padding-top: 40px">
-        <div class="wrap setup">
-          <div data-reveal>
-            <span class="eyebrow">Self-host</span>
-            <h2 class="h2">At home in <em>three steps.</em></h2>
-            <p style="color: var(--ink-2); font-size: 1.1rem; margin: 0">
-              A home server, a mini PC, a NAS or a VPS. Docker on anything, or the installer on Debian,
-              Ubuntu, Arch and Fedora.
-            </p>
-            <ol class="setup-steps">
-              <li><strong>Start it</strong><span>One command. Images for amd64 and arm64.</span></li>
-              <li><strong>Open the app</strong><span>Choose a password. The welcome screen connects your model.</span></li>
-              <li><strong>Let it work</strong><span>Pick a few routines. Your first briefing arrives right away.</span></li>
+              </li>
             </ol>
-            <a class="btn ghost" href="docs.html#install">Read the install guide →</a>
-          </div>
-          <div class="term" data-reveal style="--i: 1">
-            <div class="term-bar">
-              <i></i><i></i><i></i>
-              <div class="install-tabs" role="tablist" aria-label="Install method">
-                <button role="tab" aria-selected="true" data-term="docker">Docker</button>
-                <button role="tab" aria-selected="false" data-term="installer">Installer</button>
-              </div>
-              <button class="copy" data-copy-term>Copy</button>
-            </div>
-            <pre id="termOut" aria-live="polite"></pre>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ STATS ============ -->
-      <section class="wrap" style="padding-bottom: 40px">
-        <div class="stats" data-reveal>
-          <div class="stat"><b><span data-count="1">1</span></b><span>command to install</span></div>
-          <div class="stat"><b><span data-count="1">1</span></b><span>minute to start in the cloud</span></div>
-          <div class="stat"><b><span data-count="5">5</span></b><span>helpers built in</span></div>
-          <div class="stat"><b>MIT</b><span>yours to keep and change</span></div>
-        </div>
-      </section>
-
-      <!-- ============ FINAL CTA ============ -->
-      <section class="final band">
-        <span class="glow" aria-hidden="true"></span>
-        <div class="wrap" style="position: relative">
-          <span class="mark big-mark" data-reveal></span>
-          <h2 class="split" data-split>Let Mav <em>take care of it.</em></h2>
-          <p data-reveal style="--i: 2">Free on your own machine today, in the cloud soon. Open source, MIT-licensed, yours to keep.</p>
-          <div class="hero-cta" data-reveal style="--i: 3">
-            <a class="btn" href="#install" style="--cta: #34d39d; --on-cta: #0b0d10">Get Mav, free</a>
-            <div class="install">
-              <div class="install-row">
-                <code>docker compose up -d</code>
-                <button class="copy" data-copy="git clone https://github.com/SoaOaoS/mav.git &amp;&amp; cd mav &amp;&amp; docker compose up -d">Copy</button>
-              </div>
-            </div>
-            <a class="btn" href="docs.html" style="--cta: #eef0f2; --on-cta: #0b0d10">Read the docs</a>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- ============ FOOTER ============ -->
-    <footer class="footer">
+    <footer class="foot">
       <div class="wrap">
-        <div>
-          <a class="brand" href="./"><span class="mark"></span>Mav</a>
-          <p class="tag">ChatGPT answers. Mav takes care of it. The everyday AI assistant, in the cloud or at home.</p>
+        <div class="foot-brand">
+          <a class="brand" href="./">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M58 34 C58 50 46 54 32 54 C18 54 6 50 6 34 C6 18 18 14 32 14 C46 14 58 18 58 34 Z" fill="#ff6a3d"/><circle cx="41" cy="26.5" r="5" fill="#f4efe4"/></svg>
+            mav
+          </a>
+          <p>L'assistant à qui l'on confie les choses. Libre, chez vous.</p>
         </div>
-        <div>
-          <h4>Product</h4>
-          <ul>
-            <li><a href="#tasks">What it does</a></li>
-            <li><a href="#features">Features</a></li>
-            <li><a href="#cloud">Pricing</a></li>
-            <li><a href="#cloud">Mav Cloud (soon)</a></li>
-            <li><a href="demo/">Live demo</a></li>
-            <li><a href="#film">Film</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4>Docs</h4>
-          <ul>
-            <li><a href="docs.html#install">Install</a></li>
-            <li><a href="docs.html#routines">Routines</a></li>
-            <li><a href="docs.html#api">API</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4>Project</h4>
-          <ul>
-            <li><a href="https://github.com/SoaOaoS/mav" target="_blank" rel="noopener">GitHub</a></li>
-            <li><a href="https://github.com/SoaOaoS/mav/releases" target="_blank" rel="noopener">Releases</a></li>
-            <li><a href="https://github.com/SoaOaoS/mav/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a></li>
-          </ul>
-        </div>
-        <div class="legal">
-          <span>Open source under the <a href="https://github.com/SoaOaoS/mav/blob/main/LICENSE" target="_blank" rel="noopener">MIT license</a>.</span>
-          <span data-latest-version></span>
-        </div>
+        <nav aria-label="Produit">
+          <span class="mono">Produit</span>
+          <a href="#formes">Comment ça marche</a>
+          <a href="#fiche">Fiche technique</a>
+          <a href="demo/">Démo</a>
+        </nav>
+        <nav aria-label="Documentation">
+          <span class="mono">Documentation</span>
+          <a href="docs.html#installer">Installer</a>
+          <a href="docs.html#aujourdhui">Aujourd'hui</a>
+          <a href="docs.html#depannage">Dépannage</a>
+        </nav>
+        <nav aria-label="Projet">
+          <span class="mono">Projet</span>
+          <a href="https://github.com/SoaOaoS/mav" rel="noopener">Code source</a>
+          <a href="https://github.com/SoaOaoS/mav/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a>
+          <a href="https://github.com/SoaOaoS/mav/blob/main/docs/FEATURES.md" rel="noopener">Fonctions à venir</a>
+        </nav>
+        <nav aria-label="Sécurité">
+          <span class="mono">Sécurité</span>
+          <a href="https://github.com/SoaOaoS/mav/blob/main/SECURITY.md" rel="noopener">Signaler une faille</a>
+          <a href="https://github.com/SoaOaoS/mav/releases" rel="noopener">Versions</a>
+        </nav>
+        <p class="foot-legal mono">MIT · Aucun traceur sur ce site · getmav.dev</p>
       </div>
     </footer>
 

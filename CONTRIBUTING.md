@@ -1,5 +1,12 @@
 # Contributing to Mav
 
+Mav is an open-source, community project. Fixes, helpers, connections,
+translations and features are all welcome. The backlog is
+[docs/FEATURES.md](docs/FEATURES.md): pick an entry and say so in an issue.
+How the code is organised and the rules it follows are in
+[AGENTS.md](AGENTS.md) and [docs/agents/](docs/agents/) — written for AI
+agents, useful to anyone.
+
 ## Commit messages decide the version
 
 Every push to `main` is released automatically with a semantic version
@@ -11,7 +18,7 @@ computed from the commit messages since the last tag
 feat(routines): weekly routines on chosen days      → minor release
 fix(memory): don't store the same fact twice         → patch release
 docs: explain connections                            → patch release
-feat!: remove the Telegram bot                       → major release
+feat!: change the backup format                      → major release
 ```
 
 A `BREAKING CHANGE:` footer also makes a major release. Preview the next
@@ -19,15 +26,23 @@ version with `scripts/next-version.sh --explain`.
 
 ## Before opening a pull request
 
-The CI runs the same checks; run them locally first:
+CI runs the same checks; run them locally first:
 
 ```bash
-shellcheck -S warning install.sh get.sh run-opencode.sh scripts/mav scripts/next-version.sh tests/*.sh
-python3 -m py_compile bot/*.py dashboard/server/*.py dashboard/tools/*.py
-for f in dashboard/assets/js/*.js; do node --check "$f"; done
-bash tests/test_next_version.sh && bash tests/test_cli.sh
-python3 -m unittest discover -s tests -v
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r bot/requirements.txt playwright ruff shellcheck-py
+ruff check --select F bot dashboard tests
+shellcheck -S warning install.sh get.sh run-opencode.sh scripts/mav scripts/*.sh docker/entrypoint.sh tests/*.sh
+for f in dashboard/assets/js/*.js dashboard/sw.js docs/site.js; do node --check "$f"; done
+bash tests/test_next_version.sh && bash tests/test_cli.sh && bash tests/test_install.sh
+python3 -m unittest discover -s tests
 ```
 
+- Changed something in `dashboard/`? Run `scripts/build-demo.sh` and commit
+  `docs/demo/`.
+- Changed a helper in `agents/`? Commit, run `scripts/agent-hashes.sh`, commit
+  `agents/shipped.sha256`.
+- A new screen or interaction? Add a browser test (`tests/test_e2e_*.py`).
+
 To work on the web app without a model, see
-[dashboard/README.md](dashboard/README.md) (`dashboard/tools/fake_engine.py`).
+[docs/agents/testing.md](docs/agents/testing.md) (`dashboard/tools/fake_engine.py`).

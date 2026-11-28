@@ -1,0 +1,110 @@
+# Architecture
+
+How Mav works inside, for agents changing it. Start with the map in
+[AGENTS.md](../../AGENTS.md).
+
+## A message, end to end
+
+1. **The intent bar** (`dashboard/assets/js/desk.js`) guesses the form of
+   what is typed (`detectIntent`): `ask`, `task`, `routine`, `watch`,
+   `remember`. The chat form's submit handler (`chat.js`) calls
+   `dispatchIntent(text)` first; only `ask` (or a slash command, or a message
+   with files) goes on to `send()`.
+   - `task` → `POST /api/actions/start` → `mav_routines.start_action`: a chat
+     of its own, an `actions` row, `mav_stream.ask(...)` in a thread, a push
+     when done.
+   - `routine` → `editRoutine(draftRoutine(text))` (client-side parser in
+     `routines.js`; the server's `ocroutine_nl.py` understands EN/FR/ES).
+   - `watch` → the Keep an eye on form, prefilled.
+   - `remember` → `POST /api/memory/fact/add`.
+2. **`send()`** (`stream.js`) creates the chat if needed (`/api/session/new`),
+   then opens `GET /api/stream?prompt=&session=&agent=` (SSE).
+3. **`mav_api._stream`** starts a `Run` (`mav_stream.start_run`): the answer
+   runs in its own thread, detached from the browser. A client that comes
+   back attaches with `?from=N` and gets the missed events replayed.
+4. **`stream_answer`** (`mav_stream.py`) builds the prompt body: the parts
+   (`mav_chat._parts`: images and PDFs as files, text files as text, the
+   rest described), the agent (explicit > chat's > default), the model
+   (chat's own > routed > default), memory as a hidden part at the start of
+   a chat, the briefing context when there is one. It checks the budget,
+   then `POST /session/{id}/prompt_async`.
+5. **Following the turn.** `ENGINE_EVENTS` keeps one connection to the
+   engine's `/event` stream. Before the prompt is sent, the chat is
+   `watch`ed: from then on the mirror applies `message.updated`,
+   `message.part.updated` and `message.part.delta` to a local copy of the
+   turn. The loop wakes on each event, reads the mirror (no HTTP), emits
+   `delta`, `reset` (rare) and `tool` SSE events. It reads the engine's own
+   copy (`GET /session/{id}/message?limit=30`) every 10 s, when the mirror is
+   not trusted (a stream drop, a delta for an unknown part, an engine whose
+   events carry no parts), and once more to confirm the end. It never takes
+   back words already shown (the engine's copy of a text being written is
+   empty until the part ends).
+6. **The end** is the last assistant message's `finish` (anything but
+   `tool-calls`), or an error with a completion time. Then: usage and speed
+   are recorded (`ocusage`), `metrics` and `done` (with the engine's message
+   ids, used by edit and fork) are sent, the exchange is remembered, and
+   the title and learned facts are queued for when the engine is idle
+   (`mav_chat.schedule_after_answer`, one call to the `quick` agent).
+
+## Model routing
+
+`mav_router.choose(prompt, files, turns)` returns `fast` or `main` with a
+reason, from rules only (length, files, URLs, code, words that announce real
+work in EN/FR/ES, conversation length). `mav_stream.route_for` applies it
+when the owner turned routing on (`usage.json: routing = "auto"`) and set a
+background model different from the main one. The route travels in the
+`start` and `metrics` events and is shown under the answer. Never routed: a
+chat with its own model, routines, Mav's internal calls.
+
+## The engine and how Mav tunes it
+
+- `run-opencode.sh` starts `opencode serve` with switches for an assistant:
+  no `~/.claude` prompts or skills, no LSP downloads, no web UI, no file
+  watcher, no sharing, no self-update (each can be overridden in
+  `/etc/mav-server.env`).
+- At start, the web app (`mav_api.main`) runs three idempotent steps, then
+  restarts the engine once if one changed something:
+  `mav_provider.tune` (fast thinking defaults for adaptive Claude models),
+  `mav_engine.ensure_memory_tool` (the `memory` MCP server, which calls back
+  into the web app with a token), `mav_engine.ensure_engine_defaults`
+  (assistant as default agent, opencode's coding agents disabled, no share,
+  no autoupdate — undone if the assistant helper is deleted).
+- `agents/quick.md` is a hidden primary agent with no tools for titles,
+  facts and summaries.
+- Health is cached 2 s, the agent list 60 s, the systemd unit name once.
+
+## The worker
+
+`bot/mav_worker.py` runs three loops: the scheduler (`ocjobs.Scheduler`,
+routines from `jobs.json`, with retries, conditions `occonditions.py`,
+calendar triggers `occalendar.py`, events `ocevents.py`), the watch loop
+(`ocwatch.py`: pages, prices, feeds, releases, news), and the interests
+pass (`ocinterests.py`, `ocselfinit.py`, `ocpursuit.py`). A routine runs in
+its chat `dash: Routine · <name>` through `prompt_async`, followed by the
+event bus (`ocbus.py`) with a slow poll as backup, reading only the newest
+100 messages. Results become notifications (`ocnotify.py`), ranked by
+priority (`ocpriority.py`); below the person's level they wait for the
+daily digest.
+
+## Storage
+
+| Where | What |
+| --- | --- |
+| Postgres (`scripts/schema.sql`, applied by `mav_store.prepare_database`) | facts, conversations (exchanges), notifications, watch items, events, drafts, actions, documents |
+| `BOT_DIR/*.json` | `jobs.json`, `jobs_state.json`, `auth.json`, `usage.json`, `dash_sessions.json` (chat metadata: owner, helper, model, pin, title lock), `push_subs.json`, channels, calendars, media index |
+| `~/.config/opencode/` | `opencode.json` (model, providers, MCP, defaults), `AGENTS.md` (custom instructions), `agent/*.md` (helpers) |
+| `~/.local/share/opencode/` | the engine's own database (`opencode.db`: chats) |
+| `~/workspace/mav-files/` | files the helpers hand over (`[[file:…]]` cards) |
+
+Every row and file that belongs to a person carries their id (`chat_id`,
+`owner`, `user`); `mav_core.mine()` builds the SQL condition and
+`mav_core.as_user()` sets who the current thread works for.
+
+## The web app's server
+
+`mav_api.py` is the HTTP handler; every other name lives in exactly one
+module and `mav_api.<name>` forwards to it (tests set `mav_api.JOBS_FILE`
+and the like). Requests go through: `_guard` (session cookie), `_cross_site`
+(Sec-Fetch-Site / Origin), `_permitted` (member lists, chat ownership), then
+`_get` / `_post`. Static files are served from an allow-list of types with
+ETags and gzip, under a strict Content-Security-Policy.

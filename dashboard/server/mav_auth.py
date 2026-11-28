@@ -28,6 +28,8 @@ import threading
 import time
 from pathlib import Path
 
+import mav_fs
+
 COOKIE = "mav_session"
 SESSION_DAYS = int(os.environ.get("MAV_SESSION_DAYS", "30"))
 PBKDF2_ROUNDS = 240_000
@@ -55,21 +57,37 @@ class Auth:
         self.owner_id = int(owner_id)
         self._lock = threading.Lock()
         self._fails: dict[str, list[float]] = {}
+        self._fails_lock = threading.Lock()
+        # (mtime_ns, size, data): every request checks its cookie, so the
+        # file is parsed again only when it changed (here or by `mav password`).
+        self._cache: tuple | None = None
 
     # ------------------------------------------------------------- storage
     def _load(self) -> dict:
+        """The stored accounts. Callers that change them work on a copy
+        (`_save` takes the new version), so the cached one stays intact."""
         try:
-            data = json.loads(self.path.read_text())
-            return data if isinstance(data, dict) else {}
+            st = self.path.stat()
+        except OSError:
+            self._cache = None
+            return {}
+        key = (st.st_mtime_ns, st.st_size)
+        hit = self._cache
+        if hit and hit[0] == key:
+            return json.loads(hit[1])
+        try:
+            raw = self.path.read_text()
+            data = json.loads(raw)
         except Exception:  # noqa: BLE001
             return {}
+        if not isinstance(data, dict):
+            return {}
+        self._cache = (key, raw)
+        return data
 
     def _save(self, data: dict) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data))
-        os.chmod(tmp, 0o600)
-        tmp.replace(self.path)
+        mav_fs.write_json(self.path, data, mode=0o600)
+        self._cache = None
 
     def _secret(self, data: dict) -> bytes:
         return _unb64(data["secret"])
@@ -286,20 +304,23 @@ class Auth:
     def throttled(self, who: str) -> float:
         """Seconds to wait before another attempt from `who` (0 = go ahead)."""
         now = time.time()
-        recent = [t for t in self._fails.get(who, []) if now - t < 900]
-        self._fails[who] = recent
+        with self._fails_lock:
+            recent = [t for t in self._fails.get(who, []) if now - t < 900]
+            self._fails[who] = recent
         if len(recent) < 5:
             return 0.0
         return max(0.0, recent[-1] + min(2 ** (len(recent) - 5), 300) - now)
 
     def failed(self, who: str) -> None:
         now = time.time()
-        if len(self._fails) > 1000:  # many addresses: forget the stale ones
-            self._fails = {k: v for k, v in self._fails.items() if v and now - v[-1] < 900}
-        self._fails.setdefault(who, []).append(now)
+        with self._fails_lock:
+            if len(self._fails) > 1000:  # many addresses: forget the stale ones
+                self._fails = {k: v for k, v in self._fails.items() if v and now - v[-1] < 900}
+            self._fails.setdefault(who, []).append(now)
 
     def succeeded(self, who: str) -> None:
-        self._fails.pop(who, None)
+        with self._fails_lock:
+            self._fails.pop(who, None)
 
 
 if __name__ == "__main__":  # `mav password` calls this

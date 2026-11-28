@@ -146,6 +146,7 @@ def list_sessions() -> list[dict]:
             "created": t.get("created"),
             "updated": t.get("updated") or t.get("created"),
             "agent": agent,
+            "model": m.get("model", ""),
             "pinned": bool(m.get("pinned")),
             "routine": routine,
             "running": s["id"] in active,
@@ -182,6 +183,12 @@ def _clean_title(raw: str) -> str:
     return " ".join(words)[:48]
 
 
+# The helper for Mav's own background calls (agents/quick.md): no tools and
+# a few lines of prompt, so a title or a fact costs a few hundred bytes
+# instead of a whole helper's instructions and tool list.
+QUICK_AGENT = "quick"
+
+
 def quick_completion(instruction: str, agent: str = "", timeout: float = 90) -> str:
     """One-shot model call in a throwaway session (titles, fact extraction)."""
     if mav_store.budget_blocked():
@@ -190,7 +197,9 @@ def quick_completion(instruction: str, agent: str = "", timeout: float = 90) -> 
     try:
         tmp = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session", method="POST", body={"title": "mav-internal"}, timeout=10)["id"]
         body = {"parts": [{"type": "text", "text": instruction}], **_model_body(small=True)}
-        if agent and agent in mav_engine.valid_agents():
+        known = mav_engine.valid_agents()
+        agent = agent or (QUICK_AGENT if QUICK_AGENT in known else "")
+        if agent and agent in known:
             body["agent"] = agent
         res = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{tmp}/message", method="POST", body=body, timeout=timeout)
         mav_store.record_usage("background", [res or {}])
@@ -408,12 +417,17 @@ def delete_session(sid: str) -> bool:
         return False
 
 
-def session_title(sid: str) -> str:
+def session_info(sid: str) -> dict:
+    """The engine's record of a chat (title, revert state, times), {} if none."""
     try:
         s = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}", timeout=6) or {}
-        return str(s.get("title", ""))
+        return s if isinstance(s, dict) else {}
     except Exception:
-        return ""
+        return {}
+
+
+def session_title(sid: str) -> str:
+    return str(session_info(sid).get("title", ""))
 
 
 def _part_text(parts: list) -> str:
@@ -424,7 +438,7 @@ def _part_text(parts: list) -> str:
     )
 
 
-def session_messages(sid: str, entries: list | None = None) -> list[dict]:
+def session_messages(sid: str, entries: list | None = None, revert_from: str = "") -> list[dict]:
     """The chat as the person sees it: one bubble per turn.
 
     The engine stores a turn as several assistant entries — one per step
@@ -433,6 +447,10 @@ def session_messages(sid: str, entries: list | None = None) -> list[dict]:
     answer, so consecutive assistant entries are merged into one message (same
     text the live stream showed). A user entry carrying only hidden parts (the
     injected memory, an internal continuation) does not split the turn.
+
+    Each message carries the engine's `id` (a turn: its first step). Messages
+    from `revert_from` on were taken back and are left out; a compaction
+    shows as a note, and the engine's own summary is not shown.
     """
     if entries is None:
         try:
@@ -440,19 +458,28 @@ def session_messages(sid: str, entries: list | None = None) -> list[dict]:
         except Exception:
             return []
     msgs: list[dict] = []
+    reverted = False
     for e in entries:
         info = e.get("info") or {}
         role = info.get("role")
-        if role not in ("user", "assistant"):
+        if revert_from and info.get("id") == revert_from:
+            reverted = True  # taken back (regenerate, edit): gone on the next message
+        if reverted or role not in ("user", "assistant"):
             continue
         parts = e.get("parts") or []
+        if role == "user" and any(p.get("type") == "compaction" for p in parts):
+            msgs.append({"role": "note", "kind": "compacted", "ts": (info.get("time") or {}).get("created"),
+                         "text": "Earlier messages were summarised to keep this chat light."})
+            continue
+        if role == "assistant" and info.get("summary") is True:
+            continue  # the summary the engine wrote for itself
         text = _part_text(parts)
         has_tools = role == "assistant" and any(p.get("type") == "tool" for p in parts)
         if not text and not has_tools:
             continue
         ts = (info.get("time") or {}).get("created")
         if role == "user":
-            msgs.append({"role": "me", "text": text, "ts": ts})
+            msgs.append({"role": "me", "text": text, "ts": ts, "id": info.get("id") or ""})
             continue
         # The agent that actually answered (field name varies by version).
         agent = info.get("agent") or info.get("mode") or ""
@@ -464,7 +491,7 @@ def session_messages(sid: str, entries: list | None = None) -> list[dict]:
                 prev.setdefault("tools", []).extend(tools)
             continue
         text, tools = flow("", parts)
-        msg = {"role": "mav", "text": text, "ts": ts, "agent": agent}
+        msg = {"role": "mav", "text": text, "ts": ts, "agent": agent, "id": info.get("id") or ""}
         if tools:
             msg["tools"] = tools
         msgs.append(msg)
@@ -486,6 +513,113 @@ def flow(text: str, parts: list) -> tuple[str, list[dict]]:
     return text, tools
 
 
+def revert_to(sid: str, message_id: str) -> dict:
+    """Take back a message of yours and everything after it (regenerate an
+    answer, or edit what you asked). The engine forgets them when the next
+    message is sent; the chat no longer shows them. Returns the text and the
+    files of the message taken back, to send again as they are or edited."""
+    if not sid or not message_id:
+        return {"ok": False, "error": "missing id"}
+    run = mav_stream.get_run(sid)
+    if run and run.status == "running":
+        return {"ok": False, "error": "Wait for the answer to finish, or stop it first."}
+    try:
+        entries = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/message", timeout=12) or []
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"The assistant is not reachable: {exc}"}
+    target = next((e for e in entries if (e.get("info") or {}).get("id") == message_id), None)
+    if not target or (target.get("info") or {}).get("role") != "user":
+        return {"ok": False, "error": "That message is not in this chat any more."}
+    try:
+        mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/revert", method="POST",
+                           body={"messageID": message_id}, timeout=15)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"Could not take it back: {exc}"}
+    parts = target.get("parts") or []
+    files = [{"url": p.get("url"), "mime": p.get("mime"), "filename": p.get("filename")}
+             for p in parts if p.get("type") == "file" and p.get("url")]
+    return {"ok": True, "text": _part_text(parts), "files": files}
+
+
+def last_user_message(sid: str) -> str:
+    """The id of the last message the person wrote in this chat."""
+    try:
+        entries = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/message?limit=60", timeout=12) or []
+    except Exception:  # noqa: BLE001
+        return ""
+    for e in reversed(entries):
+        info = e.get("info") or {}
+        if info.get("role") == "user" and _part_text(e.get("parts") or []):
+            return info.get("id") or ""
+    return ""
+
+
+def fork_session(sid: str, message_id: str = "") -> dict:
+    """A new chat that starts as a copy of this one, up to and including the
+    answer `message_id` (a turn's id), or all of it. The engine copies the
+    messages before the one it is given: the next question after that turn."""
+    if not sid:
+        return {"ok": False, "error": "missing id"}
+    until = ""
+    if message_id:
+        try:
+            entries = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/message", timeout=12) or []
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"The assistant is not reachable: {exc}"}
+        ids = [(e.get("info") or {}).get("id") for e in entries]
+        if message_id not in ids:
+            return {"ok": False, "error": "That message is not in this chat any more."}
+        for e in entries[ids.index(message_id) + 1:]:
+            info = e.get("info") or {}
+            if info.get("role") == "user" and _part_text(e.get("parts") or []):
+                until = info.get("id") or ""
+                break
+    try:
+        res = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/fork", method="POST",
+                                 body={"messageID": until} if until else {}, timeout=30) or {}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"Could not copy the chat: {exc}"}
+    new = res.get("id") if isinstance(res, dict) else None
+    if not new:
+        return {"ok": False, "error": "The assistant did not make the copy."}
+    title = f"{(session_title(sid)[len(PREFIX):] or DEFAULT_TITLE)[:70]} (copy)"
+    rename_session(new, title)
+    src = session_meta(sid)
+    keep = {k: src[k] for k in ("agent", "model") if src.get(k)}
+    set_session_meta(new, user=mav_core.uid(), titled=True, title_locked=True, **keep)
+    return {"ok": True, "id": new, "title": title}
+
+
+def compact_session(sid: str) -> dict:
+    """Have the engine summarise the chat so far, so that a long chat stays
+    fast and cheap: the next answers start from the summary."""
+    if not sid:
+        return {"ok": False, "error": "missing id"}
+    run = mav_stream.get_run(sid)
+    if run and run.status == "running":
+        return {"ok": False, "error": "Wait for the answer to finish first."}
+    ref = (session_meta(sid).get("model") or mav_core.DEFAULT_MODEL
+           or mav_engine.provider_current().get("ref") or "")
+    if "/" not in ref:
+        return {"ok": False, "error": "Choose a model first (Settings → Model)."}
+    provider, model = ref.split("/", 1)
+    try:
+        mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/summarize", method="POST",
+                           body={"providerID": provider, "modelID": model}, timeout=300)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"Could not summarise the chat: {exc}"}
+    return {"ok": True}
+
+
+def set_session_model(sid: str, ref: str) -> dict:
+    """Answer this chat with another model than the default ("" = default)."""
+    ref = (ref or "").strip()
+    if ref and "/" not in ref:
+        return {"ok": False, "error": "Use provider/model, e.g. anthropic/claude-haiku-4-5."}
+    set_session_meta(sid, model=ref)
+    return {"ok": True, "model": ref}
+
+
 def _drop_open_turn(msgs: list[dict]) -> list[dict]:
     """Remove the answer still being written (the live stream shows it)."""
     out = list(msgs)
@@ -505,6 +639,8 @@ def summarize_session(sid: str) -> str:
         return "Nothing to summarise yet."
     lines, budget = [], 12000
     for m in reversed(msgs):  # the most recent part matters most
+        if m["role"] not in ("me", "mav"):
+            continue
         who = "User" if m["role"] == "me" else "Assistant"
         line = f"{who}: {m['text'].strip()[:2000]}"
         budget -= len(line)
@@ -521,16 +657,41 @@ def summarize_session(sid: str) -> str:
     return out or "The summary could not be written — is the assistant running?"
 
 
-def export_session_markdown(sid: str) -> str:
-    title = session_title(sid)[len(PREFIX):] or DEFAULT_TITLE
+def export_session_markdown(sid: str, info: dict | None = None) -> str:
+    info = session_info(sid) if info is None else info
+    title = str(info.get("title", ""))[len(PREFIX):] or DEFAULT_TITLE
     lines = [f"# {title}", ""]
-    for m in session_messages(sid):
+    for m in session_messages(sid, revert_from=(info.get("revert") or {}).get("messageID", "")):
+        if m["role"] == "note":
+            lines += [f"_{m['text']}_", ""]
+            continue
         who = "You" if m["role"] == "me" else (f"Mav · {m['agent']}" if m.get("agent") else "Mav")
         lines.append(f"**{who}**" + (f" · {_ts(m['ts'])}" if m.get("ts") else ""))
         lines.append("")
         lines.append(m["text"])
         lines.append("")
     return "\n".join(lines)
+
+
+def export_all(fh) -> int:
+    """Every chat of the current person, one Markdown file each, zipped into
+    `fh`. Returns how many chats went in."""
+    import zipfile  # noqa: PLC0415
+
+    sessions = list_sessions()
+    used: set[str] = set()
+    with zipfile.ZipFile(fh, "w", zipfile.ZIP_DEFLATED) as z:
+        for s in sessions:
+            base = re.sub(r"[^\w .-]+", "", s.get("title") or DEFAULT_TITLE).strip()[:60] or "chat"
+            stamp = s.get("updated") or 0
+            day = time.strftime("%Y-%m-%d", time.localtime(stamp / 1000)) if stamp else "undated"
+            name = f"{day} {base}"
+            n = 2
+            while name in used:
+                name, n = f"{day} {base} ({n})", n + 1
+            used.add(name)
+            z.writestr(f"mav-chats/{name}.md", export_session_markdown(s["id"]))
+    return len(sessions)
 
 
 def _ts(ms) -> str:
@@ -540,10 +701,11 @@ def _ts(ms) -> str:
         return ""
 
 
-def _model_body(small: bool = False) -> dict:
+def _model_body(small: bool = False, ref: str = "") -> dict:
     """The model to use; `small` = background work (titles, facts, summaries),
-    which goes to the cheaper model chosen in Settings → Usage, if any."""
-    ref = mav_core.DEFAULT_MODEL
+    which goes to the cheaper model chosen in Settings → Usage, if any; `ref`:
+    the chat's own model, when the person chose one."""
+    ref = ref or mav_core.DEFAULT_MODEL
     if small and mav_core.USAGE is not None:
         try:
             ref = mav_core.USAGE.small_model() or ref
@@ -648,4 +810,4 @@ def save_upload(name: str, data_b64: str, mime: str = "") -> dict:
 INTERRUPTED: set[str] = set()
 
 
-__all__ = ['_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']
+__all__ = ['QUICK_AGENT', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']

@@ -19,6 +19,7 @@ import urllib.request
 from pathlib import Path
 
 import mav_core
+import mav_fs
 
 
 # PERSISTENT media folder (survives reboots, unlike /tmp) + JSON index.
@@ -58,9 +59,7 @@ def _media_load() -> list:
 def _media_save(items: list) -> None:
     try:
         MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = MEDIA_INDEX.with_suffix(".tmp")
-        tmp.write_text(json.dumps(items[-500:], ensure_ascii=False, indent=1))
-        tmp.replace(MEDIA_INDEX)
+        mav_fs.write_json(MEDIA_INDEX, items[-500:], ensure_ascii=False, indent=1)
     except Exception:
         pass
 

@@ -5,6 +5,12 @@
 #   scripts/agent-hashes.sh        (run after changing a file in agents/)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Every version ever shipped counts: on a shallow clone the older ones are
+# missing, and installs still running them would stop being updated.
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+  echo "agent-hashes: this clone is shallow; run: git fetch --unshallow" >&2
+  exit 1
+fi
 out=agents/shipped.sha256
 {
   echo "# sha256  helper — every shipped version (scripts/agent-hashes.sh)"

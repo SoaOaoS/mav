@@ -102,6 +102,9 @@ const ICON_PATHS = {
     '<path d="M4 8h13v5a5 5 0 0 1-10 0zM17 9h1a3 3 0 0 1 0 6h-1M6 3v2M10 3v2M14 3v2"/>',
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/>',
   send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+  branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11 8"/>',
+  compress: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+  keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
 };
 function icon(name, cls = "") {
   const p = ICON_PATHS[name] || ICON_PATHS.sparkle;
@@ -188,14 +191,14 @@ function fmtDays(days) {
 
 /* Agent identity: a stable colour + initial per agent name. */
 function agentColor(name) {
-  // Brand v2 helper palette: same lightness and saturation, distinct hues,
+  // Helper palette: muted, distinct hues,
   // readable with white initials in light and dark themes.
   const fixed = {
-    assistant: "#0f7a5c", // emerald — the brand
-    researcher: "#3b5bdb", // indigo
-    writer: "#b4407a", // rose
-    planner: "#c26a1c", // amber-brown
-    money: "#2f8a3a", // green
+    assistant: "#d9522b", // ember — the brand
+    researcher: "#3f6f8f", // slate blue
+    writer: "#a14a6b", // plum
+    planner: "#8a6a1f", // ochre
+    money: "#2f7d57", // green
   };
   if (fixed[name]) return fixed[name];
   let h = 0;
@@ -325,6 +328,11 @@ function confirmDialog(title, text, okLabel = "Confirm", danger = true) {
 
 /* API */
 let LIVE = false;
+/* Settles once boot() knows whether this is a real Mav or the demo and has
+   opened the first screen. A message sent before that waits for it, instead
+   of getting the demo's answer on a real install. */
+let markReady = () => {};
+const appReady = new Promise((resolve) => (markReady = resolve));
 const api = {
   async get(path) {
     const r = await fetch(`/api/${path}`, {

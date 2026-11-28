@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import fcntl
 import json
-import os
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from ocfs import write_json
 
 SOURCES = ("chat", "routine", "background")
 KEEP_DAYS = 400
@@ -105,10 +105,7 @@ class Usage:
             return {}
 
     def _write(self, data: dict) -> None:
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=1))
-        os.chmod(tmp, 0o600)
-        tmp.replace(self.path)
+        write_json(self.path, data, mode=0o600, indent=1)
 
     # ------------------------------------------------------------- record
     def record(self, source: str, input_tokens: int = 0, output_tokens: int = 0,
@@ -203,6 +200,7 @@ class Usage:
             "used_pct": round(100 * cost / budget["monthly_usd"], 1) if budget["monthly_usd"] else None,
             "blocked": self.blocked(),
             "small_model": data.get("small_model", ""),
+            "routing": "auto" if data.get("routing") == "auto" else "off",
             "models": data.get("models", {}),
         }
 
@@ -228,6 +226,19 @@ class Usage:
 
     def small_model(self) -> str:
         return str(self._read().get("small_model") or "")
+
+    # Per-message model choice (dashboard/server/mav_router.py): "auto" lets
+    # Mav answer short questions with the fast (small) model.
+    def routing(self) -> str:
+        return "auto" if self._read().get("routing") == "auto" else "off"
+
+    def set_routing(self, mode: str) -> None:
+        if mode not in ("auto", "off"):
+            raise ValueError("routing is auto or off")
+        with self._locked():
+            data = self._read()
+            data["routing"] = mode
+            self._write(data)
 
     def blocked(self) -> bool:
         """True when the budget says to stop and it is used up this month."""
