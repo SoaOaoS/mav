@@ -117,6 +117,9 @@ class HelperPermissionsTest(unittest.TestCase):
     def test_edit_is_scoped_to_mav_files(self):
         for f in sorted((ROOT / "agents").glob("*.md")):
             edit = edit_rules(f.read_text())
+            perm = top_permissions(f.read_text())
+            if not edit and list(perm) == ["*"] and perm["*"] == "deny":
+                continue  # no tool at all (the quick background helper): writes nowhere
             self.assertTrue(edit, f.name)
             self.assertEqual(edit.get("*"), "deny", f.name)
             self.assertEqual(edit.get("mav-files/*"), "allow", f.name)

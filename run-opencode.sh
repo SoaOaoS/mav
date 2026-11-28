@@ -9,6 +9,23 @@ set -euo pipefail
 PORT="${MAV_OPENCODE_PORT:-4096}"
 HOST="${MAV_OPENCODE_HOST:-127.0.0.1}"
 
+# The engine is opencode, a coding agent: switch off what an everyday
+# assistant never uses, so it starts faster, idles lighter and keeps its
+# prompts short. Each one can still be overridden in /etc/mav-server.env.
+#   AUTOUPDATE     the engine is pinned; Mav updates it on purpose
+#   CLAUDE_CODE    never read ~/.claude (CLAUDE.md, skills) into Mav's prompts
+#   EXTERNAL_SKILLS / LSP_DOWNLOAD   no skills from other tools, no language servers
+#   EMBEDDED_WEB_UI   Mav is the interface; the engine serves no web page
+#   FILEWATCHER    no watching of the workspace for code changes
+#   SHARE          chats are never shared to a public link
+export OPENCODE_DISABLE_AUTOUPDATE="${OPENCODE_DISABLE_AUTOUPDATE:-1}"
+export OPENCODE_DISABLE_CLAUDE_CODE="${OPENCODE_DISABLE_CLAUDE_CODE:-1}"
+export OPENCODE_DISABLE_EXTERNAL_SKILLS="${OPENCODE_DISABLE_EXTERNAL_SKILLS:-1}"
+export OPENCODE_DISABLE_LSP_DOWNLOAD="${OPENCODE_DISABLE_LSP_DOWNLOAD:-1}"
+export OPENCODE_DISABLE_EMBEDDED_WEB_UI="${OPENCODE_DISABLE_EMBEDDED_WEB_UI:-1}"
+export OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER="${OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER:-1}"
+export OPENCODE_DISABLE_SHARE="${OPENCODE_DISABLE_SHARE:-1}"
+
 find_opencode() {
   # 1. Explicit override.
   if [[ -n "${MAV_OPENCODE_BIN:-}" && -x "${MAV_OPENCODE_BIN}" ]]; then

@@ -197,6 +197,10 @@ class StreamTest(unittest.TestCase):
         self.assertGreater(m["total_ms"], 600)
         self.assertGreater(m["total_ms"], m["ttft_ms"])
         self.assertGreater(m["input_tokens"], 0)
+        # Word by word: the engine reads the text back empty until it is
+        # finished, so these words came from the event mirror (reading the
+        # messages alone gives two pieces: the first step, then everything).
+        self.assertGreater(sum(1 for e in kinds if e == "delta"), 2)
 
         # A second turn: the page shows exactly what was streamed, once each.
         events2 = self.run_turn(sid, "research again")
@@ -231,6 +235,101 @@ class StreamTest(unittest.TestCase):
         text = mav_api.ask("research something", "assistant", sid, raw_session=True)
         self.assertTrue(text.startswith("Let me look into that."))
         self.assertIn("print('hello')", text)
+
+
+class LegacyEventsTest(unittest.TestCase):
+    """An engine whose events carry no parts (older opencode): the answer is
+    read from the messages, and still streams as one message."""
+
+    @classmethod
+    def setUpClass(cls):
+        port = free_port()
+        cls.proc = subprocess.Popen(
+            [sys.executable, str(ROOT / "dashboard/tools/fake_engine.py"),
+             "--port", str(port), "--word-delay", "0.01", "--legacy-events"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        cls.url = f"http://127.0.0.1:{port}"
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(f"{cls.url}/global/health", timeout=1)
+                break
+            except Exception:  # noqa: BLE001
+                time.sleep(0.1)
+        cls.saved = (mav_api.OPENCODE_URL, mav_api.ENGINE_EVENTS, dict(mav_api._limit_ok))
+        mav_api.OPENCODE_URL = cls.url
+        mav_api.ENGINE_EVENTS = mav_api.EngineEvents(cls.url)
+        mav_api._limit_ok.update(known=False, ok=False)
+        mav_api._agents_cache.update(at=0.0, names=set())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.proc.terminate()
+        cls.proc.wait(5)
+        mav_api.OPENCODE_URL, mav_api.ENGINE_EVENTS, limit = cls.saved
+        mav_api._limit_ok.update(limit)
+
+    def test_polling_fallback(self):
+        mav_api.ENGINE_EVENTS.start()
+        for _ in range(50):
+            if mav_api.ENGINE_EVENTS.connected:
+                break
+            time.sleep(0.05)
+        sid = mav_api.http_json(f"{self.url}/session", method="POST", body={"title": "dash: t"})["id"]
+        events = [mav_api._parse_sse(c) for c in mav_api.stream_answer(
+            "research the old way", sid, "assistant", raw_session=True)]
+        kinds = [e for e, _ in events]
+        self.assertEqual(kinds[-1], "done")
+        streamed = "".join(d.get("delta", "") for e, d in events if e == "delta")
+        self.assertEqual(streamed, events[-1][1]["text"])
+        self.assertIn("print('hello')", streamed)
+
+
+class MirrorTest(unittest.TestCase):
+    """EngineEvents' mirror of a turn, fed by hand."""
+
+    def setUp(self):
+        self.ev = mav_api.EngineEvents("http://127.0.0.1:9")
+        self.ev.connected = True
+        self.ev.watch("s")
+        now = int(time.time() * 1000)
+        self.info = {"id": "m2", "role": "assistant", "sessionID": "s", "time": {"created": now}}
+
+    def feed(self, etype, **props):
+        self.ev._mirror("s", etype, {"sessionID": "s", **props})
+
+    def test_parts_and_deltas_make_the_text(self):
+        self.feed("message.updated", info=self.info)
+        self.feed("message.part.updated", part={"id": "p1", "messageID": "m2", "type": "text", "text": ""})
+        for w in ("Hel", "lo"):
+            self.feed("message.part.delta", messageID="m2", partID="p1", field="text", delta=w)
+        entries, usable = self.ev.snapshot("s")
+        self.assertTrue(usable)
+        self.assertEqual(entries[0]["parts"][0]["text"], "Hello")
+        # A snapshot is a copy: later words do not change it.
+        self.feed("message.part.delta", messageID="m2", partID="p1", field="text", delta="!")
+        self.assertEqual(entries[0]["parts"][0]["text"], "Hello")
+        self.assertEqual(self.ev.snapshot("s")[0][0]["parts"][0]["text"], "Hello!")
+
+    def test_a_missed_part_or_a_dropped_stream_is_not_trusted(self):
+        self.feed("message.updated", info=self.info)
+        self.feed("message.part.updated", part={"id": "p1", "messageID": "m2", "type": "text", "text": ""})
+        self.assertTrue(self.ev.snapshot("s")[1])
+        self.feed("message.part.delta", messageID="m2", partID="nope", field="text", delta="x")
+        self.assertFalse(self.ev.snapshot("s")[1])
+        self.ev.watch("s")
+        self.feed("message.part.updated", part={"id": "p1", "messageID": "m2", "type": "text", "text": ""})
+        self.ev._lost()
+        self.assertFalse(self.ev.snapshot("s")[1])
+
+    def test_older_messages_and_other_chats_are_left_out(self):
+        old = {**self.info, "id": "m1", "time": {"created": 1}}
+        self.feed("message.updated", info=old)
+        self.feed("message.updated", info=self.info)
+        self.ev._mirror("other", "message.updated", {"info": {**self.info, "id": "x"}})
+        self.assertEqual([e["info"]["id"] for e in self.ev.snapshot("s")[0]], ["m2"])
+        self.ev.unwatch("s")
+        self.assertEqual(self.ev.snapshot("s"), ([], False))
 
 
 class AfterAnswerTest(unittest.TestCase):

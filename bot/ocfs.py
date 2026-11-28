@@ -13,10 +13,14 @@ one, never a mix.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
+import threading
 from pathlib import Path
+
+_held = threading.local()  # locks this thread already holds (re-entrant)
 
 
 def atomic_write(path, text: str | bytes, mode: int | None = None, encoding: str = "utf-8") -> None:
@@ -52,3 +56,36 @@ def atomic_write(path, text: str | bytes, mode: int | None = None, encoding: str
 def write_json(path, data, mode: int | None = None, **dump_kw) -> None:
     """`atomic_write` of `data` as JSON (`dump_kw` go to json.dumps)."""
     atomic_write(path, json.dumps(data, **dump_kw), mode=mode)
+
+
+@contextlib.contextmanager
+def locked(path):
+    """Hold an exclusive lock for a read-change-write of `path`, across
+    processes (the web app, the worker, the installer and the Docker
+    entrypoint all edit opencode.json). The lock is a hidden file beside it;
+    a thread that already holds it goes straight through; without fcntl (not
+    Linux), it does nothing."""
+    path = Path(path)
+    key = os.path.abspath(path)
+    held = getattr(_held, "keys", None)
+    if held is None:
+        held = _held.keys = set()
+    try:
+        import fcntl  # noqa: PLC0415
+    except ImportError:  # pragma: no cover
+        fcntl = None
+    if key in held or fcntl is None:
+        yield
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(path.with_name(f".{path.name}.lock")), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        held.add(key)
+        yield
+    finally:
+        held.discard(key)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)

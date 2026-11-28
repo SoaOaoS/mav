@@ -277,6 +277,21 @@ def interrupt_session(sid: str) -> dict:
 
 
 class EngineEvents:
+    """One connection to the engine's /event stream, shared by every answer.
+
+    It wakes the answers whose chat moved (`wait`), and for the chats being
+    answered right now (`watch`) it keeps a mirror of the turn built from the
+    events themselves: message infos, whole parts and the text deltas. The
+    engine (opencode 1.x) gives a text being written only as
+    `message.part.delta` events — reading the messages back shows it empty
+    until it is finished — so the mirror is what makes an answer appear word
+    by word, without downloading the chat again on every token.
+
+    A mirror that may have missed something (the stream dropped, a delta for
+    a part never seen) says so, and the answer falls back to reading the
+    messages from the engine.
+    """
+
     def __init__(self, base_url: str):
         self.base_url = base_url.rstrip("/")
         self.connected = False
@@ -284,10 +299,11 @@ class EngineEvents:
         self._marks: dict[str, int] = {}
         self._cv = threading.Condition(self._lock)
         self._thread: threading.Thread | None = None
+        self._watch: dict[str, dict] = {}
 
     def start(self) -> None:
         if self._thread is None:
-            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread = threading.Thread(target=self._loop, name="engine-events", daemon=True)
             self._thread.start()
 
     @staticmethod
@@ -316,6 +332,74 @@ class EngineEvents:
                 self._cv.wait(timeout)
             return self._marks.get(sid, 0)
 
+    # ---- the mirror of the turns being answered ------------------------
+    def watch(self, sid: str) -> None:
+        """Start mirroring `sid` (call it before sending the prompt)."""
+        with self._lock:
+            self._watch[sid] = {"msgs": {}, "gap": not self.connected, "parts": False,
+                                "since": int(time.time() * 1000) - 2000}
+
+    def unwatch(self, sid: str) -> None:
+        with self._lock:
+            self._watch.pop(sid, None)
+
+    def snapshot(self, sid: str) -> tuple[list[dict], bool]:
+        """(entries, usable): the turn's messages as GET .../message would
+        list them, and whether the mirror can be trusted for this turn (it
+        has seen parts, and nothing was missed)."""
+        with self._lock:
+            w = self._watch.get(sid)
+            if w is None:
+                return [], False
+            since = w["since"]
+            entries = []
+            for m in w["msgs"].values():
+                info = m["info"]
+                if not info:
+                    continue
+                created = (info.get("time") or {}).get("created")
+                if isinstance(created, (int, float)) and created < since:
+                    continue  # an older message touched during this turn
+                entries.append({"info": dict(info), "parts": [dict(p) for p in m["parts"].values()]})
+            return entries, bool(w["parts"]) and not w["gap"]
+
+    def _mirror(self, sid: str, etype: str, props: dict) -> None:
+        with self._lock:
+            w = self._watch.get(sid)
+            if w is None:
+                return
+            msgs = w["msgs"]
+            if etype == "message.updated":
+                info = props.get("info") or {}
+                if info.get("id"):
+                    msgs.setdefault(info["id"], {"info": {}, "parts": {}})["info"] = info
+            elif etype == "message.part.updated":
+                part = props.get("part") or {}
+                mid, pid = part.get("messageID"), part.get("id")
+                if mid and pid:
+                    msgs.setdefault(mid, {"info": {}, "parts": {}})["parts"][pid] = part
+                    w["parts"] = True
+            elif etype == "message.part.delta":
+                m = msgs.get(props.get("messageID") or "")
+                part = m["parts"].get(props.get("partID") or "") if m else None
+                field = props.get("field") or "text"
+                if part is None or not isinstance(part.get(field, ""), str):
+                    w["gap"] = True  # words for a part we never saw begin
+                else:
+                    part[field] = (part.get(field) or "") + str(props.get("delta") or "")
+            elif etype == "message.removed":
+                msgs.pop(props.get("messageID") or "", None)
+            elif etype == "message.part.removed":
+                m = msgs.get(props.get("messageID") or "")
+                if m:
+                    m["parts"].pop(props.get("partID") or "", None)
+
+    def _lost(self) -> None:
+        """The stream dropped: every mirror may now be missing events."""
+        with self._lock:
+            for w in self._watch.values():
+                w["gap"] = True
+
     def _loop(self) -> None:
         backoff = 1.0
         while True:
@@ -339,12 +423,16 @@ class EngineEvents:
                         except Exception:  # noqa: BLE001
                             event = {}
                         data = []
-                        sid = self.session_of(event) if isinstance(event, dict) else ""
+                        if not isinstance(event, dict):
+                            continue
+                        sid = self.session_of(event)
                         if sid:
+                            self._mirror(sid, str(event.get("type") or ""), event.get("properties") or {})
                             self._bump(sid)
             except Exception:  # noqa: BLE001
                 pass
             self.connected = False
+            self._lost()
             time.sleep(backoff)
             backoff = min(backoff * 2, 30.0)
 
@@ -453,11 +541,13 @@ def stream_answer(
 ):
     """SSE answer, collected server-side: reliable and reasoning-free.
 
-    We let the engine run the request, then poll the session messages until
-    we get a finished assistant message. Only "text" parts are sent: tool
-    steps and internal reasoning never appear. The end is detected on the
-    `finish` field
-    du message, pas sur un signal de flux qui peut se perdre.
+    The engine runs the request; the answer is followed through its event
+    stream (EngineEvents' mirror: the words as they are written, the tools as
+    they run), with a read of the session's messages as the safety net and
+    as the fallback when there is no event stream. Only "text" parts make the
+    answer (reasoning never appears); tool steps are sent as `tool` events.
+    The end is the last message's `finish`, confirmed against the engine's
+    own copy — never a stream signal, which can be lost.
     """
     sid = sid if raw_session else ensure_session(sid, agent)
     # Consume any stale interrupt mark so it cannot kill this new answer.
@@ -529,188 +619,232 @@ def stream_answer(
     if context:
         body["parts"].insert(0, {"type": "text", "text": context, "synthetic": True})
 
-    t_sent = time.time()  # speed is measured from here (2.1: time to first word)
-    try:
-        mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/prompt_async", method="POST", body=body)
-    except Exception as exc:  # noqa: BLE001
-        yield sse("error", {"message": f"Could not start: {exc}", "session": sid})
-        return
-
-    yield sse("start", {"session": sid, "agent": ag, "recalled": recalled})
-    t_first: float | None = None
-
-    # No wall-clock cap: a long task may legitimately run for an hour. We only
-    # stop when the engine stops making progress (`MAV_STREAM_IDLE` seconds).
-    idle_limit = int(os.environ.get("MAV_STREAM_IDLE", "240"))
-    last_progress = time.time()
-    last_sig = None
-    last_text = ""
-    last_sent = ""
-    accepted = False
-    finished_text = None
-    engine_error = None
-    tools_state: dict = {}
-    interrupted = False
-    # Text of every assistant entry of this turn, by id, in order: a window of
-    # the newest messages can scroll an early step out, its text stays here.
-    texts: dict[str, str] = {}
-    turn_info: dict[str, dict] = {}  # tokens and cost of every step
-    url = _messages_url(sid, before)
+    # Mirror this chat's events from now on: the prompt's first words may
+    # come back before the request returns.
     ENGINE_EVENTS.start()
-    mark = ENGINE_EVENTS.mark(sid)
-    heard = False
-    pause = 0.15
-
-    while time.time() - last_progress < idle_limit:
-        # Stop requested from another request (interrupt-and-reprocess): abort
-        # the engine, keep whatever text we already have.
-        if sid in mav_chat.INTERRUPTED:
-            mav_chat.INTERRUPTED.discard(sid)
-            interrupted = True
-            try:
-                mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/abort", method="POST", timeout=8)
-            except Exception:  # noqa: BLE001
-                pass
-            break
-
-        # Wait for the engine to say something about this chat. With the event
-        # stream that is instant; a slow safety poll still runs in case an event
-        # is missed. Without it, poll with a backoff (0.15 s → 1.2 s).
-        if ENGINE_EVENTS.connected:
-            # Long safety poll once this chat's events are seen flowing; short
-            # until then, in case this engine version names them differently.
-            new_mark = ENGINE_EVENTS.wait(sid, mark, 1.5 if heard else 0.4)
-            if new_mark != mark:
-                heard = True
-                time.sleep(0.08)  # let a burst of tokens land in one read
-                new_mark = ENGINE_EVENTS.mark(sid)
-            mark = new_mark
-        else:
-            time.sleep(pause)
-            pause = min(pause * 1.4, 1.2)
+    ENGINE_EVENTS.watch(sid)
+    try:
+        t_sent = time.time()  # speed is measured from here (2.1: time to first word)
         try:
-            entries = mav_core.http_json(url, timeout=12) or []
-        except Exception:
-            continue
-        if not entries:
-            continue
+            mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/prompt_async", method="POST", body=body)
+        except Exception as exc:  # noqa: BLE001
+            yield sse("error", {"message": f"Could not start: {exc}", "session": sid})
+            return
 
-        new_assistant = [
-            e for e in entries
-            if (e.get("info") or {}).get("id") not in before_ids
-            and (e.get("info") or {}).get("role") == "assistant"
-        ]
-        if not new_assistant:
-            continue
-        accepted = True
-        for e in new_assistant:
-            turn_info[(e.get("info") or {}).get("id") or ""] = e.get("info") or {}
+        yield sse("start", {"session": sid, "agent": ag, "recalled": recalled})
+        t_first: float | None = None
 
-        # Visible answer only: "text" parts, never reasoning.
-        for e in new_assistant:
-            texts[(e.get("info") or {}).get("id") or ""] = mav_chat._part_text(e.get("parts") or [])
-        text = "\n\n".join(t for t in texts.values() if t).strip()
+        # No wall-clock cap: a long task may legitimately run for an hour. We only
+        # stop when the engine stops making progress (`MAV_STREAM_IDLE` seconds).
+        idle_limit = int(os.environ.get("MAV_STREAM_IDLE", "240"))
+        last_progress = time.time()
+        last_sig = None
+        last_text = ""
+        last_sent = ""
+        accepted = False
+        finished_text = None
+        engine_error = None
+        tools_state: dict = {}
+        interrupted = False
+        # Text of every assistant entry of this turn, by id, in order: a window of
+        # the newest messages can scroll an early step out, its text stays here.
+        texts: dict[str, str] = {}
+        turn_info: dict[str, dict] = {}  # tokens and cost of every step
+        url = _messages_url(sid, before)
+        mark = ENGINE_EVENTS.mark(sid)
+        heard = False
+        pause = 0.15
+        # With the event stream, the answer is read from its mirror; the
+        # engine's own copy is read only every `verify_every` seconds, when the
+        # mirror cannot be trusted, and once more to confirm the end.
+        verify_every = float(os.environ.get("MAV_STREAM_VERIFY", "10"))
+        last_poll = 0.0
+        force_poll = False
+        tool_cache: dict = {}
 
-        last = new_assistant[-1]
-        linfo = last.get("info") or {}
-        # Progress signature: message count, finish state, visible answer
-        # length, and current tool state (running/completed).
-        tool_sig = tuple(
-            (p.get("id"), (p.get("state") or {}).get("status"))
-            for e in new_assistant
-            for p in (e.get("parts") or [])
-            if p.get("type") == "tool"
-        )
-        sig = (len(texts), linfo.get("finish"), len(text), tool_sig)
-        if sig != last_sig:
-            last_sig = sig
-            last_progress = time.time()
-            pause = 0.15
+        while time.time() - last_progress < idle_limit:
+            # Stop requested from another request (interrupt-and-reprocess): abort
+            # the engine, keep whatever text we already have.
+            if sid in mav_chat.INTERRUPTED:
+                mav_chat.INTERRUPTED.discard(sid)
+                interrupted = True
+                try:
+                    mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/abort", method="POST", timeout=8)
+                except Exception:  # noqa: BLE001
+                    pass
+                break
 
-        # Surface tool/MCP activity so the web app can show it live — with the
-        # helper's name when the assistant delegates, and where in the answer
-        # it happened (`at`, as in a reloaded chat: mav_chat.flow).
-        window = {(e.get("info") or {}).get("id") for e in new_assistant}
-        flowed = "\n\n".join(t for k, t in texts.items() if k not in window and t)  # scrolled out of the window
-        for e in new_assistant:
-            flowed, steps = mav_chat.flow(flowed, e.get("parts") or [])
-            at = {s["id"]: s["at"] for s in steps}
-            for part in (e.get("parts") or []):
-                if part.get("type") != "tool":
+            # Wait for the engine to say something about this chat. With the event
+            # stream that is instant; a slow safety poll still runs in case an event
+            # is missed. Without it, poll with a backoff (0.15 s → 1.2 s).
+            if not force_poll:
+                if ENGINE_EVENTS.connected:
+                    # Long safety poll once this chat's events are seen flowing; short
+                    # until then, in case this engine version names them differently.
+                    new_mark = ENGINE_EVENTS.wait(sid, mark, 1.5 if heard else 0.4)
+                    if new_mark != mark:
+                        heard = True
+                        time.sleep(0.03)  # let a burst of tokens land in one read
+                        new_mark = ENGINE_EVENTS.mark(sid)
+                    mark = new_mark
+                else:
+                    time.sleep(pause)
+                    pause = min(pause * 1.4, 1.2)
+            entries, from_events = None, False
+            if not force_poll and ENGINE_EVENTS.connected and time.time() - last_poll < verify_every:
+                mirrored, usable = ENGINE_EVENTS.snapshot(sid)
+                if usable:
+                    entries, from_events = mirrored, True
+            force_poll = False
+            if entries is None:
+                try:
+                    entries = mav_core.http_json(url, timeout=12) or []
+                except Exception:
                     continue
-                key = part.get("callID") or part.get("id")
-                if not key:
-                    continue
-                info = _tool_info(part)
-                tool = {**info, "at": at.get(info["id"], len(flowed))}
-                sig_ = (tool["status"], len(tool.get("input", "")),
-                        len(tool.get("output", "")), tool.get("end"))
-                if tools_state.get(key) != sig_:
-                    tools_state[key] = sig_
-                    yield sse("tool", tool)
+                last_poll = time.time()
+            if not entries:
+                continue
 
-        if text != last_text:
-            last_text = text
-            delta = text[len(last_sent):] if text.startswith(last_sent) else text
-            if not text.startswith(last_sent):
-                yield sse("reset", {"text": text})
-                delta = ""
-            last_sent = text
-            if delta:
-                if t_first is None:
-                    t_first = time.time()
-                yield sse("delta", {"delta": delta})
+            new_assistant = [
+                e for e in entries
+                if (e.get("info") or {}).get("id") not in before_ids
+                and (e.get("info") or {}).get("role") == "assistant"
+            ]
+            if not new_assistant:
+                continue
+            accepted = True
+            for e in new_assistant:
+                turn_info[(e.get("info") or {}).get("id") or ""] = e.get("info") or {}
 
-        if linfo.get("error"):
-            err = linfo.get("error") or {}
-            engine_error = (
-                (err.get("data") or {}).get("message") or err.get("name") or "engine error"
+            # Visible answer only: "text" parts, never reasoning.
+            for e in new_assistant:
+                texts[(e.get("info") or {}).get("id") or ""] = mav_chat._part_text(e.get("parts") or [])
+            text = "\n\n".join(t for t in texts.values() if t).strip()
+            # A source can be behind what was already shown (the engine's own copy
+            # of a text being written stays empty until it is finished): never
+            # take back words the person has already read.
+            if len(text) < len(last_sent) and last_sent.startswith(text):
+                text = last_sent
+
+            last = new_assistant[-1]
+            linfo = last.get("info") or {}
+            # Progress signature: message count, finish state, visible answer
+            # length, and current tool state (running/completed).
+            tool_sig = tuple(
+                (p.get("id"), (p.get("state") or {}).get("status"))
+                for e in new_assistant
+                for p in (e.get("parts") or [])
+                if p.get("type") == "tool"
             )
+            sig = (len(texts), linfo.get("finish"), len(text), tool_sig)
+            if sig != last_sig:
+                last_sig = sig
+                last_progress = time.time()
+                pause = 0.15
 
-        last_has_text = bool(mav_chat._part_text(last.get("parts") or []))
-        finish = linfo.get("finish")
-        # "tool-calls" = the model continues with tools; "None" = in progress.
-        # Any other finish ("stop", "length", "error"…) is terminal.
-        if finish is not None and finish != "tool-calls":
-            finished_text = text or last_text
-            break
-        # Terminal error with no usable answer. A request the provider refused
-        # (an attachment it does not take, a payload too large…) ends with an
-        # error and a completion time but no finish: stop there and say so,
-        # instead of waiting for the idle limit with nothing on screen.
-        completed = bool((linfo.get("time") or {}).get("completed"))
-        if engine_error and (completed or (finish is not None and not last_has_text)):
-            break
+            # Surface tool/MCP activity so the web app can show it live — with the
+            # helper's name when the assistant delegates, and where in the answer
+            # it happened (`at`, as in a reloaded chat: mav_chat.flow).
+            window = {(e.get("info") or {}).get("id") for e in new_assistant}
+            flowed = "\n\n".join(t for k, t in texts.items() if k not in window and t)  # scrolled out of the window
+            for e in new_assistant:
+                flowed, steps = mav_chat.flow(flowed, e.get("parts") or [])
+                at = {s["id"]: s["at"] for s in steps}
+                for part in (e.get("parts") or []):
+                    if part.get("type") != "tool":
+                        continue
+                    key = part.get("callID") or part.get("id")
+                    if not key:
+                        continue
+                    # A finished step does not change any more: its (possibly
+                    # long) input and output are formatted once.
+                    state = part.get("state") or {}
+                    status = state.get("status")
+                    cheap = (status, (state.get("time") or {}).get("end"),
+                             len(str(state.get("output") or "")), len(str(state.get("error") or "")))
+                    hit = tool_cache.get(key)
+                    if hit and hit[0] == cheap and status in ("completed", "error"):
+                        info = hit[1]
+                    else:
+                        info = _tool_info(part)
+                        tool_cache[key] = (cheap, info)
+                    tool = {**info, "at": at.get(info["id"], len(flowed))}
+                    sig_ = (tool["status"], len(tool.get("input", "")),
+                            len(tool.get("output", "")), tool.get("end"))
+                    if tools_state.get(key) != sig_:
+                        tools_state[key] = sig_
+                        yield sse("tool", tool)
 
-    if turn_info:
-        source = "routine" if raw_session else "chat"
-        mav_store.record_usage(source, list(turn_info.values()))
-        metrics = mav_store.answer_metrics(t_sent, t_first, time.time(), list(turn_info.values()))
-        mav_store.record_speed(source, metrics)
-        yield sse("metrics", metrics)
+            if text != last_text:
+                last_text = text
+                delta = text[len(last_sent):] if text.startswith(last_sent) else text
+                if not text.startswith(last_sent):
+                    yield sse("reset", {"text": text})
+                    delta = ""
+                last_sent = text
+                if delta:
+                    if t_first is None:
+                        t_first = time.time()
+                    yield sse("delta", {"delta": delta})
 
-    # Interrupted on purpose: whatever text was shown stays, but this is not a
-    # finished exchange, so it is not remembered as the answer.
-    if interrupted:
-        yield sse("done", {"session": sid, "text": last_text, "agent": ag, "interrupted": True})
-        return
-    if not accepted and not finished_text:
-        yield sse("error", {"message": "The request could not be started.", "session": sid})
-        return
-    if engine_error and not finished_text:
-        yield sse("error", {"message": str(engine_error), "session": sid})
-        return
+            if linfo.get("error"):
+                err = linfo.get("error") or {}
+                engine_error = (
+                    (err.get("data") or {}).get("message") or err.get("name") or "engine error"
+                )
 
-    final = finished_text or last_text
-    yield sse("done", {"session": sid, "text": final, "agent": ag})
+            last_has_text = bool(mav_chat._part_text(last.get("parts") or []))
+            finish = linfo.get("finish")
+            # "tool-calls" = the model continues with tools; "None" = in progress.
+            # Any other finish ("stop", "length", "error"…) is terminal.
+            if finish is not None and finish != "tool-calls":
+                if from_events:  # confirm with the engine's own copy first
+                    force_poll = True
+                    continue
+                finished_text = text or last_text
+                break
+            # Terminal error with no usable answer. A request the provider refused
+            # (an attachment it does not take, a payload too large…) ends with an
+            # error and a completion time but no finish: stop there and say so,
+            # instead of waiting for the idle limit with nothing on screen.
+            completed = bool((linfo.get("time") or {}).get("completed"))
+            if engine_error and (completed or (finish is not None and not last_has_text)):
+                if from_events:
+                    force_poll = True
+                    continue
+                break
 
-    if not raw_session and final:
-        # Cheap, local work right away; model calls (title, learned facts) go
-        # through one queue that waits for the engine to be idle, so they never
-        # slow down the answer the person is waiting for.
-        mav_core.spawn(mav_chat.remember_exchange, prompt, final, sid, ag)
-        mav_core.spawn(mav_chat.learn_interests, prompt)
-        mav_chat.schedule_after_answer(sid, prompt, final, needs_title)
+        if turn_info:
+            source = "routine" if raw_session else "chat"
+            mav_store.record_usage(source, list(turn_info.values()))
+            metrics = mav_store.answer_metrics(t_sent, t_first, time.time(), list(turn_info.values()))
+            mav_store.record_speed(source, metrics)
+            yield sse("metrics", metrics)
+
+        # Interrupted on purpose: whatever text was shown stays, but this is not a
+        # finished exchange, so it is not remembered as the answer.
+        if interrupted:
+            yield sse("done", {"session": sid, "text": last_text, "agent": ag, "interrupted": True})
+            return
+        if not accepted and not finished_text:
+            yield sse("error", {"message": "The request could not be started.", "session": sid})
+            return
+        if engine_error and not finished_text:
+            yield sse("error", {"message": str(engine_error), "session": sid})
+            return
+
+        final = finished_text or last_text
+        yield sse("done", {"session": sid, "text": final, "agent": ag})
+
+        if not raw_session and final:
+            # Cheap, local work right away; model calls (title, learned facts) go
+            # through one queue that waits for the engine to be idle, so they never
+            # slow down the answer the person is waiting for.
+            mav_core.spawn(mav_chat.remember_exchange, prompt, final, sid, ag)
+            mav_core.spawn(mav_chat.learn_interests, prompt)
+            mav_chat.schedule_after_answer(sid, prompt, final, needs_title)
+    finally:
+        ENGINE_EVENTS.unwatch(sid)
 
 
 def ask(
