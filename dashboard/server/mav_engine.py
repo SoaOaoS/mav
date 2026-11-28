@@ -658,6 +658,103 @@ def _ensure_engine_defaults_unlocked() -> bool:
     return True
 
 
+# Web search built into the engine: opencode's websearch tool, through Exa's
+# public endpoint (no key, no account). Off by default: the searches leave
+# your machine for a third party. With it off, the helpers still read pages
+# (webfetch) and any search connection from the catalog still works.
+WEBSEARCH_ENV = "OPENCODE_ENABLE_EXA"
+
+
+def websearch_state() -> dict:
+    env = mav_core.mav_provider.read_env(mav_core.ENV_SERVER)
+    return {"enabled": env.get(WEBSEARCH_ENV, "").lower() in ("1", "true", "yes"),
+            "provider": "Exa", "env": WEBSEARCH_ENV}
+
+
+def websearch_set(enabled: bool) -> dict:
+    """Turn the built-in web search on or off; the engine restarts to take it."""
+    try:
+        mav_core.mav_provider.set_env(mav_core.ENV_SERVER, {WEBSEARCH_ENV: "1" if enabled else None})
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+    restart = restart_engine()
+    return {"ok": True, **websearch_state(), "restarting": bool(restart.get("ok"))}
+
+
+_models_cache: dict = {"at": 0.0, "data": None}
+
+
+def model_choices(force: bool = False) -> dict:
+    """The models a chat can use: those of the provider the owner set up
+    (and of the background model's, if another), as the engine knows them."""
+    now = time.time()
+    if not force and _models_cache["data"] and now - _models_cache["at"] < 300:
+        return _models_cache["data"]
+    cur = provider_current()
+    wanted = {cur.get("provider")} - {""}
+    if mav_core.USAGE is not None:
+        try:
+            small = mav_core.USAGE.small_model() or ""
+            if "/" in small:
+                wanted.add(small.split("/", 1)[0])
+        except Exception:  # noqa: BLE001
+            pass
+    models: list[dict] = []
+    try:
+        data = mav_core.http_json(f"{mav_core.OPENCODE_URL}/config/providers", timeout=10) or {}
+        for prov in data.get("providers", []) if isinstance(data, dict) else []:
+            pid = prov.get("id")
+            if pid not in wanted:
+                continue
+            for mid, m in (prov.get("models") or {}).items():
+                models.append({"ref": f"{pid}/{mid}", "name": (m or {}).get("name") or mid,
+                               "provider": prov.get("name") or pid})
+    except Exception:  # noqa: BLE001
+        pass
+    ref = mav_core.DEFAULT_MODEL or cur.get("ref") or ""
+    if ref and all(m["ref"] != ref for m in models):
+        models.insert(0, {"ref": ref, "name": ref.split("/", 1)[-1], "provider": cur.get("provider") or ""})
+    models.sort(key=lambda m: (m["ref"] != ref, m["provider"], m["name"].lower()))
+    out = {"default": ref, "models": models[:300]}
+    if models:
+        _models_cache.update(at=now, data=out)
+    return out
+
+
+def metrics_text() -> str:
+    """Prometheus text format, for the owner's own monitoring."""
+    st = get_status()
+    import mav_stream  # noqa: PLC0415
+
+    running = sum(1 for r in mav_stream.runs_view() if r["status"] == "running")
+    lines = []
+
+    def g(name: str, value, help_: str) -> None:
+        if value is None:
+            return
+        lines.append(f"# HELP mav_{name} {help_}")
+        lines.append(f"# TYPE mav_{name} gauge")
+        lines.append(f"mav_{name} {float(value):g}")
+
+    g("engine_up", 1 if st.get("agent_online") else 0, "The agent engine answers.")
+    g("postgres_up", 1 if st.get("postgres") else 0, "The memory database answers.")
+    g("answers_running", running, "Answers being written right now.")
+    g("routines_active", st.get("jobs_active"), "Routines switched on.")
+    g("routines_total", st.get("jobs_total"), "Routines.")
+    g("facts", st.get("facts"), "Facts Mav remembers.")
+    g("watch_items", st.get("watch_items"), "Things Mav keeps an eye on.")
+    g("cpu_percent", st.get("cpu"), "CPU use of the machine.")
+    g("memory_percent", st.get("mem_pct"), "Memory use of the machine.")
+    g("disk_percent", st.get("disk_pct"), "Disk use of the machine.")
+    g("pending_changes", len(st.get("pending") or []), "Changes waiting for a restart.")
+    if mav_core.USAGE is not None:
+        try:
+            g("cost_month_usd", mav_core.USAGE.month_cost(), "What the model cost this month (USD).")
+        except Exception:  # noqa: BLE001
+            pass
+    return "\n".join(lines) + "\n"
+
+
 def code_state() -> dict:
     entry = _raw_mcp().get("code") or {}
     return {
@@ -1276,4 +1373,4 @@ def valid_agents() -> set:
     return set(_agents_cache["names"])
 
 
-__all__ = ['engine_agents', 'engine_health', 'HEALTH_TTL', '_health_cache', '_unit_cache', 'AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'CODING_AGENTS', 'ENGINE_DEFAULTS', '_engine_defaults', 'ensure_engine_defaults', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']
+__all__ = ['WEBSEARCH_ENV', 'websearch_state', 'websearch_set', 'model_choices', '_models_cache', 'metrics_text', 'engine_agents', 'engine_health', 'HEALTH_TTL', '_health_cache', '_unit_cache', 'AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'CODING_AGENTS', 'ENGINE_DEFAULTS', '_engine_defaults', 'ensure_engine_defaults', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']

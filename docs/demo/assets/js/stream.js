@@ -371,6 +371,7 @@ async function send(raw, opts = {}) {
     seq: 0,
     done: false,
     error: null,
+    userMsg,
   };
   streams.set(sid, st);
 
@@ -499,6 +500,10 @@ function applyEvent(st, ev, d) {
   } else if (ev === "done") {
     if (!st.reply.text && d.text) st.reply.text = d.text;
     st.reply.interrupted = !!d.interrupted;
+    // The engine's ids: the answer can be copied into a new chat, the
+    // question edited, without reloading the chat first.
+    if (d.id) st.reply.id = d.id;
+    if (d.user_id && st.userMsg) st.userMsg.id = d.user_id;
     st.done = true;
   } else if (ev === "error") {
     st.error = d.message || "Something went wrong.";

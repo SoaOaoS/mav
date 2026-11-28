@@ -94,6 +94,7 @@ MEMBER_GET = frozenset({
     "/api/sessions", "/api/session", "/api/session/export", "/api/search", "/api/runs",
     "/api/stream", "/api/push/key", "/api/asset", "/api/chart", "/api/download", "/api/media",
     "/api/media/find", "/api/media/get", "/api/media/by-name", "/api/channels", "/api/calendar",
+    "/api/models", "/api/sessions/export",
 })
 MEMBER_POST = frozenset({
     "/api/onboarding", "/api/onboarding/profile", "/api/onboarding/routines", "/api/briefing",
@@ -103,6 +104,7 @@ MEMBER_POST = frozenset({
     "/api/job/template", "/api/job/snooze", "/api/job/delete", "/api/routine/detect",
     "/api/proactivity", "/api/watch/add", "/api/watch/remove", "/api/upload", "/api/push/subscribe",
     "/api/push/unsubscribe", "/api/push/test", "/api/push/ack",
+    "/api/session/revert", "/api/session/fork", "/api/session/compact", "/api/session/model",
 })
 MEMBER_POST_PREFIXES = ("/api/auth/", "/api/memory/")
 
@@ -111,7 +113,9 @@ SESSION_GET = {"/api/session": "id", "/api/session/export": "id", "/api/stream":
 SESSION_POST = {"/api/session/rename": "id", "/api/session/agent": "id", "/api/session/pin": "id",
                 "/api/session/delete": "id", "/api/session/abort": "id",
                 "/api/session/interrupt": "id", "/api/session/summary": "id",
-                "/api/run/stop": "id", "/api/ask": "session"}
+                "/api/run/stop": "id", "/api/ask": "session",
+                "/api/session/revert": "id", "/api/session/fork": "id",
+                "/api/session/compact": "id", "/api/session/model": "id"}
 
 
 # The largest request body read into memory (JSON with base64 uploads); a
@@ -463,15 +467,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "missing id"})
                 run = mav_stream.get_run(sid)
                 running = bool(run and run.status == "running")
-                msgs = mav_chat.session_messages(sid)
+                info = mav_chat.session_info(sid)
+                msgs = mav_chat.session_messages(sid, revert_from=(info.get("revert") or {}).get("messageID", ""))
                 if running:
                     # The answer in progress belongs to the live stream: sending
                     # it here too is what showed the last answer twice.
                     msgs = mav_chat._drop_open_turn(msgs)
+                meta = mav_chat.session_meta(sid)
                 return self._send(200, {
                     "id": sid,
-                    "title": mav_chat.session_title(sid)[len(mav_chat.PREFIX):],
-                    "agent": mav_chat.session_meta(sid).get("agent", ""),
+                    "title": str(info.get("title", ""))[len(mav_chat.PREFIX):],
+                    "agent": meta.get("agent", ""),
+                    "model": meta.get("model", ""),
                     "messages": msgs,
                     "running": running,
                 })
@@ -486,6 +493,26 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(data)
                 return
+            if path == "/api/sessions/export":
+                buf = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024)
+                mav_chat.export_all(buf)
+                size = buf.tell()
+                buf.seek(0)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition",
+                                 'attachment; filename="mav-chats-' + time.strftime("%Y%m%d") + '.zip"')
+                self.send_header("Content-Length", str(size))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                shutil.copyfileobj(buf, self.wfile)
+                return
+            if path == "/api/models":
+                return self._send(200, mav_engine.model_choices(p.get("refresh") == "1"))
+            if path == "/api/config/websearch":
+                return self._send(200, mav_engine.websearch_state())
+            if path == "/api/metrics":
+                return self._send(200, mav_engine.metrics_text(), "text/plain; version=0.0.4; charset=utf-8")
             if path == "/api/search":
                 return self._send(200, mav_store.global_search(p.get("q", "")))
             if path == "/api/push/key":
@@ -713,6 +740,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, mav_stream.interrupt_session(payload.get("id", "")))
             if path == "/api/run/stop":
                 return self._send(200, mav_stream.stop_run(payload.get("id", "")))
+            if path == "/api/session/revert":
+                sid = payload.get("id", "")
+                mid = str(payload.get("message") or "") or mav_chat.last_user_message(sid)
+                res = mav_chat.revert_to(sid, mid)
+                return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/session/fork":
+                res = mav_chat.fork_session(payload.get("id", ""), str(payload.get("message") or ""))
+                return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/session/compact":
+                res = mav_chat.compact_session(payload.get("id", ""))
+                return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/session/model":
+                res = mav_chat.set_session_model(payload.get("id", ""), str(payload.get("model") or ""))
+                return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/config/websearch":
+                res = mav_engine.websearch_set(bool(payload.get("enabled")))
+                return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/session/summary":
                 sid = payload.get("id", "")
                 s = mav_chat.summarize_session(sid)

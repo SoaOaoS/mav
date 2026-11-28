@@ -125,7 +125,13 @@ The front-end is plain classic scripts in `assets/js/`, loaded in order by
 | GET      | `/api/stream?prompt=&session=&agent=`                                                | **SSE** answer (`start`, `delta`, `reset`, `tool`, `done`, `error`); `&from=N` resumes |
 | GET      | `/api/sessions`, `/api/session?id=`                                                  | chats, one chat's messages (one per turn; `running` = answer in progress) |
 | POST     | `/api/session/new` · `rename` · `delete` · `abort` · `summary` · `agent` · `pin`     | chat actions                                                                     |
-| GET      | `/api/session/export?id=`                                                            | Markdown export                                                                  |
+| GET      | `/api/session/export?id=` · `/api/sessions/export`                                   | Markdown export of one chat · every chat in a zip                                |
+| POST     | `/api/session/revert` (`{id, message?}`)                                             | take back a question and what follows (regenerate, edit); returns its text       |
+| POST     | `/api/session/fork` (`{id, message?}`)                                               | a new chat copied from this one, up to that answer                               |
+| POST     | `/api/session/compact` · `/api/session/model` (`{id, model}`)                        | summarise a long chat (engine compaction) · a model for this chat only           |
+| GET      | `/api/models`                                                                        | models of the configured provider, for a chat's own model                        |
+| GET/POST | `/api/config/websearch` (`{enabled}`)                                                | built-in web search (opencode's websearch tool through Exa, off by default)     |
+| GET      | `/api/metrics`                                                                       | Prometheus text: engine and database up, running answers, routines, cost         |
 | GET      | `/api/agents`                                                                        | helpers with descriptions, and the default                                       |
 | GET/POST | `/api/jobs`, `/api/job/save` · `delete` · `toggle` · `run`                           | routines                                                                         |
 | GET      | `/api/job-results`                                                                   | latest report of each routine                                                    |

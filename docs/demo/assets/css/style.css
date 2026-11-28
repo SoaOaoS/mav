@@ -4607,3 +4607,20 @@ body.has-onboarding {
 #advanced .setting-row {
   margin-bottom: 0.8rem;
 }
+
+/* Your own messages: copy, or edit and send again. */
+.msg.me {
+  flex-direction: column;
+  align-items: flex-end;
+}
+.msg.me .me-actions {
+  justify-content: flex-end;
+  margin-top: 0.2rem;
+}
+.msg.me.is-last .me-actions {
+  opacity: 0;
+}
+.msg.me:hover .me-actions,
+.msg.me:focus-within .me-actions {
+  opacity: 1;
+}

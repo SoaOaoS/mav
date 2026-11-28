@@ -61,6 +61,16 @@ const PAL_ACTIONS = [
     run: () => $("#themeToggle").click(),
   },
   { text: "Keyboard shortcuts", ico: "key", run: () => showHelp() },
+  { text: "Model for this chat", ico: "cpu", run: () => $("#modelBtn").click() },
+  { text: "Copy this chat to a new one", ico: "branch", run: () => forkChat(null) },
+  { text: "Compact this chat", ico: "compress", run: () => $("#compactBtn").click() },
+  {
+    text: "Export all chats",
+    ico: "download",
+    run: () => {
+      if (needLive()) location.href = "/api/sessions/export";
+    },
+  },
   { text: "Routines", ico: "arrow", run: () => go("routines") },
   { text: "Memory", ico: "arrow", run: () => go("memory") },
   { text: "Settings", ico: "arrow", run: () => go("settings") },

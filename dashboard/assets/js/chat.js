@@ -78,6 +78,7 @@ async function openChat(id, { push = true } = {}) {
     if (state.chat.id !== id) return;
     state.chat.title = s.title || state.chat.title;
     state.chat.agent = s.agent || state.chat.agent;
+    state.chat.model = s.model || "";
     const st0 = streamOf(id);
     // While an answer runs, its text belongs to the live bubble only.
     state.chat.messages =
@@ -164,6 +165,10 @@ function renderThread() {
   let lastAgent = null;
   let lastDay = "";
   msgs.forEach((m, i) => {
+    if (m.role === "note") {
+      appendDivider(`${I("compress")} ${esc(m.text)}`, null, false);
+      return;
+    }
     const day = m.ts ? dayStamp(m.ts) : "";
     if (day && day !== lastDay && i > 0) {
       appendDivider(esc(day), null, false);
@@ -234,7 +239,11 @@ function appendMessage(
   const el = document.createElement("div");
   if (m.role === "me") {
     el.className = "msg me";
-    el.innerHTML = `<div class="bubble"></div>`;
+    el.innerHTML = `<div class="bubble"></div>
+      <div class="msg-actions me-actions">
+        <button class="icon-btn" data-act="copy" title="Copy">${I("copy")}</button>
+        <button class="icon-btn" data-act="edit" title="Edit and send again">${I("edit")}</button>
+      </div>`;
     el.querySelector(".bubble").textContent = m.text;
   } else {
     const ag = m.agent || currentAgent();
@@ -254,6 +263,7 @@ function appendMessage(
           <button class="icon-btn" data-act="copy" title="Copy">${I("copy")}</button>
           <button class="icon-btn" data-act="download" title="Download as Markdown">${I("download")}</button>
           <button class="icon-btn" data-act="retry" title="Regenerate">${I("refresh")}</button>
+          <button class="icon-btn" data-act="fork" title="Continue in a new chat from here">${I("branch")}</button>
           <button class="icon-btn" data-act="speak" title="Read aloud">${I("volume")}</button>
           ${speedHtml(m.metrics)}
         </div>
@@ -326,16 +336,81 @@ messagesEl.addEventListener("click", async (e) => {
     } else if (act.dataset.act === "download") {
       downloadMessage(msg);
     } else if (act.dataset.act === "retry") {
-      const lastUser = [...state.chat.messages]
-        .reverse()
-        .find((m) => m.role === "me");
-      if (lastUser) send(lastUser.text);
+      regenerate();
+    } else if (act.dataset.act === "edit") {
+      editMessage(msg);
+    } else if (act.dataset.act === "fork") {
+      forkChat(msg);
     } else if (act.dataset.act === "speak") speak(msg.text, true);
     return;
   }
   const img = e.target.closest("img.md-img");
   if (img) openLightbox(img.src);
 });
+
+/* Take back the last question (and its answer), then ask it again: the
+   chat keeps one copy of it, and the model does not see the old answer. */
+async function regenerate() {
+  const msgs = state.chat.messages;
+  const i = msgs.map((m) => m.role).lastIndexOf("me");
+  if (i < 0) return;
+  const last = msgs[i];
+  if (!LIVE || !state.chat.id) {
+    state.chat.messages = msgs.slice(0, i);
+    renderThread();
+    return send(last.text);
+  }
+  if (isStreaming(state.chat.id)) return toast("Wait for the answer to finish, or stop it first.");
+  try {
+    const res = await api.post("session/revert", { id: state.chat.id, message: last.id || "" });
+    state.chat.messages = msgs.slice(0, i);
+    renderThread();
+    send(res.text || last.text, res.files && res.files.length ? { files: res.files } : {});
+  } catch (e) {
+    toast(e.message || "Could not regenerate.", { error: true });
+  }
+}
+
+/* Edit one of your messages: it and everything after it are taken back,
+   and its text comes back into the message box. */
+async function editMessage(msg) {
+  const msgs = state.chat.messages;
+  const i = msgs.indexOf(msg);
+  if (i < 0) return;
+  if (LIVE && state.chat.id) {
+    if (isStreaming(state.chat.id)) return toast("Wait for the answer to finish, or stop it first.");
+    if (!msg.id) return toast("Reload the chat to edit this message.");
+    const after = msgs.length - i - 1;
+    if (after > 1 && !(await confirmDialog("Edit this message?",
+      "The messages after it are taken back, and you can send it again, changed.", "Edit", false))) return;
+    try {
+      await api.post("session/revert", { id: state.chat.id, message: msg.id });
+    } catch (e) {
+      return toast(e.message || "Could not take it back.", { error: true });
+    }
+  }
+  state.chat.messages = msgs.slice(0, i);
+  renderThread();
+  const input = $("#chatInput");
+  input.value = msg.text.replace(/\n📎 .*$/, "");
+  input.dispatchEvent(new Event("input"));
+  input.focus();
+}
+
+/* A new chat that starts as a copy of this one, up to this answer (or all
+   of it): try another direction without losing this one. */
+async function forkChat(msg) {
+  if (!needLive() || !state.chat.id) return;
+  if (msg && !msg.id) return toast("Reload the chat to continue from this answer.");
+  try {
+    const res = await api.post("session/fork", { id: state.chat.id, message: (msg && msg.id) || "" });
+    await loadConvs();
+    await openChat(res.id);
+    toast("Copied into a new chat.");
+  } catch (e) {
+    toast(e.message || "Could not copy the chat.", { error: true });
+  }
+}
 
 /* Suggestions on the new-chat screen */
 $("#suggestions").addEventListener("click", (e) => {
@@ -506,6 +581,69 @@ $("#exportBtn").addEventListener("click", () => {
   if (!state.chat.id || !needLive()) return;
   window.location.href = `/api/session/export?id=${encodeURIComponent(state.chat.id)}`;
 });
+$("#forkBtn").addEventListener("click", () => forkChat(null));
+
+/* A long chat gets slower and costlier with every answer: the engine can
+   summarise what came before, and carry on from the summary. */
+$("#compactBtn").addEventListener("click", async () => {
+  if (!state.chat.id || !needLive()) return;
+  if (isStreaming(state.chat.id)) return toast("Wait for the answer to finish first.");
+  if (!(await confirmDialog("Compact this chat?",
+    "Mav summarises the messages so far and continues from the summary: later answers are faster and cheaper. The messages stay readable here.",
+    "Compact", false))) return;
+  const done = toast("Compacting…", { duration: 120000 });
+  try {
+    await api.post("session/compact", { id: state.chat.id });
+    done();
+    await openChat(state.chat.id, { push: false });
+    toast("Compacted.");
+  } catch (e) {
+    done();
+    toast(e.message || "Could not compact the chat.", { error: true });
+  }
+});
+
+/* Another model for this chat only (the default stays for every other). */
+$("#modelBtn").addEventListener("click", async () => {
+  if (!state.chat.id || !needLive()) return;
+  let res;
+  try {
+    res = await api.get("models");
+  } catch (_) {
+    return toast("Could not list the models.", { error: true });
+  }
+  const conv = state.convs.find((c) => c.id === state.chat.id) || {};
+  const cur = state.chat.model || conv.model || "";
+  const opts = [`<option value="">Default — ${esc(res.default || "the main model")}</option>`]
+    .concat((res.models || []).map((m) =>
+      `<option value="${esc(m.ref)}" ${m.ref === cur ? "selected" : ""}>${esc(m.name)} · ${esc(m.ref)}</option>`));
+  modal.open({
+    title: "Model for this chat",
+    size: "small",
+    body: `<p class="hint">Only this chat uses it. Pick a fast one for quick questions, a stronger one for hard work.</p>
+      <div class="field"><select id="chatModelPick">${opts.join("")}</select></div>`,
+    actions: [
+      { label: "Cancel" },
+      {
+        label: "Use it",
+        kind: "btn-primary",
+        run: async () => {
+          const model = $("#chatModelPick").value;
+          try {
+            await api.post("session/model", { id: state.chat.id, model });
+            state.chat.model = model;
+            toast(model ? `This chat now uses ${model}.` : "This chat uses the default model again.");
+            loadConvs();
+          } catch (e) {
+            toast(e.message, { error: true });
+            return false;
+          }
+        },
+      },
+    ],
+  });
+});
+
 $("#summaryBtn").addEventListener("click", async () => {
   if (!state.chat.id || !needLive()) return;
   const done = toast("Summarising…", { duration: 60000 });
