@@ -511,6 +511,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, mav_engine.model_choices(p.get("refresh") == "1"))
             if path == "/api/config/websearch":
                 return self._send(200, mav_engine.websearch_state())
+            if path == "/api/config/routing":
+                if mav_core.USAGE is None:
+                    return self._send(200, {"mode": "off", "small_model": ""})
+                return self._send(200, {"mode": mav_core.USAGE.routing(), "small_model": mav_core.USAGE.small_model()})
             if path == "/api/metrics":
                 return self._send(200, mav_engine.metrics_text(), "text/plain; version=0.0.4; charset=utf-8")
             if path == "/api/search":
@@ -754,6 +758,17 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/session/model":
                 res = mav_chat.set_session_model(payload.get("id", ""), str(payload.get("model") or ""))
                 return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/config/routing":
+                if mav_core.USAGE is None:
+                    return self._send(400, {"error": "Usage tracking unavailable."})
+                mode = str(payload.get("mode") or "")
+                if mode == "auto" and not mav_core.USAGE.small_model():
+                    return self._send(400, {"error": "Choose a fast model first (Model for background work)."})
+                try:
+                    mav_core.USAGE.set_routing(mode)
+                except ValueError as exc:
+                    return self._send(400, {"error": str(exc)})
+                return self._send(200, {"ok": True, "mode": mode})
             if path == "/api/config/websearch":
                 res = mav_engine.websearch_set(bool(payload.get("enabled")))
                 return self._send(200 if res.get("ok") else 400, res)

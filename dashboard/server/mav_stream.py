@@ -18,6 +18,7 @@ import mav_core
 import mav_engine
 import mav_store
 import mav_chat
+import mav_router
 
 
 RUN_TTL = int(os.environ.get("MAV_RUN_TTL", "180"))  # keep finished runs this long
@@ -45,6 +46,7 @@ class Run:
         self.recalled = 0
         self.tools: list[dict] = []
         self.metrics: dict = {}
+        self.route: dict = {}
         self.status = "running"  # running | done | error
         self.interrupted = False
         self.error: str | None = None
@@ -66,6 +68,7 @@ class Run:
             if event == "start":
                 self.agent_out = data.get("agent") or self.agent_out
                 self.recalled = int(data.get("recalled") or 0)
+                self.route = data.get("route") or {}
             elif event == "delta":
                 self.text += data.get("delta") or ""
             elif event == "reset":
@@ -606,6 +609,15 @@ def stream_answer(
         before = []
     before_ids = {(e.get("info") or {}).get("id") for e in before}
 
+    # The fast model for a short question, the main one for real work
+    # (mav_router), when the owner turned it on. A chat with its own model
+    # and Mav's own calls are never rerouted.
+    route: dict = {}
+    if not raw_session and not meta.get("model"):
+        route = route_for(prompt, files or [], before)
+        if route.get("model"):
+            body.update(mav_chat._model_body(ref=route["model"]))
+
     # Memory: injected at the start of a conversation only (afterwards the
     # conversation itself is the context). Synthetic, so it is not displayed.
     recalled = 0
@@ -631,7 +643,7 @@ def stream_answer(
             yield sse("error", {"message": f"Could not start: {exc}", "session": sid})
             return
 
-        yield sse("start", {"session": sid, "agent": ag, "recalled": recalled})
+        yield sse("start", {"session": sid, "agent": ag, "recalled": recalled, **({"route": route} if route else {})})
         t_first: float | None = None
 
         # No wall-clock cap: a long task may legitimately run for an hour. We only
@@ -827,6 +839,10 @@ def stream_answer(
             source = "routine" if raw_session else "chat"
             mav_store.record_usage(source, list(turn_info.values()))
             metrics = mav_store.answer_metrics(t_sent, t_first, time.time(), list(turn_info.values()))
+            if route:
+                metrics["route"] = route.get("kind")
+                metrics["route_why"] = route.get("why")
+                metrics["model"] = route.get("model") or mav_core.DEFAULT_MODEL
             mav_store.record_speed(source, metrics)
             yield sse("metrics", metrics)
 
@@ -855,6 +871,26 @@ def stream_answer(
             mav_chat.schedule_after_answer(sid, prompt, final, needs_title)
     finally:
         ENGINE_EVENTS.unwatch(sid)
+
+
+def route_for(prompt: str, files: list, before: list) -> dict:
+    """{kind, why, model} when Mav picks the model for this message; {} when
+    routing is off or there is no fast model to pick."""
+    usage = mav_core.USAGE
+    if usage is None:
+        return {}
+    try:
+        if usage.routing() != "auto":
+            return {}
+        fast = usage.small_model()
+    except Exception:  # noqa: BLE001
+        return {}
+    main = mav_core.DEFAULT_MODEL
+    if not fast or "/" not in fast or fast == main:
+        return {}
+    turns = sum(1 for e in before if (e.get("info") or {}).get("role") == "assistant")
+    kind, why = mav_router.choose(prompt, files, turns)
+    return {"kind": kind, "why": why, "model": fast if kind == mav_router.FAST else ""}
 
 
 def ask(
@@ -895,4 +931,4 @@ def ask(
     return last
 
 
-__all__ = ['asking_user', 'ENGINE_EVENTS', 'EngineEvents', 'MSG_WINDOW', 'RUNS', 'RUN_TTL', 'Run', 'TOOL_TEXT_MAX', '_clip', '_limit_ok', '_messages_url', '_parse_sse', '_run_cleanup', '_runs_lock', '_sse', '_tool_detail', '_tool_info', 'abort_session', 'ask', 'ensure_session', 'get_run', 'interrupt_session', 'request_interrupt', 'runs_view', 'start_run', 'stop_run', 'stream_answer']
+__all__ = ['route_for', 'asking_user', 'ENGINE_EVENTS', 'EngineEvents', 'MSG_WINDOW', 'RUNS', 'RUN_TTL', 'Run', 'TOOL_TEXT_MAX', '_clip', '_limit_ok', '_messages_url', '_parse_sse', '_run_cleanup', '_runs_lock', '_sse', '_tool_detail', '_tool_info', 'abort_session', 'ask', 'ensure_session', 'get_run', 'interrupt_session', 'request_interrupt', 'runs_view', 'start_run', 'stop_run', 'stream_answer']

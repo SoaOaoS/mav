@@ -88,6 +88,10 @@ const DEMO_CHATS = {
     { name: "Flight to Lisbon", description: "Paris → Lisbon under 100 €", prompt: "Watch flight prices Paris → Lisbon, 14–18 May; tell me under 100 €.", every_minutes: 360, agent: "money", enabled: true },
     { name: "Weekly review", description: "Plan my week on Sunday evening", prompt: "Plan my week from my calendar and to-dos.", time: "19:00", days: ["sun"], agent: "planner", enabled: true },
   ],
+  drafts: [
+    { id: 1, kind: "reply", title: "Reply to your landlord", body: "Hello Mr Duval, the plumber can come Thursday between 9 and 11 — does that suit you? Best, Alex", ts: dmin(140) / 1000 },
+    { id: 2, kind: "message", title: "Thank-you note to Léa", body: "Thanks again for the help with the move on Saturday — dinner is on me next week.", ts: dmin(300) / 1000 },
+  ],
   inbox: [
     { id: 0, topic: "routine", title: "🔁 Flight to Lisbon", body: "Paris → Lisbon dropped to 89 € (was 132 €) — below your 100 € target.", ts: dmin(95) / 1000, link: "#chat/demo-r-flight" },
     { id: 0, topic: "routine", title: "🔁 Inbox", body: "3 emails need you today. Landlord — asks when the plumber can come in…", ts: dmin(150) / 1000, link: "#chat/demo-r-inbox" },

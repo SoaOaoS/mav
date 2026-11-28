@@ -38,6 +38,7 @@ $("#engineChip").addEventListener("click", () =>
 
 const TOPIC_ICON = { routine: "bolt", job: "bolt", watch: "eye" };
 async function refreshInbox() {
+  if (typeof refreshDesk === "function") refreshDesk();
   if (!LIVE) return renderInbox(state.inbox);
   try {
     state.inbox = (await api.get("notifications")).notifications || [];

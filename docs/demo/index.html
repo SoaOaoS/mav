@@ -16,12 +16,12 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <meta
       name="theme-color"
-      content="#f4f3ef"
+      content="#f6f2ea"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#0d0e0d"
+      content="#0f0e0b"
       media="(prefers-color-scheme: dark)"
     />
     <link
@@ -46,7 +46,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="assets/css/style.css" />
@@ -88,7 +88,7 @@
       <div class="splash-inner">
         <span class="splash-orb"></span>
         <span class="splash-name">Mav</span>
-        <span class="splash-tag">works while you don't</span>
+        <span class="splash-tag">hand it over, get it done</span>
         <span class="splash-bar"><i></i></span>
       </div>
     </div>
@@ -248,9 +248,10 @@
                 <textarea
                   id="chatInput"
                   rows="1"
-                  placeholder="Ask Mav anything — type / for shortcuts"
+                  placeholder="Ask, delegate, schedule, watch or remember — Mav picks the form"
                   aria-label="Message"
                 ></textarea>
+                <div class="intent" id="intentForms" role="radiogroup" aria-label="What Mav does with it"></div>
                 <div class="composer-bar">
                   <label class="icon-btn" title="Attach a file">
                     <i data-i="paperclip"></i>
@@ -291,12 +292,13 @@
                   </button>
                 </div>
               </form>
+              <p class="intent-why" id="intentWhy" aria-live="polite"></p>
               <p class="composer-foot">
                 Mav can make mistakes. Check important information.
               </p>
             </div>
 
-            <!-- Shown only on the new-chat screen -->
+            <!-- Today: shown on the new-chat screen -->
             <div class="below" id="below">
               <div class="suggest" id="suggestions">
                 <button class="chip chip-accent" data-brief="1">
@@ -314,18 +316,32 @@
                 >
                   <i data-i="edit"></i> Draft a message
                 </button>
-                <button class="chip chip-accent" data-goto="ideas">
+                <button class="chip" data-goto="ideas">
                   <i data-i="sparkle"></i> More ideas
                 </button>
               </div>
-              <section class="inbox" id="inboxWrap" hidden>
-                <div class="inbox-head">
-                  <h2>For you</h2>
-                  <button class="link" data-goto="routines">Routines</button>
-                </div>
-                <p class="inbox-sum" id="inboxSum" hidden></p>
-                <ul class="inbox-list" id="inbox"></ul>
-              </section>
+              <div class="desk" id="desk">
+                <section class="desk-sec is-needs" id="deskNeeds" hidden>
+                  <header class="desk-head"><h2>Needs you</h2><span class="count"></span>
+                    <button class="link" data-goto="routines:drafts">Drafts</button></header>
+                  <ul class="desk-list"></ul>
+                </section>
+                <section class="desk-sec" id="deskRunning" hidden>
+                  <header class="desk-head"><h2>In progress</h2></header>
+                  <ul class="desk-list"></ul>
+                </section>
+                <section class="desk-sec inbox" id="inboxWrap" hidden>
+                  <header class="desk-head inbox-head"><h2>Delivered</h2>
+                    <button class="link" data-goto="routines">Routines</button></header>
+                  <p class="inbox-sum" id="inboxSum" hidden></p>
+                  <ul class="inbox-list" id="inbox"></ul>
+                </section>
+                <section class="desk-sec" id="deskNext" hidden>
+                  <header class="desk-head"><h2>Coming up</h2>
+                    <button class="link" data-goto="routines">All routines</button></header>
+                  <ul class="desk-list"></ul>
+                </section>
+              </div>
             </div>
           </div>
         </section>
@@ -824,6 +840,14 @@
                     <button class="btn btn-ghost btn-sm" id="smallModelSave">Save</button>
                   </div>
                 </div>
+                <div class="setting-row">
+                  <div>
+                    <strong>Pick the model for each message</strong>
+                    <span>Short questions go to the model above — faster and cheaper; real work (a plan, an analysis, a file, a long letter) to your main model. Each answer says which one wrote it, and why.</span>
+                  </div>
+                  <button class="switch" id="routingSwitch" role="switch" aria-checked="false"
+                    aria-label="Pick the model for each message"></button>
+                </div>
               </div>
               <p class="hint">Costs come from your model provider's prices as reported by the engine; a local model (Ollama) costs nothing here.</p>
             </div>
@@ -1218,6 +1242,7 @@
     <script src="assets/js/notify.js"></script>
     <script src="assets/js/search.js"></script>
     <script src="assets/js/ideas.js"></script>
+    <script src="assets/js/desk.js"></script>
     <script src="assets/js/app.js"></script>
   </body>
 </html>

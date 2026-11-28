@@ -191,14 +191,14 @@ function fmtDays(days) {
 
 /* Agent identity: a stable colour + initial per agent name. */
 function agentColor(name) {
-  // Brand v2 helper palette: same lightness and saturation, distinct hues,
+  // Helper palette: muted, distinct hues,
   // readable with white initials in light and dark themes.
   const fixed = {
-    assistant: "#0f7a5c", // emerald — the brand
-    researcher: "#3b5bdb", // indigo
-    writer: "#b4407a", // rose
-    planner: "#c26a1c", // amber-brown
-    money: "#2f8a3a", // green
+    assistant: "#d9522b", // ember — the brand
+    researcher: "#3f6f8f", // slate blue
+    writer: "#a14a6b", // plum
+    planner: "#8a6a1f", // ochre
+    money: "#2f7d57", // green
   };
   if (fixed[name]) return fixed[name];
   let h = 0;
