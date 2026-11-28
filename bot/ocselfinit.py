@@ -31,6 +31,7 @@ import urllib.parse
 from pathlib import Path
 
 from ocinterests import CADENCE_DAYS, Interests  # noqa: F401
+from ocfs import write_json
 
 log = logging.getLogger("ocselfinit")
 
@@ -134,7 +135,7 @@ def _read_jobs(path: Path) -> list[dict]:
 def _write_jobs(path: Path, jobs: list[dict]) -> None:
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(json.dumps(jobs, indent=1, ensure_ascii=False))
+        write_json(path, jobs, indent=1, ensure_ascii=False)
     except Exception as exc:  # noqa: BLE001
         log.warning("jobs.json not written by self-init: %s", exc)
 

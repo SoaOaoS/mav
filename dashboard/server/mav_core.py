@@ -16,6 +16,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import mav_fs
+
 
 PORT = int(os.environ.get("MAV_API_PORT", "8787"))
 
@@ -414,9 +416,7 @@ def read_json(path: Path, default):
 
 
 def write_json(path: Path, data) -> None:
-    tmp = Path(path).with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1))
-    tmp.replace(path)
+    mav_fs.write_json(path, data, ensure_ascii=False, indent=1)
     # This file may be shared with the bot (running under another account).
     # The dashboard often runs as root: give ownership back so both can write.
     if path.name in ("push_subs.json", "dash_sessions.json", "jobs.json"):
@@ -531,8 +531,9 @@ def _chown_user(path: Path) -> None:
         else:
             return
         os.chown(path, uid, gid)
-        # Only tighten files; never strip the execute bit from a directory.
-        if path.is_file():
+        # Shared files get group write; a private one (0600: keys, the
+        # engine config) stays private. Never touch a directory's bits.
+        if path.is_file() and path.stat().st_mode & 0o077:
             os.chmod(path, 0o664)
     except Exception:
         pass

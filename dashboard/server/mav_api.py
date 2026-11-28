@@ -1,11 +1,11 @@
-"""mav_api — backend of the Mav dashboard.
+#!/usr/bin/env python3
+"""mav_api — backend of the Mav web app.
 
-Small HTTP server (stdlib) that exposes the agent's state (jobs, Postgres
-memory, watch, agents, health, metrics), lets you configure the model
-provider, agents and MCP servers, and runs the chat through dashboard-owned
-opencode sessions with SSE streaming.
-
-No authentication: meant for a private host, reachable over VPN.
+Small HTTP server (stdlib) that serves the app, exposes Mav's state (routines,
+memory, watch items, helpers, health), lets the owner configure the model,
+helpers and connections, and runs the chat through opencode sessions with SSE
+streaming. Every /api call needs a session cookie (mav_auth), except the
+public routes listed there.
 """
 
 from __future__ import annotations
@@ -62,16 +62,13 @@ class _Facade(types.ModuleType):
 sys.modules[__name__].__class__ = _Facade
 
 
-#!/usr/bin/env python3
-"""mav_api — backend of the Mav dashboard.
-
-Small HTTP server (stdlib) that exposes the agent's state (jobs, Postgres
-memory, watch, agents, health, metrics), lets you configure the model
-provider, agents and MCP servers, and runs the chat through dashboard-owned
-opencode sessions with SSE streaming.
-
-No authentication: meant for a private host, reachable over VPN.
-"""
+def _int(value, default: int = 0) -> int:
+    """A number from a query string or a JSON body; `default` when it is
+    missing or not a number (a bad value is not a server error)."""
+    try:
+        return int(value) if value not in (None, "") else default
+    except (TypeError, ValueError):
+        return default
 
 
 class ThreadedHTTPServer(ThreadingHTTPServer):
@@ -276,10 +273,7 @@ class Handler(BaseHTTPRequestHandler):
     def _family_post(self, path: str, payload: dict):
         """The owner manages the family: add, rename, reset, remove."""
         auth = mav_core.AUTH
-        try:
-            uid = int(payload.get("id") or 0)
-        except (TypeError, ValueError):
-            uid = 0
+        uid = _int(payload.get("id"))
         try:
             if path == "/api/family/add":
                 return self._send(200, {"ok": True, "member": auth.add_member(
@@ -384,8 +378,10 @@ class Handler(BaseHTTPRequestHandler):
         out = {}
         if query:
             for pair in query.split("&"):
+                if not pair:
+                    continue
                 k, _, v = pair.partition("=")
-                out[k] = urllib.parse.unquote_plus(v)
+                out[urllib.parse.unquote_plus(k)] = urllib.parse.unquote_plus(v)
         return out
 
     def do_GET(self):
@@ -408,7 +404,7 @@ class Handler(BaseHTTPRequestHandler):
                                         "edition": mav_edition.EDITION,
                                         "features": mav_edition.FEATURES})
             if path == "/api/health":
-                return self._send(200, {"ok": True})
+                return self._send(200, {"ok": True, "ts": int(time.time())})
             if path == "/api/briefing":
                 return self._send(200, mav_routines.get_briefing())
             if path == "/api/onboarding":
@@ -416,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/usage":
                 if mav_core.USAGE is None:
                     return self._send(200, {"available": False})
-                days = int(p.get("days") or 30)
+                days = max(1, min(_int(p.get("days"), 30), 400))
                 return self._send(200, {"available": True, **mav_core.USAGE.summary(days),
                                         "speed": mav_core.USAGE.speed_summary(days)})
             if path == "/api/status":
@@ -434,7 +430,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/actions":
                 return self._send(200, mav_store.get_actions())
             if path == "/api/events":
-                return self._send(200, mav_routines.get_events(int(p.get("limit", 30) or 30)))
+                return self._send(200, mav_routines.get_events(max(1, min(_int(p.get("limit"), 30), 500))))
             if path == "/api/mail/status":
                 return self._send(200, mav_store.mail_config())
             if path == "/api/memory":
@@ -446,13 +442,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/notifications":
                 return self._send(200, mav_store.get_notifications())
             if path == "/api/notification":
-                return self._send(200, mav_store.get_notification(int(p.get("id", 0) or 0)))
+                return self._send(200, mav_store.get_notification(_int(p.get("id"))))
             if path == "/api/agents":
                 return self._send(200, mav_engine.get_agents())
             if path == "/api/connections":
                 return self._send(200, {"connections": mav_engine.get_connections()})
-            if path == "/api/health":
-                return self._send(200, {"ok": True, "ts": int(time.time())})
             if path == "/api/config":
                 return self._send(200, mav_engine.config_snapshot())
             if path == "/api/config/agents":
@@ -610,7 +604,7 @@ class Handler(BaseHTTPRequestHandler):
         only an explicit stop does.
         """
         sid = p.get("session", "")
-        from_seq = int(p.get("from") or 0)
+        from_seq = max(0, _int(p.get("from")))
         prompt = (p.get("prompt") or "").strip()
         run = mav_stream.get_run(sid) if sid else None
 
@@ -753,10 +747,7 @@ class Handler(BaseHTTPRequestHandler):
                                       lang=str(payload.get("lang") or "en"))
                 return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/job/snooze":
-                try:
-                    until = int(payload.get("until") or 0)
-                except (TypeError, ValueError):
-                    until = 0
+                until = _int(payload.get("until"))
                 ok = mav_routines.snooze_job(payload.get("name", ""), until)
                 return self._send(200 if ok else 404, {"ok": ok})
             if path == "/api/job/delete":
@@ -777,13 +768,13 @@ class Handler(BaseHTTPRequestHandler):
                 res = mav_store.draft_action("delete", payload)
                 return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/drafts/notify":
-                res = mav_store.draft_notify(int(payload.get("id") or 0))
+                res = mav_store.draft_notify(_int(payload.get("id")))
                 return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/drafts/edit":
                 res = mav_store.draft_action("edit", payload)
                 return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/drafts/send":
-                res = mav_store.send_draft(int(payload.get("id") or 0))
+                res = mav_store.send_draft(_int(payload.get("id")))
                 return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/mail/save":
                 res = mav_store.mail_save(payload)
@@ -863,7 +854,7 @@ class Handler(BaseHTTPRequestHandler):
                 ok = mav_routines.watch_add(payload.get("kind", ""), payload.get("target", ""))
                 return self._send(200 if ok else 400, {"ok": ok})
             if path == "/api/watch/remove":
-                ok = mav_routines.watch_remove(int(payload.get("id", 0)))
+                ok = mav_routines.watch_remove(_int(payload.get("id")))
                 return self._send(200, {"ok": ok})
             if path == "/api/upload":
                 f = mav_chat.save_upload(payload.get("name", "fichier"), payload.get("data", ""), payload.get("mime", ""))

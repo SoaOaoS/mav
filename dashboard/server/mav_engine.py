@@ -19,6 +19,7 @@ import urllib.request
 from pathlib import Path
 
 import mav_core
+import mav_fs
 import mav_edition
 import mav_routines
 
@@ -482,11 +483,7 @@ def write_mcp(mcp: dict) -> dict:
     old_clean, _ = _validate_mcp(old)
     cfg["mcp"] = _merge_secrets(clean, old_clean)
     try:
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        tmp.replace(p)
-        mav_core._chown_user(p)
+        write_engine_config(cfg, p)
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
     mark_pending("Connections")
@@ -497,6 +494,14 @@ def write_mcp(mcp: dict) -> dict:
 # Mav Cloud the platform sets it up, pointing at the person's sandbox.
 CODE_TOOL = Path(__file__).resolve().parents[1] / "tools" / "mav_code.py"
 CODE_IN_CLOUD = bool(os.environ.get("MAV_CODE_URL")) or os.environ.get("MAV_MODE") == "cloud"
+
+
+def write_engine_config(cfg: dict, path: Path | None = None) -> None:
+    """Replace opencode.json in one step (it may hold connection secrets:
+    owner-only), then give it back to the install user."""
+    p = path or mav_core._opencode_config_path()
+    mav_fs.atomic_write(p, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", mode=0o600)
+    mav_core._chown_user(p)
 
 
 def _raw_mcp() -> dict:
@@ -856,11 +861,7 @@ def add_mcp_entry(name: str, entry: dict) -> dict:
         cfg = {}
     cfg.setdefault("mcp", {})[name] = norm
     try:
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        tmp.replace(p)
-        mav_core._chown_user(p)
+        write_engine_config(cfg, p)
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
     mark_pending("Connections")
@@ -1161,4 +1162,4 @@ def valid_agents() -> set:
     return names or _agents_cache["names"]
 
 
-__all__ = ['AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']
+__all__ = ['AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']

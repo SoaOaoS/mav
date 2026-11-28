@@ -37,6 +37,7 @@ from ocprogress import ProgressTracker, follow
 from ocpursuit import headline_for, mark_pursued
 from ocselfinit import reconcile
 from ocwatch import Watch, news_items
+from ocfs import write_json
 
 # --------------------------------------------------------------------- config
 
@@ -589,9 +590,7 @@ def _digest_time(now: datetime) -> bool:
 
 def _mark_digest(now: datetime) -> None:
     try:
-        import json  # noqa: PLC0415
-
-        DIGEST_STATE.write_text(json.dumps({"last": now.strftime("%Y-%m-%d")}))
+        write_json(DIGEST_STATE, {"last": now.strftime("%Y-%m-%d")})
     except Exception:
         pass
 

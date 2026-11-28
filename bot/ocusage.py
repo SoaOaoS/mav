@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import fcntl
 import json
-import os
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from ocfs import write_json
 
 SOURCES = ("chat", "routine", "background")
 KEEP_DAYS = 400
@@ -105,10 +105,7 @@ class Usage:
             return {}
 
     def _write(self, data: dict) -> None:
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=1))
-        os.chmod(tmp, 0o600)
-        tmp.replace(self.path)
+        write_json(self.path, data, mode=0o600, indent=1)
 
     # ------------------------------------------------------------- record
     def record(self, source: str, input_tokens: int = 0, output_tokens: int = 0,

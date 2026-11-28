@@ -41,6 +41,7 @@ import re
 import time as _time
 from datetime import datetime, timedelta
 from pathlib import Path
+from ocfs import write_json
 
 log = logging.getLogger("ocjobs")
 
@@ -230,7 +231,7 @@ class Scheduler:
         state[name] = stamp
         try:
             self.state_path.parent.mkdir(parents=True, exist_ok=True)
-            self.state_path.write_text(json.dumps(state, indent=1))
+            write_json(self.state_path, state, indent=1)
         except Exception as exc:  # noqa: BLE001
             log.warning("scheduler state not persisted: %s", exc)
 
