@@ -37,7 +37,6 @@
     },
     {
       "id": "browser",
-      "self_only": true,
       "name": "Web browser",
       "description": "A real browser Mav can drive: click, fill forms, read pages that need JavaScript.",
       "category": "Web & search",
@@ -537,7 +536,6 @@
     },
     {
       "id": "files",
-      "self_only": true,
       "name": "Your files",
       "description": "Read and organise files in a folder of your server (documents, notes, exports).",
       "category": "Everyday",
@@ -795,7 +793,6 @@
     },
     {
       "id": "obsidian",
-      "self_only": true,
       "name": "Obsidian",
       "description": "Your Obsidian vault: search, read and write notes.",
       "category": "Notes & tasks",
@@ -1384,7 +1381,6 @@
     },
     {
       "id": "git",
-      "self_only": true,
       "name": "Git repository",
       "description": "A git repository on your server: history, diffs, branches, commits.",
       "category": "Developers",
@@ -1480,7 +1476,6 @@
     },
     {
       "id": "sqlite",
-      "self_only": true,
       "name": "SQLite database",
       "description": "Query and analyse a SQLite database file on your server.",
       "category": "Data",
@@ -1682,8 +1677,7 @@
       "steps": [
         "In Home Assistant, open Settings → Devices & services → Add integration → “Model Context Protocol Server”.",
         "Open your profile → Security → Long-lived access tokens → Create token, and copy it.",
-        "Fill in Home Assistant's address and the token below. Click Add, then Apply changes when Mav asks.",
-        "In the cloud, Mav must be able to reach that address (Nabu Casa or your own public address)."
+        "Fill in Home Assistant's address and the token below. Click Add, then Apply changes when Mav asks."
       ],
       "docs": "https://www.home-assistant.io/integrations/mcp_server/"
     },

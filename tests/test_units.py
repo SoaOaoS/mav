@@ -136,9 +136,9 @@ class Provider(unittest.TestCase):
         self.assertTrue(cur["has_key"])
         self.assertEqual(cur["ref"], "anthropic/claude-sonnet-4-5")
 
-    def test_the_cloud_model_behind_the_proxy(self):
-        """Mav Cloud's CloudMav: the plan's model through the edge's proxy,
-        given with or without its provider prefix."""
+    def test_a_native_provider_behind_a_proxy(self):
+        """A native provider reached through another endpoint (a proxy such
+        as LiteLLM), the model given with or without its provider prefix."""
         for model in ("anthropic/claude-haiku-5-5", "claude-haiku-5-5"):
             res = mav_provider.apply(self.cfg, self.env, "anthropic", model,
                                      base_url="https://app.example/llm/anthropic/v1", api_key="tok")

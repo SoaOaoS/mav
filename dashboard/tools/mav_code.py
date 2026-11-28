@@ -3,16 +3,10 @@
 the results to the person, like a code interpreter. An MCP server (stdio,
 JSON-RPC, stdlib only) that the engine starts as the "code" connection.
 
-Where the code runs depends on the install:
-
-  - self-hosted (Settings → General → "Run code and commands"): on this
-    machine, as Mav's user, in its own folder (MAV_CODE_DIR, by default
-    ~/workspace/code), without the secrets in its environment. The owner
-    turns it on, knowingly: it is their machine.
-  - Mav Cloud (MAV_CODE_URL and MAV_CODE_TOKEN set): in the person's own
-    sandbox container, run by the platform, which holds no key, no
-    database access and no file of Mav's. Files cross over only through
-    save_to_chat and load_from_chat.
+The code runs on this machine, as Mav's user, in its own folder
+(MAV_CODE_DIR, by default ~/workspace/code), without the secrets in its
+environment. The owner turns it on, knowingly (Settings → General → "Run code
+and commands"): it is their machine.
 
 Tools: run_command, run_python, write_file, read_file, list_files,
 save_to_chat (a workspace file → a download card in the chat) and
@@ -27,9 +21,6 @@ import re
 import signal
 import subprocess
 import sys
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path, PurePosixPath
 
 PROTOCOL = "2025-06-18"
@@ -124,51 +115,7 @@ class Local:
         return p.read_bytes()
 
 
-class Remote:
-    """The person's sandbox, through Mav Cloud's edge (/code/...)."""
-
-    def __init__(self, url: str, token: str):
-        self.url = url.rstrip("/")
-        self.token = token
-
-    def where(self) -> str:
-        return "your own sandbox in Mav Cloud (Linux, Python 3, Node, internet access)"
-
-    def _call(self, method: str, path: str, data: bytes | None = None, ctype: str = "application/json",
-              timeout: int = 60) -> bytes:
-        req = urllib.request.Request(self.url + path, data=data, method=method,
-                                     headers={"Authorization": f"Bearer {self.token}", "Content-Type": ctype})
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 — the platform's own URL
-                return r.read(MAX_FILE + 1)
-        except urllib.error.HTTPError as exc:
-            detail = exc.read(2000).decode(errors="replace")
-            try:
-                detail = json.loads(detail).get("error", detail)
-            except ValueError:
-                pass
-            raise ToolError(f"The sandbox said: {detail}") from None
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise ToolError(f"The sandbox could not be reached: {exc}") from None
-
-    def run(self, command: str, timeout: int) -> dict:
-        body = json.dumps({"command": command, "timeout": timeout}).encode()
-        return json.loads(self._call("POST", "/exec", body, timeout=timeout + 60))
-
-    def put(self, rel: str, data: bytes) -> None:
-        self._call("PUT", "/files?path=" + urllib.parse.quote(rel), data, "application/octet-stream")
-
-    def get(self, rel: str) -> bytes:
-        data = self._call("GET", "/files?path=" + urllib.parse.quote(rel))
-        if len(data) > MAX_FILE:
-            raise ToolError(f"{rel} is larger than {MAX_FILE // (1024 * 1024)} MB.")
-        return data
-
-
-def backend() -> Local | Remote:
-    url, token = os.environ.get("MAV_CODE_URL", ""), os.environ.get("MAV_CODE_TOKEN", "")
-    if url and token:
-        return Remote(url, token)
+def backend() -> Local:
     return Local(Path(os.environ.get("MAV_CODE_DIR", HOME / "workspace" / "code")))
 
 
