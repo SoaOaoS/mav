@@ -10,9 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -119,80 +117,12 @@ class LocalCodeTest(unittest.TestCase):
         self.assertIn("took too long", out)
 
 
-class _Sandbox(BaseHTTPRequestHandler):
-    """A stand-in for Mav Cloud's /code endpoints."""
-
-    files: dict = {}
-    seen: list = []
-
-    def log_message(self, *a):
-        pass
-
-    def _reply(self, status, body, ctype="application/json"):
-        data = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def _ok(self):
-        self.seen.append((self.command, self.path, self.headers.get("Authorization")))
-        if self.headers.get("Authorization") != "Bearer t0k":
-            self._reply(401, {"error": "Not signed in."})
-            return False
-        return True
-
-    def do_POST(self):
-        if self._ok():
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            self._reply(200, {"exit_code": 0, "stdout": f"ran: {body['command']}", "stderr": "", "timed_out": False})
-
-    def do_PUT(self):
-        if self._ok():
-            self.files[self.path.split("path=", 1)[1]] = self.rfile.read(int(self.headers["Content-Length"]))
-            self._reply(200, {"ok": True})
-
-    def do_GET(self):
-        if self._ok():
-            data = self.files.get(self.path.split("path=", 1)[1])
-            self._reply(200, data, "application/octet-stream") if data is not None else \
-                self._reply(404, {"error": "No such file."})
-
-
-class RemoteCodeTest(unittest.TestCase):
-    def test_goes_through_the_sandbox(self):
-        srv = HTTPServer(("127.0.0.1", 0), _Sandbox)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        tmp = Path(tempfile.mkdtemp())
-        mcp = McpClient({"PATH": os.environ["PATH"], "HOME": str(tmp), "MAV_FILES": str(tmp / "files"),
-                         "MAV_CODE_URL": f"http://127.0.0.1:{srv.server_address[1]}/code", "MAV_CODE_TOKEN": "t0k"})
-        try:
-            self.assertIn("sandbox", mcp.call("initialize")["result"]["instructions"])
-            out, err = mcp.tool("run_python", code="print(1)")
-            self.assertFalse(err)
-            self.assertIn("ran: python3 .mav/run.py", out)
-            self.assertEqual(_Sandbox.files[".mav/run.py"], b"print(1)")
-            mcp.tool("write_file", path="r.txt", content="report")
-            self.assertIn("[[file:r.txt]]", mcp.tool("save_to_chat", path="r.txt")[0])
-            self.assertEqual((tmp / "files" / "r.txt").read_text(), "report")
-            out, err = mcp.tool("read_file", path="missing.txt")
-            self.assertTrue(err)
-            self.assertIn("No such file", out)
-            self.assertTrue(all(auth == "Bearer t0k" for _, _, auth in _Sandbox.seen))
-        finally:
-            mcp.close()
-            srv.shutdown()
-            shutil.rmtree(tmp, ignore_errors=True)
-
-
 class CodeSettingTest(Server):
     def test_the_owner_turns_it_on_and_off(self):
         cfg = Path(tempfile.mkdtemp()) / "opencode.json"
         cfg.write_text(json.dumps({"model": "x/y", "mcp": {"other": {"type": "remote", "url": "https://e.x"}}}))
         eng = mav_api.mav_engine
         with mock.patch.object(eng.mav_core, "_opencode_config_path", return_value=cfg), \
-             mock.patch.object(eng, "CODE_IN_CLOUD", False), \
              mock.patch.object(eng, "restart_engine", return_value={"ok": True}) as restart:
             self.assertFalse(self.req("GET", "/api/config/code")[1]["enabled"])
             st, res, _ = self.req("POST", "/api/config/code", {"enabled": True})
@@ -208,14 +138,6 @@ class CodeSettingTest(Server):
             self.assertNotIn("code", json.loads(cfg.read_text())["mcp"])
             self.assertEqual(restart.call_count, 2)
         shutil.rmtree(cfg.parent, ignore_errors=True)
-
-    def test_in_the_cloud_it_is_the_platforms(self):
-        with mock.patch.object(mav_api.mav_engine, "CODE_IN_CLOUD", True), \
-             mock.patch.object(mav_api.mav_engine, "write_mcp") as write:
-            st, res, _ = self.req("POST", "/api/config/code", {"enabled": False})
-            self.assertEqual(st, 400)
-            self.assertIn("sandbox", res["error"])
-            write.assert_not_called()
 
 
 if __name__ == "__main__":

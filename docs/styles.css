@@ -2771,7 +2771,7 @@ h3:hover > .anchor,
   }
 }
 
-/* -------------------------------------------------------------- Mav Cloud plans */
+/* -------------------------------------------------------------- Open source cards */
 .plans {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

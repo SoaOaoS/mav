@@ -57,7 +57,6 @@ PRESETS: dict[str, dict] = {
     },
     "ollama": {
         "label": "Ollama (local)",
-        "self_only": True,  # on this machine: unreachable from Mav Cloud
         "hint": "Models running on your own machine or LAN. No key needed.",
         "native": False,
         "env": "OLLAMA_API_KEY",
@@ -335,8 +334,8 @@ def apply(
         if base_url and base_url.rstrip("/") != preset["base"].rstrip("/"):
             blk = blocks.setdefault(pid, {})
             blk.setdefault("options", {})["baseURL"] = base_url
-            # Behind another endpoint (Mav Cloud's proxy), the model may be
-            # newer than the engine's catalogue: declare it.
+            # Behind another endpoint (a proxy such as LiteLLM), the model
+            # may be newer than the engine's catalogue: declare it.
             blk.setdefault("models", {}).setdefault(model, {"name": model})
     else:
         base = base_url or preset["base"]

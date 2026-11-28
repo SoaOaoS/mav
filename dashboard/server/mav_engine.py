@@ -20,7 +20,6 @@ from pathlib import Path
 
 import mav_core
 import mav_fs
-import mav_edition
 import mav_routines
 
 
@@ -490,10 +489,9 @@ def write_mcp(mcp: dict) -> dict:
     return {"ok": True, "path": str(p)}
 
 
-# Code and commands: the "code" connection (dashboard/tools/mav_code.py). In
-# Mav Cloud the platform sets it up, pointing at the person's sandbox.
+# Code and commands: the "code" connection (dashboard/tools/mav_code.py),
+# turned on by the owner in Settings → General.
 CODE_TOOL = Path(__file__).resolve().parents[1] / "tools" / "mav_code.py"
-CODE_IN_CLOUD = bool(os.environ.get("MAV_CODE_URL")) or os.environ.get("MAV_MODE") == "cloud"
 
 
 def write_engine_config(cfg: dict, path: Path | None = None) -> None:
@@ -562,17 +560,14 @@ def code_state() -> dict:
     entry = _raw_mcp().get("code") or {}
     return {
         "enabled": bool(entry) and entry.get("enabled", True) is not False,
-        "managed": CODE_IN_CLOUD,
-        "where": "sandbox" if CODE_IN_CLOUD else "this machine",
-        "dir": "" if CODE_IN_CLOUD else os.environ.get("MAV_CODE_DIR", str(Path.home() / "workspace" / "code")),
+        "where": "this machine",
+        "dir": os.environ.get("MAV_CODE_DIR", str(Path.home() / "workspace" / "code")),
     }
 
 
 def code_set(enabled: bool) -> dict:
-    """Turn Mav's code tools on or off on a self-hosted Mav, then restart the
-    engine so the assistant gets (or loses) them."""
-    if CODE_IN_CLOUD:
-        return {"ok": False, "error": "Code runs in your Mav Cloud sandbox: it is always on."}
+    """Turn Mav's code tools on or off, then restart the engine so the
+    assistant gets (or loses) them."""
     mcp = _raw_mcp()
     if enabled:
         mcp["code"] = {"type": "local", "command": [sys.executable, str(CODE_TOOL)], "enabled": True}
@@ -799,8 +794,6 @@ def mcp_catalog() -> dict:
         cat = {"items": []}
     installed = set((read_mcp().get("mcp") or {}).keys())
     runtimes = {r: bool(find_runtime(r)) for r in ("npx", "uvx")}
-    if mav_edition.EDITION != "self":  # your server's files, a local browser…
-        cat["items"] = [i for i in cat.get("items", []) if not i.get("self_only")]
     for it in cat.get("items", []):
         it["installed"] = it["id"] in installed
         rt = it.get("runtime")
@@ -880,7 +873,6 @@ def provider_snapshot() -> dict:
     presets = [
         {"id": k, **{x: v[x] for x in ("label", "hint", "native", "base", "key", "model")}}
         for k, v in mav_core.mav_provider.PRESETS.items()
-        if mav_edition.EDITION == "self" or not v.get("self_only")
     ]
     return {"current": cur, "presets": presets, "model": mav_core.DEFAULT_MODEL}
 
@@ -901,8 +893,6 @@ def provider_save(payload: dict) -> dict:
     pid = (payload.get("provider") or "").strip().lower()
     if pid == "custom":
         pid = (payload.get("custom_id") or "").strip().lower()
-    if mav_edition.EDITION != "self" and mav_core.mav_provider.PRESETS.get(pid, {}).get("self_only"):
-        return {"ok": False, "error": "This provider runs on your own machine: use a cloud provider or a custom endpoint."}
     key = payload.get("api_key")
     key = key if isinstance(key, str) and key.strip() else None  # blank = keep
     res = mav_core.mav_provider.apply(
