@@ -1,1315 +1,361 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mav Docs</title>
-    <meta name="description" content="Mav documentation: install with Docker or the installer, choose a model, helpers, memory, routines, alerts, connections and the web app API." />
-    <meta property="og:title" content="Mav Docs" />
-    <meta property="og:description" content="Install your own everyday AI assistant, and get the most out of it." />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://getmav.dev/assets/video/mav-promo-poster.jpg" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#fafaf7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)" />
+    <title>Documentation — Mav</title>
+    <meta name="description" content="Installer, utiliser et régler Mav, l'assistant libre qui tourne chez vous : Docker ou installeur, barre d'intention, routines, mémoire, modèles, connexions, dépannage." />
+    <meta name="theme-color" content="#0f0e0b" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
-    <script>
-      try {
-        var t = localStorage.getItem("mav-theme");
-        if (t) document.documentElement.dataset.theme = t;
-      } catch (e) {}
-      document.documentElement.classList.add("js");
-    </script>
   </head>
-  <body id="top">
-    <div class="progress" id="progress" aria-hidden="true"></div>
-
-    <!-- ============ NAV ============ -->
-    <header class="nav" id="nav">
+  <body>
+    <a class="skip" href="#installer">Aller au contenu</a>
+    <header class="nav is-solid">
       <div class="wrap">
-        <a class="brand" href="index.html" aria-label="Mav home"><span class="mark"></span>Mav</a>
-        <nav class="nav-links" id="navLinks">
-          <a href="index.html#film">Film</a>
-          <a href="index.html#how">How it works</a>
-          <a href="index.html#features">Features</a>
-          <a href="index.html#install">Install</a>
-          <a href="docs.html" class="active" aria-current="page">Docs</a>
-          <a href="demo/">Live demo</a>
+        <a class="brand" href="./" aria-label="Mav, accueil">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M58 34 C58 50 46 54 32 54 C18 54 6 50 6 34 C6 18 18 14 32 14 C46 14 58 18 58 34 Z" fill="#ff6a3d"/><circle cx="41" cy="26.5" r="5" fill="#f4efe4"/></svg>
+          mav
+        </a>
+        <nav class="nav-links" id="navLinks" aria-label="Sections">
+          <a href="./#formes">Comment ça marche</a>
+          <a href="./#fiche">Fiche technique</a>
+          <a href="docs.html" aria-current="page">Documentation</a>
+          <a href="demo/">Démo</a>
+          <a href="https://github.com/SoaOaoS/mav" rel="noopener">GitHub</a>
         </nav>
-        <div class="nav-end">
-          <button class="icon-btn theme-btn" data-theme-toggle aria-label="Switch light or dark theme">
-            <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
-            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-          </button>
-          <a class="gh-star" href="https://github.com/SoaOaoS/mav" target="_blank" rel="noopener">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>
-            <span>Star</span><b data-stars></b>
-          </a>
-          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-          </button>
-        </div>
+        <a class="btn sm ember" href="#installer">Installer</a>
+        <button class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h16M4 16h16" /></svg>
+        </button>
       </div>
     </header>
 
-    <main>
-      <header class="docs-hero">
-        <div class="hero-bg" aria-hidden="true"><div class="grid"></div><span class="glow g1"></span></div>
-        <div class="wrap">
-          <span class="eyebrow">Documentation</span>
-          <h1>Everything about <em>Mav.</em></h1>
-          <p>Run your own everyday assistant at home — open source, private, free — and get the most out of it.</p>
-          <button class="search-trigger" data-search aria-label="Search the docs">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <span>Search the docs…</span><kbd>⌘ K</kbd>
-          </button>
-          <nav class="quick" aria-label="Start here">
-            <a href="#install"><b>Install with Docker</b><span>docker compose up -d</span></a>
-            <a href="#migrate"><b>Move to Docker</b><span>Keep chats and memory</span></a>
-            <a href="#routines"><b>Routines</b><span>Let Mav work on its own</span></a>
-            <a href="demo/"><b>Live demo</b><span>Try it in your browser</span></a>
-          </nav>
-        </div>
-      </header>
+    <header class="doc-top">
+      <div class="wrap">
+        <p class="mono">Documentation</p>
+        <h1>Tout sur Mav.</h1>
+        <p>L'installer, l'utiliser, le régler, et réparer ce qui coince. Chaque section tient sur un écran.</p>
+      </div>
+    </header>
 
-      <div class="wrap docs">
-        <button class="side-toggle" id="sideToggle" aria-expanded="false" aria-controls="side">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
-          Menu <b id="sideCurrent">Installation</b>
-        </button>
-        <aside class="side" id="side" aria-label="Documentation">
-          <div class="side-group">
-            <span>Getting started</span>
-            <a href="#install">Installation</a>
-            <a href="#update">Updating</a>
-            <a href="#backup">Backup &amp; restore</a>
-            <a href="#migrate">Moving to Docker</a>
-            <a href="#requirements">Requirements</a>
-            <a href="#pi">Raspberry Pi &amp; ARM</a>
-            <a href="#phone">On your phone</a>
-            <a href="#family">Family accounts</a>
-          </div>
-          <div class="side-group">
-            <span>Using Mav</span>
-            <a href="#chat">Chat</a>
-            <a href="#helpers">Helpers</a>
-            <a href="#code">Running code</a>
-            <a href="#memory">Memory</a>
-            <a href="#briefing">Daily briefing</a>
-            <a href="#usage">Usage &amp; budget</a>
-            <a href="#calendar">Calendar</a>
-            <a href="#routines">Routines</a>
-            <a href="#proactivity">Proactivity</a>
-            <a href="#drafts">Drafts &amp; background</a>
-            <a href="#watch">Keep an eye on</a>
-            <a href="#notifications">Notifications</a>
-          </div>
-          <div class="side-group">
-            <span>Settings</span>
-            <a href="#model">Model</a>
-            <a href="#instructions">Custom instructions</a>
-            <a href="#connections">Connections</a>
-          </div>
-          <div class="side-group">
-            <span>Reference</span>
-            <a href="#architecture">How it works</a>
-            <a href="#config">Configuration files</a>
-            <a href="#api">Web app API</a>
-            <a href="#troubleshooting">Troubleshooting</a>
-          </div>
-        </aside>
+    <div class="wrap doc">
+      <aside class="toc" aria-label="Sommaire">
+        <input id="tocFilter" type="search" placeholder="Chercher dans la doc" aria-label="Chercher dans la documentation" />
+        <h4>Démarrer</h4>
+        <a href="#installer">Installer</a>
+        <a href="#mettre-a-jour">Mettre à jour</a>
+        <a href="#sauvegarde">Sauvegarder</a>
+        <a href="#vers-docker">Passer à Docker</a>
+        <a href="#prerequis">Prérequis</a>
+        <a href="#raspberry">Raspberry Pi</a>
+        <a href="#telephone">Sur téléphone</a>
+        <a href="#famille">Comptes famille</a>
+        <h4>Utiliser</h4>
+        <a href="#aujourdhui">Aujourd'hui et la barre</a>
+        <a href="#conversation">Conversations</a>
+        <a href="#aides">Aides</a>
+        <a href="#memoire">Mémoire</a>
+        <a href="#routines">Routines et briefing</a>
+        <a href="#surveiller">Surveiller</a>
+        <a href="#brouillons">Brouillons et tâches</a>
+        <a href="#notifications">Notifications</a>
+        <a href="#calendriers">Calendriers</a>
+        <a href="#code">Exécuter du code</a>
+        <h4>Régler</h4>
+        <a href="#modele">Modèle et routage</a>
+        <a href="#recherche">Recherche web</a>
+        <a href="#connexions">Connexions</a>
+        <a href="#usage">Coûts et budget</a>
+        <h4>Référence</h4>
+        <a href="#fonctionnement">Fonctionnement</a>
+        <a href="#fichiers">Fichiers de réglage</a>
+        <a href="#api">API</a>
+        <a href="#depannage">Dépannage</a>
+      </aside>
 
-        <article class="prose">
-        <section id="install">
-          <h2>Installation</h2>
-          <h3>With Docker</h3>
-          <p>
-            On any machine with Docker Compose — a NAS, a home server, a
-            Raspberry Pi 4/5 (images for amd64 and arm64):
-          </p>
-          <pre><code>git clone https://github.com/SoaOaoS/mav.git &amp;&amp; cd mav
-cp .env.example .env    # optional: port, password, time zone, model
+      <article class="prose">
+        <section id="installer">
+          <h2><span class="mono">Démarrer · 01</span>Installer</h2>
+          <h3>Avec Docker</h3>
+          <p>Sur toute machine qui fait tourner Docker Compose : un NAS, un serveur maison, un Raspberry Pi 4 ou 5 (images amd64 et arm64).</p>
+<pre><code>git clone https://github.com/SoaOaoS/mav.git &amp;&amp; cd mav
+cp .env.example .env    # facultatif : port, mot de passe Postgres, fuseau, modèle
 docker compose up -d</code></pre>
-          <p>
-            Open <code>http://&lt;your machine&gt;:8787</code>, choose a
-            password, and the welcome screen connects your model and sets up
-            your first routines. Update with
-            <code>docker compose pull &amp;&amp; docker compose up -d</code>.
-            Ollama on the same machine is at
-            <code>http://host.docker.internal:11434/v1</code>.
-          </p>
-          <h3>With the installer</h3>
-          <p>
-            On a Linux machine with systemd — Debian, Ubuntu, Arch (Omarchy,
-            Manjaro…) or Fedora. One command:
-          </p>
-          <pre><code>curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash</code></pre>
-          <p>or, from a clone:</p>
-          <pre><code>git clone https://github.com/SoaOaoS/mav.git &amp;&amp; cd mav &amp;&amp; sudo ./install.sh</code></pre>
-          <p>The setup asks only what it must:</p>
-          <ol>
-            <li>
-              <strong>Your model provider</strong> (arrow keys), your
-              <strong>API key</strong> — checked on the spot — and the
-              <strong>model</strong>, picked from the provider's own list. Or
-              <em>Set it up later</em> from the web app.
-            </li>
-            <li>
-              Optionally, a <strong>contact email</strong> for push
-              notifications.
-            </li>
-          </ol>
-          <p>
-            Everything else gets sensible defaults; answer <em>yes</em> to
-            <em>Advanced settings?</em> to change the system user, the ports
-            or the quiet hours. Each step shows a spinner; the details go to
-            <code>/var/log/mav-install.log</code>. At the end, open the
-            address it prints.
-          </p>
-          <h3>Installer options</h3>
-          <pre><code>sudo ./install.sh --update     # update, keep the settings
-sudo ./install.sh --dry-run    # show what would happen, change nothing
-sudo ./install.sh --uninstall  # remove the services (data is kept)
-sudo ./install.sh --yes        # unattended, see below</code></pre>
-          <p>
-            Unattended: <code>MAV_PROVIDER</code> (<code>anthropic</code>,
-            <code>openai</code>, <code>ollama</code>,
-            <code>ollama-cloud-api</code>, <code>openrouter</code>),
-            <code>MAV_PROVIDER_APIKEY</code>, <code>MAV_OPENCODE_MODEL</code>,
-            optionally <code>MAV_PROVIDER_BASEURL</code> and
-            <code>MAV_VAPID_EMAIL</code>. Without a provider, the model is
-            left to set up in the web app.
-          </p>
+          <p>Ouvrez <code>http://votre-machine:8787</code>, choisissez un mot de passe : l'accueil connecte votre modèle et propose vos premières routines. Tout ce que Mav garde vit dans deux volumes, <code>mav-data</code> et <code>pgdata</code>.</p>
+          <p class="note">Ollama sur la même machine se trouve à <code>http://host.docker.internal:11434/v1</code>.</p>
+          <h3>Avec l'installeur</h3>
+          <p>Sur Linux avec systemd : Debian, Ubuntu, Arch et dérivés (Omarchy, Manjaro…), Fedora.</p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash</code></pre>
+          <p>Il ne demande que l'essentiel : le fournisseur du modèle (aux flèches), la clé, vérifiée sur le champ, puis le modèle, choisi dans la liste du fournisseur. Le reste a des valeurs par défaut ; répondez oui à <em>Advanced settings?</em> pour changer l'utilisateur, les ports ou les heures calmes. Le détail va dans <code>/var/log/mav-install.log</code>.</p>
+<pre><code>sudo ./install.sh --dry-run    # montrer ce qui serait fait, sans rien changer
+sudo ./install.sh --yes        # sans questions (MAV_PROVIDER, MAV_PROVIDER_APIKEY, MAV_OPENCODE_MODEL)
+sudo ./install.sh --uninstall  # retirer les services, garder les données</code></pre>
         </section>
 
-        <section id="update">
-          <h2>Updating</h2>
-          <p>
-            When a new version is out, the web app shows
-            <em>Update to vX.Y.Z</em> in the sidebar (and in Settings →
-            General): it shows what's new and installs it for you. From a
-            terminal:
-          </p>
-          <pre><code>mav update            # install the latest release, keep everything
-mav update --check    # only tell whether one is available
-mav update --local    # reinstall the local copy (offline)
-mav status            # what's running, the address, the model
-mav doctor            # check everything, with a hint for each problem
+        <section id="mettre-a-jour">
+          <h2><span class="mono">Démarrer · 02</span>Mettre à jour</h2>
+          <p>Quand une version sort, l'application affiche <em>Update to vX.Y.Z</em> dans la barre latérale, avec les nouveautés, et l'installe pour vous. Avec Docker : <code>docker compose pull &amp;&amp; docker compose up -d</code>. Depuis un terminal (installeur) :</p>
+<pre><code>mav update           # la dernière version, réglages conservés
+mav update --check   # seulement savoir s'il y en a une
+mav status           # ce qui tourne, l'adresse, le modèle
+mav doctor           # tout vérifier, avec une piste pour chaque problème
 mav restart [engine|worker|web]
-mav logs [engine|worker|web|install] [-n 50]
-mav backup            # memory, routines, settings → /var/backups/mav/
-mav password          # set or reset the web app password
-mav reconfigure       # Update / Change the model / Reconfigure / Uninstall</code></pre>
-          <p>
-            Versions follow
-            <a href="https://semver.org" target="_blank" rel="noopener"
-              >semantic versioning</a
-            >: every change merged into <code>main</code> is released
-            automatically, as a major (breaking change), minor (new feature)
-            or patch version, depending on its commit messages. What changed
-            in each version is on the
-            <a
-              href="https://github.com/SoaOaoS/mav/releases"
-              target="_blank"
-              rel="noopener"
-              >releases page</a
-            >
-            (latest: <span data-latest-version>see releases</span>).
-          </p>
-          <div class="docs-note"><div>
-            <strong>Coming from the Telegram version?</strong> Telegram
-            support was removed. Older versions of <code>mav update</code> did
-            not download anything, so run the one-line installer once and
-            choose <em>Update</em>. It replaces the
-            <code>mav-bot</code> service with <code>mav-worker</code> and
-            keeps your memory (now in Postgres — the old
-            <code>memory.json</code> is imported automatically), your
-            routines, your model and your settings. Your existing agent files
-            are left untouched; the new everyday helpers are added next to
-            them.
-          </div></div>
+mav logs [engine|worker|web|install] [-n 50]</code></pre>
+          <p>Les versions suivent le versionnement sémantique, calculé à partir des messages de commit : <code>feat!</code> pour une rupture, <code>feat</code> pour une fonction, le reste pour un correctif.</p>
         </section>
 
-        <section id="backup">
-          <h2>Backup &amp; restore</h2>
-          <p>
-            <em>Settings → General → Backup → Download</em> saves everything in
-            one <code>.tar.gz</code>: memory (every table), routines, chats,
-            helpers, connections, settings, API keys and the password. It works
-            the same with Docker and with the installer, and is how you move
-            Mav to another machine.
-          </p>
-          <p>
-            <em>Restore…</em> asks for your password again, checks the file
-            (only Mav's own folders, no unsafe path), keeps a copy of the
-            current state on the server (<code>bot/backups/</code>, the last
-            three), replaces the memory in one transaction, then the files, and
-            restarts the engine.
-          </p>
-          <div class="docs-note"><div>
-            A backup holds your API keys and password hash: keep it somewhere
-            private. From a terminal, <code>mav backup</code> still works on an
-            installer install.
-          </div></div>
+        <section id="sauvegarde">
+          <h2><span class="mono">Démarrer · 03</span>Sauvegarder</h2>
+          <p><strong>Réglages → Général → Sauvegarde → Télécharger</strong> met tout dans un seul <code>.tar.gz</code> : la mémoire (toutes les tables), les routines, les conversations, les aides, les connexions, les réglages, les clés et le mot de passe. C'est aussi la façon de déplacer Mav vers une autre machine.</p>
+          <p><strong>Restaurer…</strong> redemande le mot de passe, vérifie le fichier, garde une copie de l'état actuel (les trois dernières, dans <code>bot/backups/</code>), remplace la mémoire en une transaction, puis les fichiers, et redémarre le moteur.</p>
+          <p class="note">Une sauvegarde contient vos clés : rangez-la en lieu sûr. Pour vos seules conversations, <strong>Exporter toutes les conversations</strong> donne un zip de fichiers Markdown.</p>
         </section>
 
-        <section id="migrate">
-          <h2>Moving to Docker</h2>
-          <p>
-            Installed with the installer and want Docker instead? One script
-            moves everything: chats, memory, routines, helpers, connections,
-            your model and API keys, your password and the notification keys.
-            Run it on the same machine, from a clone:
-          </p>
-          <pre><code>git clone https://github.com/SoaOaoS/mav.git &amp;&amp; cd mav
-sudo ./scripts/migrate-to-docker.sh            # asks before changing anything
-sudo ./scripts/migrate-to-docker.sh --dry-run  # only show what it would move</code></pre>
-          <h3>What it does</h3>
-          <ol>
-            <li>
-              Saves a backup of the memory database to
-              <code>/var/backups/mav/pre-docker-….sql.gz</code>.
-            </li>
-            <li>
-              Copies the engine settings and chat history
-              (<code>~/.config/opencode</code>,
-              <code>~/.local/share/opencode</code>), the files Mav shared with
-              you, your routines and keys into the Docker data volume. Paths
-              are rewritten for the container, and services on the machine
-              itself (<code>localhost</code>, like Ollama) become
-              <code>host.docker.internal</code>.
-            </li>
-            <li>
-              Writes <code>.env</code> so the stack <strong>reuses the same
-              database</strong> (the <code>mav_pgdata</code> volume, with its
-              password). Your memory is not copied: it is the same one.
-            </li>
-            <li>
-              Stops and disables the systemd services, then starts the Docker
-              stack on the same port. Sign in with your usual password.
-            </li>
-          </ol>
-          <div class="docs-note"><div>
-            <strong>Nothing is deleted.</strong> The old folders, services and
-            <code>/etc/mav*.env</code> stay in place, and the script prints the
-            three commands to go back. Once you are happy, you can remove the
-            old install folder by hand. Do not run
-            <code>mav uninstall</code> after the move: use
-            <code>docker compose down</code> instead.
-          </div></div>
-          <h3>Push notifications</h3>
-          <p>
-            The installer serves the app over HTTPS itself; the Docker stack
-            serves plain HTTP on port 8787. Phones only allow push
-            notifications over HTTPS, so put a reverse proxy in front (Caddy,
-            Traefik, Nginx Proxy Manager or <code>tailscale serve</code>), then
-            allow notifications again on each device.
-          </p>
-          <h3>By hand</h3>
-          <p>
-            If your database user, name or volume is not the default, the
-            script stops and points here. The pieces to move are the same:
-          </p>
+        <section id="vers-docker">
+          <h2><span class="mono">Démarrer · 04</span>Passer à Docker</h2>
+          <p>Installé avec l'installeur et envie de Docker ? Un script déplace tout : conversations, mémoire, routines, aides, connexions, modèle et clés, mot de passe et clés de notification.</p>
+<pre><code>sudo ./scripts/migrate-to-docker.sh            # demande avant de changer quoi que ce soit
+sudo ./scripts/migrate-to-docker.sh --dry-run  # seulement montrer ce qui serait déplacé</code></pre>
+          <p>Il sauvegarde la base dans <code>/var/backups/mav/</code>, copie la configuration du moteur et l'historique dans le volume Docker, réutilise la même base Postgres, arrête les services systemd et démarre la pile Docker sur le même port. Rien n'est supprimé, et le script affiche les trois commandes pour revenir en arrière.</p>
+        </section>
+
+        <section id="prerequis">
+          <h2><span class="mono">Démarrer · 05</span>Prérequis</h2>
+          <ul>
+            <li><strong>Docker</strong> : une machine Linux 64 bits, un NAS ou un Raspberry Pi 4/5 avec Docker Compose v2.</li>
+            <li><strong>Installeur</strong> : Debian 12+, Ubuntu 22.04+, Arch et dérivés ou Fedora, avec systemd et un accès root.</li>
+            <li>Environ <strong>400 Mo de mémoire</strong> au repos (moteur 258 Mo, Postgres 43 Mo, application 35 Mo, worker 29 Mo) et 1,2 Go de disque pour les images.</li>
+            <li>Une clé d'un fournisseur de modèles, ou un serveur Ollama.</li>
+          </ul>
+        </section>
+
+        <section id="raspberry">
+          <h2><span class="mono">Démarrer · 06</span>Raspberry Pi</h2>
+          <p>Mav est testé à chaque modification sur une machine arm64 native, et les images de version existent en arm64. Utilisez un système 64 bits et, si possible, un SSD plutôt qu'une carte SD : Postgres écrit souvent.</p>
           <table>
-            <thead>
-              <tr><th>Installer install</th><th>Docker volume <code>mav-data</code></th></tr>
-            </thead>
+            <thead><tr><th>Machine</th><th>Modèle conseillé</th></tr></thead>
             <tbody>
-              <tr><td><code>~/.config/opencode</code></td><td><code>/data/home/.config/opencode</code></td></tr>
-              <tr><td><code>~/.local/share/opencode</code></td><td><code>/data/home/.local/share/opencode</code></td></tr>
-              <tr><td><code>~/workspace/mav-files</code></td><td><code>/data/home/workspace/mav-files</code></td></tr>
-              <tr><td><code>~/bot</code> (data files, not the <code>.py</code>)</td><td><code>/data/bot</code></td></tr>
-              <tr><td><code>/etc/mav-server.env</code></td><td><code>/data/config/server.env</code></td></tr>
-              <tr><td><code>OPENCODE_MODEL</code> from <code>/etc/mav.env</code></td><td><code>/data/config/mav.env</code></td></tr>
-              <tr><td>The database</td><td><code>mav backup</code>, then restore into the <code>postgres</code> service</td></tr>
+              <tr><td>Pi 4 ou 5, 4 Go</td><td>Un modèle distant (Anthropic, OpenAI, OpenRouter…). Le Pi ne fait tourner que Mav ; les réponses sont aussi rapides que sur un gros serveur.</td></tr>
+              <tr><td>Pi 5, 8 à 16 Go</td><td>Un modèle distant pour les conversations, ou un petit modèle local via Ollama (1,5 à 3 milliards de paramètres) en acceptant la lenteur. Bon candidat pour le <em>modèle d'arrière-plan</em>.</td></tr>
+              <tr><td>Pi + un PC avec GPU</td><td>Ollama sur le PC, Mav pointé dessus (<code>http://pc:11434/v1</code>) : local et rapide.</td></tr>
             </tbody>
           </table>
         </section>
 
-        <section id="requirements">
-          <h2>Requirements</h2>
-          <ul>
-            <li>
-              <strong>Docker:</strong> any 64-bit Linux machine, NAS or Raspberry Pi
-              4/5 with Docker Compose v2.
-            </li>
-            <li>
-              <strong>Installer:</strong> Debian 12+, Ubuntu 22.04+, Arch-based systems (Omarchy, Manjaro,
-              EndeavourOS…) or Fedora, with systemd and root access. The
-              installer uses <code>apt</code>, <code>pacman</code> or
-              <code>dnf</code> accordingly.
-            </li>
-            <li>
-              About 400 MB of RAM for Mav itself (measured at rest: engine
-              258 MB, Postgres 43 MB, web app 35 MB, worker 29 MB) and
-              1.2 GB of disk for the images — more if you run models locally
-              with Ollama.
-            </li>
-            <li>An API key from a model provider, or an Ollama server.</li>
-          </ul>
-          <p>
-            The installer brings the rest: Python, Docker (for Postgres) and
-            the
-            <a href="https://opencode.ai" target="_blank" rel="noopener"
-              >opencode</a
-            >
-            agent engine.
-          </p>
+        <section id="telephone">
+          <h2><span class="mono">Démarrer · 07</span>Sur téléphone</h2>
+          <p>Mav s'installe comme une application, avec des notifications. Les navigateurs l'exigent en HTTPS : avec l'installeur, Mav se sert lui-même en HTTPS avec un certificat privé.</p>
+          <ol>
+            <li>Sur le téléphone, ouvrez <code>https://votre-mav/certs/ca.cer</code> et faites confiance au certificat.</li>
+            <li>Ouvrez <code>https://votre-mav/</code>, puis <em>Ajouter à l'écran d'accueil</em>.</li>
+            <li>Activez les notifications (la cloche, ou Réglages → Général).</li>
+          </ol>
+          <p>Avec Docker, placez un proxy HTTPS devant (Caddy, Traefik, Nginx Proxy Manager ou <code>tailscale serve</code>). Pour joindre Mav hors de chez vous, préférez un VPN comme Tailscale ou WireGuard.</p>
         </section>
 
-        <section id="pi">
-          <h2>Raspberry Pi &amp; ARM</h2>
-          <p>
-            Mav runs on 64-bit ARM: every change is tested on a native arm64
-            machine (the whole Docker stack, and the installer), and the
-            release images are published for <code>arm64</code>. A
-            <strong>Raspberry Pi 4 or 5</strong> runs it comfortably: at rest
-            the four containers use about 365 MB of memory together.
-          </p>
+        <section id="famille">
+          <h2><span class="mono">Démarrer · 08</span>Comptes famille</h2>
+          <p>Dans <strong>Réglages → Général → Famille</strong>, le propriétaire ajoute une personne avec un nom et un mot de passe. Chacun a son Mav : conversations, mémoire, routines, surveillances, notifications et appareils séparés. Le propriétaire garde le modèle, les connexions, les aides, la messagerie, les calendriers, les coûts, la sauvegarde et les mises à jour. Retirer une personne la déconnecte et efface ses données.</p>
+        </section>
+
+        <section id="aujourdhui">
+          <h2><span class="mono">Utiliser · 09</span>Aujourd'hui et la barre d'intention</h2>
+          <p>L'écran d'accueil n'est pas une conversation vide mais votre journée :</p>
           <ul>
-            <li>Use a <strong>64-bit</strong> system (Raspberry Pi OS Lite 64-bit, Ubuntu Server arm64).</li>
-            <li>Put the data on an <strong>SSD</strong> rather than the SD card: Postgres writes often.</li>
-            <li>Install with Docker (<a href="#install">above</a>); <code>docker compose pull</code> fetches the arm64 images.</li>
+            <li><strong>À décider</strong> : les brouillons préparés par Mav, à relire.</li>
+            <li><strong>En cours</strong> : les réponses qui s'écrivent et les tâches déléguées.</li>
+            <li><strong>Livré</strong> : rapports de routines et alertes des dernières 24 heures, avec <em>Tell me more</em>.</li>
+            <li><strong>À venir</strong> : les prochaines exécutions de vos routines.</li>
           </ul>
-          <h3>Which model?</h3>
+          <p>La boîte de message est une <strong>barre d'intention</strong>. Pendant que vous écrivez, Mav devine la forme et l'affiche ; un clic ou <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>1</kbd>…<kbd>5</kbd> la corrige, et ce choix tient jusqu'à ce que la boîte soit vidée.</p>
           <table>
-            <thead><tr><th>Machine</th><th>Recommended</th></tr></thead>
+            <thead><tr><th>Forme</th><th>Exemple</th><th>Ce que fait Mav</th></tr></thead>
             <tbody>
-              <tr>
-                <td>Pi 4 / Pi 5, 4 GB</td>
-                <td>A cloud model (Anthropic, OpenAI, OpenRouter…). The Pi
-                only runs Mav; answers are as fast as on a big server.</td>
-              </tr>
-              <tr>
-                <td>Pi 5, 8–16 GB</td>
-                <td>A cloud model for chats, or a small local model with tool
-                calling through Ollama (a 1.5B–3B model such as Qwen 2.5 or
-                Llama 3.2) for privacy, accepting slow answers: on a CPU, the
-                first word can take tens of seconds. Use it as the
-                <em>Model for background work</em> (titles, memory) to keep
-                that work at home.</td>
-              </tr>
-              <tr>
-                <td>Pi + a PC with a GPU on the network</td>
-                <td>Run Ollama on the PC and point Mav at it
-                (<code>http://&lt;pc&gt;:11434/v1</code>): local and quick.</td>
-              </tr>
+              <tr><td>Ask</td><td>« Quelle heure est-il à Lima ? »</td><td>Répond dans une conversation.</td></tr>
+              <tr><td>Delegate</td><td>« Compare les offres de fibre de mon quartier »</td><td>Lance une tâche de fond ; le résultat arrive dans Livré et en notification.</td></tr>
+              <tr><td>Every…</td><td>« Chaque lundi à 8 h, l'actualité tech »</td><td>Ouvre le formulaire de routine déjà rempli.</td></tr>
+              <tr><td>Watch</td><td>« Préviens-moi quand ce prix passe sous 400 € »</td><td>Ouvre <em>Keep an eye on</em>, lien et seuil remplis.</td></tr>
+              <tr><td>Remember</td><td>« Retiens que je suis végétarien »</td><td>Enregistre le fait en mémoire, sans conversation.</td></tr>
             </tbody>
           </table>
-          <p>
-            Each helper only receives the tools it uses (see
-            <a href="#usage">Speed</a>), which keeps prompts small: that
-            matters most on slow hardware. The Speed card shows what your
-            machine actually does.
-          </p>
         </section>
 
-        <section id="phone">
-          <h2>On your phone</h2>
-          <p>
-            Mav is a web app you can install like a native one, with push
-            notifications. Browsers only allow that over HTTPS, so Mav serves
-            itself over HTTPS with a private certificate:
-          </p>
-          <ol>
-            <li>
-              On the phone, open
-              <code>https://&lt;your-mav&gt;/certs/ca.cer</code> and trust the
-              certificate.
-            </li>
-            <li>
-              Open <code>https://&lt;your-mav&gt;/</code>, then
-              <em>Add to Home Screen</em>.
-            </li>
-            <li>Turn on notifications (the bell, or Settings → General).</li>
-          </ol>
-          <p>
-            On your first visit Mav asks you to choose a password; every
-            device then signs in once (for 30 days). Forgot it? Run
-            <code>sudo mav password</code> on the machine. To reach Mav away
-            from home, prefer a VPN such as Tailscale or WireGuard.
-          </p>
-        </section>
-
-        <section id="family">
-          <h2>Family accounts</h2>
-          <p>
-            One Mav can serve a whole household. In
-            <em>Settings → General → Family</em>, the owner adds a person
-            with a name and a password. From then on, the sign-in screen
-            asks for a name too; the owner can leave it empty.
-          </p>
+        <section id="conversation">
+          <h2><span class="mono">Utiliser · 10</span>Conversations</h2>
+          <p>Les réponses s'affichent mot à mot ; chaque étape (recherche, page lue, aide appelée) apparaît là où elle a eu lieu, avec ses entrées, sa sortie et sa durée. Sous chaque réponse : copier, télécharger, régénérer, continuer ailleurs, lire à voix haute, et le temps mis.</p>
           <ul>
-            <li>
-              <strong>Each person has their own Mav</strong>: chats, memory,
-              routines, watched pages, notifications and phones. Nobody sees
-              anyone else's, and Mav's memory of one person never reaches
-              another.
-            </li>
-            <li>
-              <strong>The owner keeps the keys</strong>: the model,
-              connections, helpers, email, calendars, channels, usage, backup
-              and updates. Members don't see those settings at all.
-            </li>
-            <li>
-              Removing a person signs them out and erases their data. Files
-              the assistant creates live in one shared folder.
-            </li>
+            <li><strong>Modifier</strong> un de vos messages : il est repris avec ce qui suit, et son texte revient dans la boîte.</li>
+            <li><strong>Régénérer</strong> reprend la dernière question avant de la reposer : la conversation la garde une seule fois et le modèle ne voit plus l'ancienne réponse.</li>
+            <li><strong>Continuer dans une nouvelle conversation</strong> depuis n'importe quelle réponse, pour essayer une autre piste sans perdre celle-ci.</li>
+            <li><strong>Compacter</strong> (menu de la conversation) : Mav résume ce qui précède et repart du résumé ; les réponses suivantes sont plus rapides et moins chères.</li>
+            <li><strong>Modèle pour cette conversation</strong> : un autre modèle du même fournisseur, pour celle-ci seulement.</li>
+            <li>Raccourcis : <kbd>⌘K</kbd> recherche et commandes, <kbd>Alt</kbd>+<kbd>N</kbd> nouvelle conversation, <kbd>Échap</kbd> arrêter ; commandes <code>/new</code>, <code>/helper</code>, <code>/remember</code>, <code>/routine</code>, <code>/watch</code>, <code>/summary</code>, <code>/export</code>.</li>
           </ul>
         </section>
 
-        <section id="chat">
-          <h2>Chat</h2>
-          <p>
-            The chat is the main screen. A new chat shows a greeting, the
-            message box, four everyday suggestions and <em>For you</em> — your
-            latest routine reports and alerts. Chats get a short title on
-            their own after the first answer and are grouped by day; click a
-            title to rename it, or pin, summarise, download or delete a chat
-            from its header. You can attach files, dictate, and have answers
-            read aloud.
-          </p>
-          <h3>Ideas</h3>
-          <p>
-            Not sure where to start? <em>Ideas</em> (in the sidebar, or
-            <em>More ideas</em> on a new chat) lists things Mav can do for
-            you, by theme: money, travel, home and family, work, learning.
-            A routine opens filled in — check it and save; a one-off request
-            lands in the message box with its blanks selected, ready for
-            your details.
-          </p>
-          <h3>Commands</h3>
-          <table>
-            <tr>
-              <td><code>/remember &lt;fact&gt;</code></td>
-              <td>Save something about you to memory</td>
-            </tr>
-            <tr>
-              <td><code>/routine &lt;what, when&gt;</code></td>
-              <td>Create a routine (pre-filled from your words)</td>
-            </tr>
-            <tr>
-              <td><code>/watch &lt;url or topic&gt;</code></td>
-              <td>Keep an eye on a page, a price or a topic</td>
-            </tr>
-            <tr>
-              <td><code>/helper &lt;name&gt;</code></td>
-              <td>Switch who you talk to</td>
-            </tr>
-            <tr>
-              <td>
-                <code>/new</code> · <code>/rename</code> ·
-                <code>/summary</code> · <code>/export</code> ·
-                <code>/help</code>
-              </td>
-              <td>Chat actions</td>
-            </tr>
-          </table>
-          <p>
-            Shortcuts: <code>⌘K</code> search and commands,
-            <code>Alt N</code> new chat, <code>/</code> focus the message box,
-            <code>Esc</code> stop an answer.
-          </p>
+        <section id="aides">
+          <h2><span class="mono">Utiliser · 11</span>Aides</h2>
+          <p>Vous parlez à l'<strong>Assistant</strong>. Il répond lui-même la plupart du temps et appelle une aide pour un gros morceau de travail : le <strong>Researcher</strong> (recherches, comparaisons sourcées), le <strong>Writer</strong> (lettres, courriels délicats), le <strong>Planner</strong> (voyages, plannings), <strong>Money</strong> (budgets, achats). Vous voyez toujours qui répond, et vous pouvez choisir une aide vous-même.</p>
+          <p>Dans <strong>Réglages → Helpers</strong>, créez la vôtre : un nom, ce qu'elle sait faire, ses instructions. Les fichiers vivent dans <code>~/.config/opencode/agent/</code> ; une aide livrée que vous n'avez pas modifiée est mise à jour avec Mav, une aide modifiée est laissée telle quelle.</p>
         </section>
 
-        <section id="helpers">
-          <h2>Helpers</h2>
-          <p>
-            You talk to the <strong>Assistant</strong> by default. It answers
-            directly, and calls in a specialist when that helps:
-          </p>
-          <table>
-            <tr>
-              <td><strong>Researcher</strong></td>
-              <td>
-                looks things up on the web, checks facts, compares options —
-                with sources
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Writer</strong></td>
-              <td>emails, messages, posts and letters in the right tone</td>
-            </tr>
-            <tr>
-              <td><strong>Planner</strong></td>
-              <td>days, trips, projects, to-do lists</td>
-            </tr>
-            <tr>
-              <td><strong>Money</strong></td>
-              <td>budgets, purchases, subscriptions, comparing offers</td>
-            </tr>
-          </table>
-          <p>
-            You can also talk to one directly: pick it on the message box or
-            in the chat header. Who answers is always shown — on the message
-            box, in the header and on each answer — and each chat remembers
-            its helper. Create your own (a coach, a tutor…) in Settings →
-            Helpers. Each helper is a Markdown file in
-            <code>~/.config/opencode/agent/</code>.
-          </p>
-        </section>
-
-        <section id="code">
-          <h2>Running code</h2>
-          <p>
-            Mav can run code, like a code interpreter: exact calculations,
-            analysing a spreadsheet you attach, converting a file, drawing a
-            chart, building a real Excel, Word, PDF or image file — which it
-            then hands you as a download card in the chat.
-          </p>
-          <p>
-            It is off by default. The owner turns it on in <em>Settings →
-            General → Run code and commands</em>. Code then runs on your
-            machine, as Mav's user, in its own folder
-            (<code>~/workspace/code</code>, or <code>MAV_CODE_DIR</code>),
-            with Mav's secrets removed from its environment. It is not a
-            sandbox: turn it on only if you accept that Mav can run commands
-            on that machine (in Docker, inside Mav's container).
-          </p>
-          <p>
-            The tools are an MCP connection called <code>code</code>
-            (<code>dashboard/tools/mav_code.py</code>): <code>run_python</code>,
-            <code>run_command</code>, <code>write_file</code>,
-            <code>read_file</code>, <code>list_files</code>,
-            <code>save_to_chat</code> and <code>load_from_chat</code>.
-          </p>
-        </section>
-
-        <section id="memory">
-          <h2>Memory</h2>
-          <p>
-            Mav keeps two kinds of memory, stored in Postgres on your machine:
-          </p>
-          <ul>
-            <li>
-              <strong>About you</strong> — facts like "vegetarian, lives in
-              Lyon". Always recalled when a chat starts. Add them on the
-              Memory page or with <code>/remember</code>.
-            </li>
-            <li>
-              <strong>From past chats</strong> — every question and answer,
-              recalled when relevant to a new chat (full-text search with a
-              gentle preference for recent ones).
-            </li>
-          </ul>
-          <p>
-            Answers that used memory say so ("Used 3 things from memory"). You
-            can delete any item, or clear chat memory entirely, from the
-            Memory page.
-          </p>
-        </section>
-
-        <section id="briefing">
-          <h2>Daily briefing</h2>
-          <p>
-            One short message to start the day: the weather where you live,
-            what happened since yesterday (alerts and routine reports), what
-            needs you (drafts waiting for approval) and something from your
-            interests. Turn it on in <em>Settings → General → Daily
-            briefing</em> and pick the time; it arrives as a notification and
-            in its own chat, where you can ask follow-up questions. Anytime:
-            <em>Brief me</em> on the new-chat screen, or <code>/brief</code>.
-          </p>
-        </section>
-
-        <section id="usage">
-          <h2>Usage &amp; budget</h2>
-          <p>
-            <em>Settings → Usage</em> shows what Mav cost this month (as your
-            provider bills it), how many answers and tokens, a 30-day chart,
-            and the split between chats, routines and background work.
-          </p>
-          <ul>
-            <li><strong>Monthly budget</strong> — <em>Warn</em> notifies you at
-              80 % and 100 %; <em>Stop</em> also pauses new answers once it is
-              reached, until you raise it or the month ends.</li>
-            <li><strong>Model for background work</strong> — titles, memory and
-              summaries run on this model (a small "mini" or "haiku" model is
-              plenty), so they cost a fraction of your main one.</li>
-          </ul>
-          <p>A local model (Ollama) costs nothing here.</p>
-                  <h3>Speed</h3>
-          <p>
-            Every answer shows how long it took next to its buttons: time to
-            the first word, the whole answer, the number of steps and how much
-            prompt the model read (and how much of it came from the provider's
-            cache). <em>Settings → Usage → Speed</em> gives the typical answer
-            over 30 days (medians, so one slow web search does not hide that
-            most answers got quicker).
-          </p>
-          <p>
-            To keep answers quick, each helper only receives the tools it uses:
-            the Writer, Planner and Money helpers get a closed list, and no
-            helper can run shell commands. The prompt each turn sends is
-            47–69 % smaller than before (measured with
-            <code>dashboard/tools/fake_openai.py</code>).
-          </p>
-        </section>
-
-        <section id="calendar">
-          <h2>Calendar</h2>
-          <p>
-            In <em>Settings → General → Calendars</em>, connect a
-            <strong>CalDAV</strong> account (Nextcloud, iCloud, Fastmail,
-            Radicale…; an app password is best) or paste a calendar's
-            <strong>private iCal link</strong> (Google Calendar: <em>Settings
-            → your calendar → Secret address in iCal format</em>; Outlook:
-            <em>Publish → ICS</em>). Mav only reads it. It is tested when you
-            add it, and the next event is shown.
-          </p>
-          <ul>
-            <li>
-              <strong>The briefing</strong> lists today's events, in order,
-              and points out a tight gap or an early start.
-            </li>
-            <li>
-              <strong>Before a meeting</strong> is a new kind of routine:
-              <em>15 minutes before each event</em>, or only events whose title
-              or place mentions a word. Mav gets the event's details with the
-              routine's prompt (“What do I need for it? How long is the drive?”).
-              Each one runs once, even across a restart.
-            </li>
-          </ul>
-          <p>
-            Recurring events, moved and cancelled occurrences and time zones
-            are handled. Passwords and iCal links are stored on your server
-            only (<code>calendar.json</code>) and never shown again.
-          </p>
+        <section id="memoire">
+          <h2><span class="mono">Utiliser · 12</span>Mémoire</h2>
+          <p>Mav retient les faits durables qui vous concernent (où vous vivez, votre travail, vos contraintes, vos préférences) et les échanges passés utiles. Il les corrige quand ils changent et les rappelle au début d'une nouvelle conversation. La page <strong>Memory</strong> montre tout : ajoutez, cherchez, effacez. Le tout est stocké dans votre Postgres.</p>
         </section>
 
         <section id="routines">
-          <h2>Routines</h2>
-          <p>
-            Things Mav does on its own:
-            <em>"every morning at 7, tell me if I need an umbrella"</em>,
-            <em>"every Sunday, plan 5 dinners and a shopping list"</em>. Four
-            ways to create one:
-          </p>
-          <ul>
-            <li>
-              <strong>Templates</strong> — the Routines page has ready-made
-              ones (morning brief, evening recap, weekly review, monthly
-              review, weekly planning…). Two clicks and it's yours.
-            </li>
-            <li>
-              the <strong>form</strong> on the Routines page — what to do,
-              when, and which helper;
-            </li>
-            <li><code>/routine</code> in a chat;</li>
-            <li>
-              just <strong>say it</strong> — when a message sounds recurring,
-              Mav offers <em>Make this a routine?</em> with a
-              <em>Create routine</em> button. Recurrence is understood in
-              <strong>English, French and Spanish</strong> ("every monday",
-              "tous les matins", "cada día").
-            </li>
-          </ul>
-          <p>When creating one, the schedule can be:</p>
-          <table>
-            <tr>
-              <td><strong>Every day</strong></td>
-              <td>at a time you pick</td>
-            </tr>
-            <tr>
-              <td><strong>Some days</strong></td>
-              <td>the weekdays you choose, at a time</td>
-            </tr>
-            <tr>
-              <td><strong>Once a month</strong></td>
-              <td>fixed day(s) of the month, or the last day</td>
-            </tr>
-            <tr>
-              <td><strong>Every few hours</strong></td>
-              <td>an interval, in hours</td>
-            </tr>
-            <tr>
-              <td><strong>On an event</strong></td>
-              <td>
-                when something arrives from another service (see
-                <em>Proactivity</em>)
-              </td>
-            </tr>
-          </table>
-          <p>
-            Each routine runs in its own chat (<em>Routine · name</em>), with
-            what Mav remembers about you, so you can open it and follow up.
-            When there is something to report, you get a push notification and
-            an entry in <em>For you</em>; an answer like "nothing to report"
-            stays silent. Failed runs are retried once. You can
-            <strong>snooze</strong> a routine without deleting it; it keeps
-            its schedule and resumes on its own.
-          </p>
+          <h2><span class="mono">Utiliser · 13</span>Routines et briefing</h2>
+          <p>Une routine fait quelque chose seule : chaque jour à une heure donnée, certains jours, chaque mois (un jour ou le dernier), toutes les quelques heures, avant un rendez-vous de votre calendrier, ou à l'arrivée d'un événement (webhook). Elle peut être conditionnelle (« seulement s'il va pleuvoir ») : rien n'est demandé au modèle quand il n'y a rien à dire. Chaque routine a sa conversation, où vous pouvez poursuivre.</p>
+          <p>Le <strong>briefing</strong> quotidien (Réglages → Général) réunit la météo de chez vous, ce qui s'est passé depuis la veille, ce qui attend une décision et quelque chose lié à vos centres d'intérêt. <em>Brief me</em> le demande à tout moment.</p>
+          <p>Le <strong>niveau de proactivité</strong> classe chaque alerte (critique, importante, utile, pour info). <em>Quiet</em> ne dérange que pour le critique, <em>Chatty</em> envoie aussi le reste ; ce qui passe sous votre seuil est réuni dans un récap quotidien.</p>
         </section>
 
-        <section id="proactivity">
-          <h2>Proactivity</h2>
-          <p>
-            More proactivity is only useful if Mav can rank what it finds —
-            otherwise it just sends more. Three rules keep it in hand.
-          </p>
-
-          <h3>Priority — what deserves a push</h3>
-          <p>Every alert is classified, locally and instantly, as one of:</p>
-          <table>
-            <tr>
-              <td><strong>Critical</strong></td>
-              <td>
-                money, security, a missed deadline — always interrupts you
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Important</strong></td>
-              <td>a decision, an appointment, something to answer today</td>
-            </tr>
-            <tr>
-              <td><strong>Useful</strong></td>
-              <td>a report, a change worth knowing</td>
-            </tr>
-            <tr>
-              <td><strong>FYI</strong></td>
-              <td>background — kept in history, not pushed</td>
-            </tr>
-          </table>
-
-          <h3>How far Mav can go</h3>
-          <p>Settings → General → <em>How proactive is Mav?</em>:</p>
-          <table>
-            <tr>
-              <td><strong>Quiet</strong></td>
-              <td>only what's critical reaches you</td>
-            </tr>
-            <tr>
-              <td><strong>Normal</strong></td>
-              <td>critical and important (the default)</td>
-            </tr>
-            <tr>
-              <td><strong>Chatty</strong></td>
-              <td>everything — even the smallest alert</td>
-            </tr>
-          </table>
-          <div class="docs-note"><div>
-            Anything below your bar is not lost: it is recorded and collected,
-            then delivered as <strong>one daily recap</strong> (at
-            <code>DIGEST_HOUR</code>, 19:00 by default). So "more proactive"
-            never means "more noise".
-          </div></div>
-
-          <h3>Conditions — "only if…"</h3>
-          <p>
-            A routine can carry a condition. When it isn't met, the run is
-            skipped <em>before</em> Mav is even asked — nothing is spent, and
-            nothing is sent. Conditions are: text contains / matches, a number
-            comparison, a weekday, or "not empty". A routine can also simply
-            be written so it replies <code>RAS</code> when there's nothing to
-            say — that stays silent too.
-          </p>
-          <div class="docs-note"><div>
-            A condition without a <code>source</code> does not block a run:
-            the live data sources (weather, a price, an inbox marker) are not
-            wired into the worker yet. The evaluator is ready; for now the
-            "only if" is driven by what a routine can put in its own message.
-          </div></div>
-
-          <h3>Events — waking Mav from outside</h3>
-          <p>
-            A routine can be triggered by an incoming event instead of a
-            clock. Post to the webhook:
-          </p>
-          <pre><code>curl -X POST https://&lt;your-mav&gt;/api/hooks/event \
--H 'Content-Type: application/json' \
--d '{"kind":"github","token":"&lt;your token&gt;","payload":{"action":"opened"}}'</code></pre>
-          <p>
-            Any routine with a matching <code>on_event</code> (a kind, and
-            optionally a <code>contains</code> substring) runs on the worker's
-            next tick. Requests from outside need the webhook's token:
-            create it in <em>Settings → General → Webhook</em> and send it
-            as <code>"token"</code> in the body. Event kinds offered in the form:
-            <code>github</code>, <code>calendar</code>, <code>form</code>,
-            <code>payment</code>, <code>iot</code> — or
-            <code>custom</code> for anything else.
-          </p>
+        <section id="surveiller">
+          <h2><span class="mono">Utiliser · 14</span>Surveiller</h2>
+          <p><strong>Routines → Keep an eye on</strong> : une page (son texte change), un prix (n'importe quel changement, ou sous un seuil), un flux RSS, les versions d'un dépôt GitHub, ou un sujet d'actualité (avec, en option, des mots qu'il doit contenir). Mav ne vous écrit que si quelque chose a vraiment changé, en respectant vos heures calmes.</p>
         </section>
 
-        <section id="drafts">
-          <h2>Drafts &amp; background actions</h2>
-          <p>Two ways Mav does more than talk:</p>
-          <ul>
-            <li>
-              <strong>Drafts</strong> — when Mav spots something that needs an
-              action (a mail to answer, a follow-up), it writes it into the
-              <em>Drafts</em> tab of the Routines page. You review, copy, send
-              to your phone, or discard. Mav never sends anything by itself.
-            </li>
-            <li>
-              <strong>Background actions</strong> — ask for something long and
-              it runs on its own (its own chat, <em>Action · name</em>) while
-              your conversation stays free. A notification brings the result
-              when it's done.
-            </li>
-          </ul>
-        </section>
-
-        <section id="watch">
-          <h2>Keep an eye on</h2>
-          <table>
-            <tr>
-              <td><strong>A page</strong></td>
-              <td>alerts when the readable text of the page changes</td>
-            </tr>
-            <tr>
-              <td><strong>A price</strong></td>
-              <td>
-                reads the price on a product page; alerts on any change, or
-                only below your target
-              </td>
-            </tr>
-            <tr>
-              <td><strong>News</strong></td>
-              <td>new headlines about a topic (Google News)</td>
-            </tr>
-            <tr>
-              <td><strong>A feed</strong></td>
-              <td>new items in any RSS or Atom feed: a blog, a podcast, a forum</td>
-            </tr>
-            <tr>
-              <td><strong>Releases</strong></td>
-              <td>
-                each new release of a GitHub repository
-                (<code>owner/repo</code> or its address)
-              </td>
-            </tr>
-          </table>
-          <p>
-            News, feeds and releases take an optional <em>Only if it
-            mentions…</em>: a few words, separated by commas. Mav then only
-            tells you about items whose title or summary contains one of them.
-            Several new items at once arrive as <strong>one</strong> grouped
-            alert, never one per item.
-          </p>
-          <p>
-            Items are checked about every 15 minutes
-            (<code>WATCH_INTERVAL</code>). The first check only records the
-            current state; after that, you are notified only on a change. News
-            language and country follow <code>NEWS_LANG</code> /
-            <code>NEWS_COUNTRY</code> in <code>/etc/mav.env</code> (default
-            <code>en-US</code> / <code>US</code>).
-          </p>
+        <section id="brouillons">
+          <h2><span class="mono">Utiliser · 15</span>Brouillons et tâches de fond</h2>
+          <p>Quand Mav repère un courriel à traiter ou une relance à faire, il prépare un <strong>brouillon</strong> : à copier, modifier, envoyer (si la messagerie est configurée) ou jeter. Une <strong>tâche déléguée</strong> tourne dans sa propre conversation, apparaît dans « En cours » puis livre son résultat avec une notification.</p>
         </section>
 
         <section id="notifications">
-          <h2>Notifications</h2>
-          <p>
-            Web Push, on any device where you turned them on — even when Mav
-            is closed. Tapping a routine report opens its chat; tapping an
-            alert opens a chat that explains it. Quiet hours
-            (<code>NOTIFY_QUIET</code>, default 23–7) hold pushes back; the
-            item still lands in <em>For you</em>. The same alert is never sent
-            twice within 6 hours.
-          </p>
-          <p>
-            What actually gets pushed depends on your
-            <em>proactivity level</em> (see
-            <a href="#proactivity">Proactivity</a>): below your bar, an alert
-            is collected into the daily recap instead. The recap runs at
-            <code>DIGEST_HOUR</code> (19:00; set <code>0</code> to disable).
-          </p>
-          <h3>ntfy, Gotify, Discord and Slack</h3>
-          <p>
-            In <em>Settings → General → Other channels</em>, add as many as you
-            like: an <strong>ntfy</strong> topic (on ntfy.sh or your own
-            server, with an optional token), a <strong>Gotify</strong>
-            application token, or a <strong>Discord</strong> or
-            <strong>Slack</strong> webhook. Each one is tested as soon as you
-            add it, and has its own <em>Test</em> button and on/off switch.
-            Tokens and webhooks are stored on your server only
-            (<code>channels.json</code>, readable by Mav alone) and never shown
-            again in full.
-          </p>
-          <p>
-            Alerts go to Web Push and every enabled channel, with the same
-            rules: quiet hours, proactivity level, no duplicates. A routine
-            can pick its own: open it, then <em>Send reports to…</em>. Fill in
-            <em>Address of this Mav</em> so the notification links back to
-            the right chat.
-          </p>
+          <h2><span class="mono">Utiliser · 16</span>Notifications</h2>
+          <p>Web Push sur chaque appareil où vous l'activez (Réglages → Général, avec <em>Send a test</em>), même application fermée. Ajoutez d'autres canaux : ntfy, Gotify, Discord ou Slack. Une routine peut choisir ses canaux.</p>
         </section>
 
-        <section id="model">
-          <h2>Model</h2>
-          <p>
-            Settings → Model: pick a provider, paste a key, press
-            <em>Check &amp; list models</em> to verify it and fill the model
-            list, then <em>Save</em>. Mav restarts for a few seconds and uses
-            the new model.
-          </p>
+        <section id="calendriers">
+          <h2><span class="mono">Utiliser · 17</span>Calendriers</h2>
+          <p>Ajoutez un agenda CalDAV (Nextcloud, iCloud, Fastmail…) ou un lien iCal privé (Google, Outlook). Les événements du jour entrent dans le briefing, et une routine peut tourner un quart d'heure avant un rendez-vous.</p>
+        </section>
+
+        <section id="code">
+          <h2><span class="mono">Utiliser · 18</span>Exécuter du code</h2>
+          <p>Désactivé par défaut. Le propriétaire l'active dans <strong>Réglages → Général → Run code and commands</strong>. Mav peut alors calculer exactement, analyser un tableur joint, convertir un fichier, produire un vrai xlsx, docx, pdf ou png, et vous le remettre en carte de téléchargement.</p>
+          <p class="note">Ce n'est pas un bac à sable : le code s'exécute sur votre machine, sous l'utilisateur de Mav, dans son dossier (<code>~/workspace/code</code> ou <code>MAV_CODE_DIR</code>), sans les clés dans son environnement. Avec Docker, dans le conteneur de Mav.</p>
+        </section>
+
+        <section id="modele">
+          <h2><span class="mono">Régler · 19</span>Modèle et routage</h2>
+          <p><strong>Réglages → Model</strong> : choisissez un fournisseur (Anthropic, OpenAI, Ollama local ou cloud, OpenRouter, ou toute API compatible OpenAI), collez la clé, <em>Check &amp; list models</em> la vérifie et remplit la liste, puis <em>Save</em>. Mav redémarre quelques secondes.</p>
+          <p>Dans <strong>Réglages → Usage</strong>, le <em>modèle d'arrière-plan</em> sert aux titres, à la mémoire et aux résumés : un petit modèle suffit. Activez ensuite <strong>Pick the model for each message</strong> : les questions courtes partent sur ce modèle rapide, le vrai travail (un plan, une analyse, un fichier, une page, du code, une longue conversation) sur le principal. Sous chaque réponse, Mav indique lequel a écrit et pourquoi. Une conversation avec son propre modèle, les routines et les appels internes ne sont jamais réorientés.</p>
+        </section>
+
+        <section id="recherche">
+          <h2><span class="mono">Régler · 20</span>Recherche web</h2>
+          <p>Les aides lisent toujours les pages que vous leur donnez. <strong>Réglages → Général → Built-in web search</strong> leur permet en plus de chercher elles-mêmes, via le service public d'Exa, gratuit et sans clé. Désactivé par défaut : vos recherches partent alors chez un tiers. Une connexion de recherche du catalogue (avec votre propre clé) reste possible.</p>
+        </section>
+
+        <section id="connexions">
+          <h2><span class="mono">Régler · 21</span>Connexions</h2>
+          <p><strong>Réglages → Connections</strong> propose plus de 60 services prêts, chacun avec un guide pas à pas et une indication de coût : recherche, Wikipédia, météo, cartes et vols, Notion, Todoist, Linear, Slack, Jira, HubSpot, Zapier, GitHub, Stripe, cours de bourse et de crypto, Home Assistant… Remplissez une clé, ou connectez-vous simplement pour les services qui le permettent. N'importe quel serveur MCP s'ajoute avec <em>Custom…</em>. La messagerie (IMAP et SMTP) se règle en haut de la même page.</p>
+        </section>
+
+        <section id="usage">
+          <h2><span class="mono">Régler · 22</span>Coûts et budget</h2>
+          <p><strong>Réglages → Usage</strong> montre la dépense du mois, les jetons et un graphique sur 30 jours, répartis entre conversations, routines et travail de fond, ainsi que la vitesse typique d'une réponse. Fixez un budget mensuel : prévenir à 80 % et 100 %, ou arrêter les nouvelles réponses. Un modèle local (Ollama) ne coûte rien ici.</p>
+        </section>
+
+        <section id="fonctionnement">
+          <h2><span class="mono">Référence · 23</span>Fonctionnement</h2>
+<pre><code>navigateur / téléphone
+        │
+        ▼
+mav-dashboard (application + API) ──▶ mav-server (moteur opencode, :4096)
+        │                                      ▲
+        ▼                                      │
+   Postgres  ◀──────────────────────────  mav-worker (routines, surveillance, notifications)</code></pre>
+          <ul>
+            <li><strong>mav-dashboard</strong> : l'application et son API (Python, sans framework).</li>
+            <li><strong>mav-server</strong> : le moteur <a href="https://opencode.ai" rel="noopener">opencode</a>, épinglé, joignable seulement par Mav (mot de passe partagé).</li>
+            <li><strong>mav-worker</strong> : exécute routines et surveillances, envoie les notifications.</li>
+          </ul>
+          <p>Mav règle le moteur pour un assistant : l'Assistant devient l'aide par défaut, les aides de programmation d'opencode sont désactivées, une aide interne sans outil sert aux titres et aux résumés (quelques centaines d'octets par appel au lieu de 15 Ko), et le lanceur coupe ce qui ne sert pas (lecture de <code>~/.claude</code>, téléchargement de serveurs de langage, interface web du moteur, surveillance des fichiers, partage). Les réponses suivent le flux d'événements du moteur, d'où l'affichage mot à mot.</p>
+        </section>
+
+        <section id="fichiers">
+          <h2><span class="mono">Référence · 24</span>Fichiers de réglage</h2>
           <table>
-            <tr>
-              <td><strong>Anthropic</strong></td>
-              <td>Claude models · API key</td>
-            </tr>
-            <tr>
-              <td><strong>OpenAI</strong></td>
-              <td>GPT models · API key</td>
-            </tr>
-            <tr>
-              <td><strong>Ollama</strong></td>
-              <td>models on your own machine or network · no key</td>
-            </tr>
-            <tr>
-              <td><strong>Ollama Cloud</strong></td>
-              <td>hosted open models · Ollama API key</td>
-            </tr>
-            <tr>
-              <td><strong>OpenRouter</strong></td>
-              <td>many models behind one key</td>
-            </tr>
-            <tr>
-              <td><strong>Custom</strong></td>
-              <td>
-                any OpenAI-compatible API (LM Studio, vLLM, Groq, Mistral…)
-              </td>
-            </tr>
+            <thead><tr><th>Fichier</th><th>Contenu</th></tr></thead>
+            <tbody>
+              <tr><td><code>/etc/mav-dashboard.env</code></td><td>application : adresse, ports, HTTPS, base de données, aide par défaut</td></tr>
+              <tr><td><code>/etc/mav.env</code></td><td>worker : modèle, heures calmes (<code>NOTIFY_QUIET</code>), heure du récap (<code>DIGEST_HOUR</code>), base de données</td></tr>
+              <tr><td><code>/etc/mav-server.env</code></td><td>moteur : clés des fournisseurs, recherche web (<code>OPENCODE_ENABLE_EXA</code>)</td></tr>
+              <tr><td><code>~/.config/opencode/</code></td><td>configuration du moteur, instructions personnalisées, aides</td></tr>
+              <tr><td><code>~/bot/</code></td><td>routines (<code>jobs.json</code>), comptes, coûts, médias, clés de notification</td></tr>
+            </tbody>
           </table>
-          <p>
-            Keys are stored in <code>/etc/mav-server.env</code> (readable by
-            root only) and referenced from the engine config — never sent to
-            the browser. The same logic is used by the installer
-            (<code>dashboard/server/mav_provider.py</code>).
-          </p>
-        </section>
-
-        <section id="instructions">
-          <h2>Custom instructions</h2>
-          <p>
-            Settings → Custom instructions: what Mav should know and how it
-            should answer — language, tone, your situation. They apply to
-            every chat and every helper (stored as
-            <code>~/.config/opencode/AGENTS.md</code>).
-          </p>
-        </section>
-
-        <section id="connections">
-          <h2>Connections</h2>
-          <p>
-            Settings → Connections lets Mav use other apps and services
-            through the
-            <a
-              href="https://modelcontextprotocol.io"
-              target="_blank"
-              rel="noopener"
-              >MCP</a
-            >
-            standard. Pick one from the catalog — read web pages, a web
-            browser, Brave search, time zones, your files, Notion, Home
-            Assistant, GitHub — fill in its key, and press
-            <em>Restart assistant</em> in the bar that appears. Or add any MCP
-            server with <em>Custom…</em>. Tokens are masked once saved; the
-            raw configuration is in Settings → General → Advanced. Some
-            connections need Node.js or uv on the server — Mav tells you
-            which, and how to install them.
-          </p>
-          <pre><code>// online service
-{ "type": "remote", "url": "https://…/mcp", "enabled": true }
-// program on the server — command is an array, settings go in "environment"
-{ "type": "local", "command": ["npx", "-y", "pkg"], "enabled": true }</code></pre>
-        </section>
-
-        <section id="architecture">
-          <h2>How it works</h2>
-          <pre><code>Browser / phone (PWA)
-      │
-      ▼
-mav-dashboard (web app + API) ──▶ mav-server (opencode engine, 127.0.0.1:4096)
-      │                                  ▲
-      ▼                                  │
-Postgres (Docker, 127.0.0.1) ◀── mav-worker (routines, keep an eye on, push)</code></pre>
-          <table>
-            <tr>
-              <td><code>mav-dashboard</code></td>
-              <td>the web app and its API (HTTP + HTTPS)</td>
-            </tr>
-            <tr>
-              <td><code>mav-server</code></td>
-              <td>the opencode agent engine, local only</td>
-            </tr>
-            <tr>
-              <td><code>mav-worker</code></td>
-              <td>runs routines and checks, sends notifications</td>
-            </tr>
-          </table>
-          <p>
-            Chats are engine sessions; memory, alerts, notification history,
-            incoming events, drafts and background actions live in Postgres;
-            routines in <code>~/bot/jobs.json</code>. Everything the worker
-            needs degrades gracefully: without Postgres, events, drafts and
-            actions fall back to JSON files in <code>~/bot/</code>.
-          </p>
-        </section>
-
-        <section id="config">
-          <h2>Configuration files</h2>
-          <table>
-            <tr>
-              <td><code>/etc/mav-dashboard.env</code></td>
-              <td>
-                web app: address, ports, HTTPS, database, default helper
-              </td>
-            </tr>
-            <tr>
-              <td><code>/etc/mav.env</code></td>
-              <td>
-                worker: model, quiet hours (<code>NOTIFY_QUIET</code>), watch
-                interval, digest hour (<code>DIGEST_HOUR</code>), database
-              </td>
-            </tr>
-            <tr>
-              <td><code>/etc/mav-server.env</code></td>
-              <td>engine: API keys (written by Settings → Model)</td>
-            </tr>
-            <tr>
-              <td><code>~/.config/opencode/</code></td>
-              <td>engine config, custom instructions, helpers</td>
-            </tr>
-          </table>
-          <p>Edit, then <code>mav restart</code>.</p>
+          <p>Avec Docker, les mêmes fichiers vivent dans le volume <code>/data</code> (<code>/data/config</code>, <code>/data/home</code>, <code>/data/bot</code>). Après une modification à la main : <code>mav restart</code>.</p>
         </section>
 
         <section id="api">
-          <h2>Web app API</h2>
-          <p>
-            The web app talks to a small JSON API on the same address. It
-            needs the session cookie set by <code>/api/auth/login</code>
-            (except <code>/api/auth/*</code>, <code>/api/health</code> and
-            webhooks). Highlights:
-          </p>
+          <h2><span class="mono">Référence · 25</span>API</h2>
+          <p>Toutes les routes <code>/api/*</code> demandent la session de l'application, sauf <code>/api/auth/*</code>, <code>/api/health</code> et <code>/api/hooks/*</code> (les webhooks portent leur propre jeton). La liste complète est dans <a href="https://github.com/SoaOaoS/mav/blob/main/dashboard/README.md" rel="noopener">dashboard/README.md</a>. Quelques-unes :</p>
           <table>
-            <tr>
-              <td>
-                <code>GET /api/stream?prompt=&amp;session=&amp;agent=</code>
-              </td>
-              <td>
-                answer as Server-Sent Events: <code>start</code>,
-                <code>delta</code>, <code>done</code>, <code>error</code>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET /api/sessions</code> · <code>/api/session?id=</code>
-              </td>
-              <td>chats, and one chat's messages</td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET /api/jobs</code> ·
-                <code>POST /api/job/save|delete|toggle|run|snooze</code>
-              </td>
-              <td>routines (schedules, events, conditions)</td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET /api/job-templates</code> ·
-                <code>POST /api/job/template</code> ·
-                <code>POST /api/routine/detect</code>
-              </td>
-              <td>
-                ready-made routines, and turning a sentence into a draft
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET|POST /api/proactivity</code>
-              </td>
-              <td>the quiet / normal / chatty level and what's pending</td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET /api/drafts</code> ·
-                <code>POST /api/drafts/add|status|delete|notify</code>
-              </td>
-              <td>drafts Mav prepared for you</td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET /api/actions</code> ·
-                <code>POST /api/actions/start</code>
-              </td>
-              <td>background actions</td>
-            </tr>
-            <tr>
-              <td>
-                <code>POST /api/hooks/event</code> ·
-                <code>GET /api/events</code>
-              </td>
-              <td>incoming events that wake routines up</td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET /api/watch</code> ·
-                <code>POST /api/watch/add|remove</code>
-              </td>
-              <td>
-                keep an eye on (<code>web</code>, <code>price</code>,
-                <code>news</code>)
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET /api/memory</code> ·
-                <code
-                  >POST
-                  /api/memory/fact/add|fact/delete|exchange/delete|forget</code
-                >
-              </td>
-              <td>memory</td>
-            </tr>
-            <tr>
-              <td><code>GET /api/notifications</code></td>
-              <td>the <em>For you</em> inbox</td>
-            </tr>
-            <tr>
-              <td>
-                <code>GET|POST /api/config/provider</code> ·
-                <code>POST /api/config/provider/test</code>
-              </td>
-              <td>model provider</td>
-            </tr>
+            <thead><tr><th>Route</th><th>Rôle</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /api/stream?prompt=&amp;session=</code></td><td>une réponse en SSE (<code>start</code>, <code>delta</code>, <code>tool</code>, <code>metrics</code>, <code>done</code>) ; <code>&amp;from=N</code> reprend</td></tr>
+              <tr><td><code>POST /api/session/revert</code> · <code>fork</code> · <code>compact</code> · <code>model</code></td><td>reprendre un message, copier une conversation, la résumer, lui donner son modèle</td></tr>
+              <tr><td><code>POST /api/actions/start</code></td><td>déléguer une tâche de fond</td></tr>
+              <tr><td><code>GET /api/sessions/export</code></td><td>toutes vos conversations en Markdown, zippées</td></tr>
+              <tr><td><code>POST /api/hooks/event</code></td><td>un événement extérieur qui déclenche des routines</td></tr>
+              <tr><td><code>GET /api/metrics</code></td><td>état au format Prometheus : moteur, base, réponses en cours, routines, coût du mois</td></tr>
+            </tbody>
           </table>
-          <p>
-            The full list is in
-            <a
-              href="https://github.com/SoaOaoS/mav/blob/main/dashboard/README.md"
-              target="_blank"
-              rel="noopener"
-              >dashboard/README.md</a
-            >.
-          </p>
         </section>
 
-        <section id="troubleshooting">
-          <h2>Troubleshooting</h2>
-          <h3>"Assistant offline"</h3>
-          <pre><code>mav status
+        <section id="depannage">
+          <h2><span class="mono">Référence · 26</span>Dépannage</h2>
+          <h3>Tout vérifier d'un coup</h3>
+<pre><code>mav doctor</code></pre>
+          <p>Services, assistant, modèle, application, base, espace disque, permissions, certificat HTTPS et mises à jour, avec une piste pour chaque problème.</p>
+          <h3>« Assistant offline »</h3>
+<pre><code>mav status
 journalctl -u mav-server -n 50</code></pre>
-          <p>
-            Most often the model key or address is wrong: fix it in Settings →
-            Model (<em>Check &amp; list models</em> tells you what is wrong).
-          </p>
-          <h3><code>status=203/EXEC</code></h3>
-          <p>The engine binary is missing. Install it and restart:</p>
-          <pre><code>curl -fsSL https://opencode.ai/install | bash
+          <p>Le plus souvent, la clé ou l'adresse du modèle est fausse : <em>Check &amp; list models</em> dans Réglages → Model dit ce qui ne va pas. Avec Docker : <code>docker compose logs engine</code>.</p>
+          <h3>status=203/EXEC</h3>
+          <p>Le binaire du moteur manque. Installez-le puis redémarrez :</p>
+<pre><code>curl -fsSL https://opencode.ai/install | bash
 sudo systemctl restart mav-server</code></pre>
-          <p>
-            Installed elsewhere? Set <code>MAV_OPENCODE_BIN</code> in
-            <code>/etc/mav-server.env</code>.
-          </p>
-          <h3>The installer stopped without a message</h3>
-          <p>
-            Version 1.0.0 stopped silently right after the advanced settings
-            on Arch-based systems. Fixed in 1.0.1 — simply run the one-line
-            installer again. Since 1.0.1, any unexpected error shows the line
-            that failed; send it with the end of
-            <code>/var/log/mav-install.log</code> when reporting a problem.
-          </p>
-          <h3>Check everything at once</h3>
-          <pre><code>mav doctor</code></pre>
-          <p>
-            It checks the services, the assistant, the model, the web app, the
-            database, disk space, file permissions, the HTTPS certificate and
-            available updates, and says what to do for each problem.
-          </p>
-          <h3>A connection broke the assistant</h3>
-          <p>
-            Settings validates connections before saving, but a server that
-            fails at start can still block the engine. Turn it off in Settings
-            → Connections, then <em>Apply</em>.
-          </p>
-          <h3>Routines or alerts don't arrive</h3>
-          <pre><code>journalctl -u mav-worker -n 50</code></pre>
-          <p>
-            Check that notifications are on for this device (Settings →
-            General → <em>Send a test</em>) and that you are not in quiet
-            hours.
-          </p>
-          <h3>The web app doesn't load</h3>
-          <pre><code>journalctl -u mav-dashboard -n 50
-curl -k https://&lt;your-mav&gt;/api/status</code></pre>
-          <h3>Start over cleanly</h3>
-          <pre><code>mav uninstall
-docker volume ls | grep pgdata    # usually mav_mav_pgdata
-docker volume rm mav_mav_pgdata  # also erases the memory</code></pre>
+          <h3>Une connexion bloque l'assistant</h3>
+          <p>Mav vérifie une connexion avant de l'enregistrer, mais un serveur qui échoue au démarrage peut encore gêner le moteur. Désactivez-la dans Réglages → Connections, puis <em>Restart assistant</em>.</p>
+          <h3>Les routines ou les alertes n'arrivent pas</h3>
+<pre><code>journalctl -u mav-worker -n 50</code></pre>
+          <p>Vérifiez que les notifications sont activées sur cet appareil (Réglages → Général → <em>Send a test</em>) et que vous n'êtes pas dans vos heures calmes.</p>
+          <h3>Repartir de zéro</h3>
+<pre><code>mav uninstall
+docker volume rm mav_mav_pgdata   # efface aussi la mémoire</code></pre>
         </section>
-        </article>
-
-        <aside class="toc" aria-label="On this page">
-          <span>On this page</span>
-          <ul id="tocList"></ul>
-          <div class="toc-actions">
-            <a href="https://github.com/SoaOaoS/mav/edit/main/docs/docs.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>Edit this page</a>
-            <a href="https://github.com/SoaOaoS/mav/issues/new" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></svg>Report a problem</a>
-            <a href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>Back to top</a>
-          </div>
-        </aside>
-      </div>
-    </main>
-
-    <div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="Search the docs">
-      <div class="palette-box">
-        <label class="palette-in">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <span class="sr-only">Search</span>
-          <input id="paletteInput" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" />
-          <kbd>Esc</kbd>
-        </label>
-        <ul id="paletteList"></ul>
-        <div class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span></div>
-      </div>
+      </article>
     </div>
 
-    <!-- ============ FOOTER ============ -->
-    <footer class="footer">
+    <footer class="foot">
       <div class="wrap">
-        <div>
-          <a class="brand" href="index.html"><span class="mark"></span>Mav</a>
-          <p class="tag">The everyday AI assistant you run yourself. Built to be yours.</p>
+        <div class="foot-brand">
+          <a class="brand" href="./">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M58 34 C58 50 46 54 32 54 C18 54 6 50 6 34 C6 18 18 14 32 14 C46 14 58 18 58 34 Z" fill="#ff6a3d"/><circle cx="41" cy="26.5" r="5" fill="#f4efe4"/></svg>
+            mav
+          </a>
+          <p>Une erreur dans cette page ? Elle se corrige dans <code>docs/docs.html</code>, par une pull request.</p>
         </div>
-        <div>
-          <h4>Product</h4>
-          <ul>
-            <li><a href="index.html#features">Features</a></li>
-            <li><a href="demo/">Live demo</a></li>
-            <li><a href="index.html#film">Film</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4>Docs</h4>
-          <ul>
-            <li><a href="#install">Install</a></li>
-            <li><a href="#routines">Routines</a></li>
-            <li><a href="#api">API</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4>Project</h4>
-          <ul>
-            <li><a href="https://github.com/SoaOaoS/mav" target="_blank" rel="noopener">GitHub</a></li>
-            <li><a href="https://github.com/SoaOaoS/mav/releases" target="_blank" rel="noopener">Releases</a></li>
-            <li><a href="https://github.com/SoaOaoS/mav/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a></li>
-          </ul>
-        </div>
-        <div class="legal">
-          <span>Open source under the <a href="https://github.com/SoaOaoS/mav/blob/main/LICENSE" target="_blank" rel="noopener">MIT license</a>.</span>
-          <span data-latest-version></span>
-        </div>
+        <nav aria-label="Projet">
+          <span class="mono">Projet</span>
+          <a href="https://github.com/SoaOaoS/mav" rel="noopener">Code source</a>
+          <a href="https://github.com/SoaOaoS/mav/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a>
+          <a href="https://github.com/SoaOaoS/mav/releases" rel="noopener">Versions</a>
+        </nav>
+        <p class="foot-legal mono">MIT · Aucun traceur sur ce site · getmav.dev</p>
       </div>
     </footer>
-
     <script src="site.js"></script>
   </body>
 </html>
