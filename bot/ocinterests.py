@@ -36,6 +36,7 @@ import re
 import time
 import unicodedata
 from pathlib import Path
+from ocfs import write_json
 
 log = logging.getLogger("ocinterests")
 
@@ -421,7 +422,7 @@ class Interests:
 
     def _write_file(self, items: list[dict]) -> None:
         try:
-            self.path.write_text(json.dumps(items[-500:], indent=1))
+            write_json(self.path, items[-500:], indent=1)
         except Exception:
             pass
 

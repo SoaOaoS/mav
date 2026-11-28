@@ -33,6 +33,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from ocfs import write_json
 
 try:
     from zoneinfo import ZoneInfo
@@ -362,12 +363,7 @@ def load() -> list[dict]:
 
 
 def _save(sources: list[dict]) -> None:
-    CALENDAR_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = CALENDAR_FILE.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump({"sources": sources}, fh, indent=2)
-    os.replace(tmp, CALENDAR_FILE)
+    write_json(CALENDAR_FILE, {"sources": sources}, mode=0o600, indent=2)
     _cache.clear()
 
 
@@ -583,6 +579,6 @@ def save_fired(fired: set) -> None:
     for k in fired:
         data.setdefault(k, now)
     try:
-        STATE_FILE.write_text(json.dumps(data))
+        write_json(STATE_FILE, data)
     except OSError as exc:
         log.warning("calendar state: %s", exc)

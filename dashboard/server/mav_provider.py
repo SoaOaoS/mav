@@ -32,6 +32,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import mav_fs
+
 # id -> preset. `native` providers are built into opencode: we only set the
 # model and the key env var. The others are declared as OpenAI-compatible.
 PRESETS: dict[str, dict] = {
@@ -127,10 +129,7 @@ def _write_private(path: Path, text: str) -> None:
     they land in 0644, readable by every local user; we always clamp to 0600
     instead of preserving whatever mode the file happened to have.
     """
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text)
-    os.chmod(tmp, 0o600)
-    tmp.replace(path)
+    mav_fs.atomic_write(path, text, mode=0o600)
 
 
 def set_env(path: Path, values: dict) -> None:

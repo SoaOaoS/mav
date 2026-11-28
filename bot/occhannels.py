@@ -25,6 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from ocfs import write_json
 
 log = logging.getLogger("occhannels")
 
@@ -67,12 +68,7 @@ def load() -> dict:
 
 
 def _save(data: dict) -> None:
-    CHANNELS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = CHANNELS_FILE.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump(data, fh, indent=2)
-    os.replace(tmp, CHANNELS_FILE)
+    write_json(CHANNELS_FILE, data, mode=0o600, indent=2)
 
 
 def _mask(value: str) -> str:

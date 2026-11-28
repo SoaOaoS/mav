@@ -25,6 +25,7 @@ import logging
 import os
 import time
 from pathlib import Path
+from ocfs import write_json
 
 log = logging.getLogger("ocnotify")
 
@@ -232,7 +233,7 @@ def _subs() -> list[dict]:
 
 def _write_subs(subs: list[dict]) -> None:
     try:
-        PUSH_FILE.write_text(json.dumps(subs))
+        write_json(PUSH_FILE, subs)
     except Exception:
         # The dashboard (root) sometimes owns the file: do not insist.
         pass

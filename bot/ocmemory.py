@@ -24,6 +24,7 @@ import re
 import time
 import unicodedata
 from pathlib import Path
+from ocfs import write_json
 
 log = logging.getLogger("ocmemory")
 
@@ -258,7 +259,7 @@ class Memory:
     def _save(self, entries: list[dict]) -> None:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps(entries[-self.max_entries :], indent=1))
+            write_json(self.path, entries[-self.max_entries :], indent=1)
         except Exception as exc:  # noqa: BLE001
             log.warning("memory not persisted: %s", exc)
 

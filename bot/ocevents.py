@@ -21,6 +21,7 @@ import logging
 import os
 import time
 from pathlib import Path
+from ocfs import write_json
 
 log = logging.getLogger("ocevents")
 
@@ -138,7 +139,7 @@ def _read_file() -> list[dict]:
 
 def _write_file(events: list[dict]) -> None:
     try:
-        EVENTS_FILE.write_text(json.dumps(events[-MAX_FILE_EVENTS:], indent=1))
+        write_json(EVENTS_FILE, events[-MAX_FILE_EVENTS:], indent=1)
     except Exception:
         pass
 
