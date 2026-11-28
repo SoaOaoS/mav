@@ -153,8 +153,10 @@ function renderThread() {
   if (!msgs.length) {
     setEmpty(true);
     const name = (state.status && state.status.user_name) || "";
+    const today = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
     messagesEl.innerHTML = `<div class="welcome">
-      <h1>${esc(greet())}${name ? ", " + esc(name) : ""}</h1>
+      <p class="welcome-date">${esc(today)}</p>
+      <h1>${esc(greet())}${name ? ", " + esc(name) : ""}.</h1>
     </div>`;
     refreshInbox();
     return;
@@ -709,6 +711,9 @@ $("#chatForm").addEventListener("submit", (e) => {
   chatInput.value = "";
   autoGrow(chatInput);
   hideSlash();
+  // Anything but a question (delegate, a routine, watch, remember) is done
+  // right away by the intent bar (desk.js).
+  if (dispatchIntent(text)) return;
   // send() runs slash commands immediately and queues a normal message while
   // an answer is streaming (interrupt with "Send now").
   send(text);

@@ -148,6 +148,9 @@ function fmtSeconds(ms) {
 function speedHtml(mt) {
   if (!mt || mt.total_ms == null) return "";
   const parts = [];
+  // Which model answered, when Mav picked it (Settings → Usage).
+  if (mt.route === "fast") parts.push(`fast model${mt.route_why ? ` (${mt.route_why})` : ""}`);
+  else if (mt.route === "main") parts.push(`main model${mt.route_why ? ` (${mt.route_why})` : ""}`);
   if (mt.ttft_ms != null) parts.push(`${fmtSeconds(mt.ttft_ms)} to first word`);
   parts.push(`${fmtSeconds(mt.total_ms)} in all`);
   if (mt.steps > 1) parts.push(`${mt.steps} steps`);

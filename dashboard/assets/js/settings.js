@@ -107,6 +107,7 @@ async function loadUsage() {
   $("#budgetAmount").value = b.monthly_usd || "";
   setBudgetAction(b.action);
   $("#smallModel").value = u.small_model || "";
+  $("#routingSwitch").setAttribute("aria-checked", String(u.routing === "auto"));
   // Suggestions: the models of the provider already connected.
   try {
     const cur = ((await api.get("config/provider")).current || {});
@@ -151,6 +152,19 @@ $("#budgetSave").addEventListener("click", async () => {
     toast(ex.message, { error: true });
   }
 });
+$("#routingSwitch").addEventListener("click", async () => {
+  const sw = $("#routingSwitch");
+  if (!needLive()) return;
+  const on = sw.getAttribute("aria-checked") !== "true";
+  try {
+    await api.post("config/routing", { mode: on ? "auto" : "off" });
+    sw.setAttribute("aria-checked", String(on));
+    toast(on ? "Mav now picks the model for each message." : "Every message uses your main model.");
+  } catch (e) {
+    toast(e.message, { error: true });
+  }
+});
+
 $("#smallModelSave").addEventListener("click", async () => {
   if (!needLive()) return;
   try {
