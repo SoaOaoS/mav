@@ -102,7 +102,8 @@ tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py
 
 **Helpers (`agents/*.md`)**
 - After changing one, commit, then run `scripts/agent-hashes.sh` and commit
-  `agents/shipped.sha256` (installs update only unedited copies).
+  `agents/shipped.sha256` (installs update only unedited copies). It needs
+  the full history: on a shallow clone, `git fetch --unshallow` first.
 - Every helper may write only in `mav-files/` and none may run shell
   commands (`tests/test_files.py` checks it).
 
