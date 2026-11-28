@@ -74,6 +74,8 @@ exactly one module:
 | `mav_chat.py` | sessions, titles, learned facts, the after-answer queue, messages, uploads |
 | `mav_stream.py` | the engine's event stream, the run registry, the streamed answer |
 | `mav_media.py` | media archive, assets and downloads, charts, Web Push |
+| `mav_router.py` | which model answers each message (fast or main), by readable rules |
+| `mav_fs.py` | atomic writes and the cross-process lock for `opencode.json` |
 | `mav_auth.py`, `mav_backup.py`, `mav_mail.py`, `mav_provider.py` | sign-in, backup/restore, mail, model providers |
 
 Modules call each other as `mav_chat.session_title(…)`, so circular imports
@@ -83,7 +85,8 @@ assigning (tests set `mav_api.JOBS_FILE`), because it forwards to the owner.
 The front-end is plain classic scripts in `assets/js/`, loaded in order by
 `index.html` and sharing one global scope: `util`, `state`, `chat`, `stream`,
 `markdown`, `routines`, `watch`, `settings`, `connections`, `notify`,
-`search`, then `app` (start-up, demo, PWA). No bundler.
+`search`, `ideas`, `desk` (Today and the intent bar), then `app` (start-up,
+demo, PWA). No bundler.
 
 - Chats are opencode sessions titled `dash: …`; their helper, pin and title
   lock live in `BOT_DIR/dash_sessions.json`.
@@ -131,6 +134,7 @@ The front-end is plain classic scripts in `assets/js/`, loaded in order by
 | POST     | `/api/session/compact` · `/api/session/model` (`{id, model}`)                        | summarise a long chat (engine compaction) · a model for this chat only           |
 | GET      | `/api/models`                                                                        | models of the configured provider, for a chat's own model                        |
 | GET/POST | `/api/config/websearch` (`{enabled}`)                                                | built-in web search (opencode's websearch tool through Exa, off by default)     |
+| GET/POST | `/api/config/routing` (`{mode: auto|off}`)                                           | pick the model for each message (needs a background model)                      |
 | GET      | `/api/metrics`                                                                       | Prometheus text: engine and database up, running answers, routines, cost         |
 | GET      | `/api/agents`                                                                        | helpers with descriptions, and the default                                       |
 | GET/POST | `/api/jobs`, `/api/job/save` · `delete` · `toggle` · `run`                           | routines                                                                         |
