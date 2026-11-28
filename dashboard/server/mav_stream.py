@@ -572,7 +572,7 @@ def stream_answer(
             ag = ""  # the default helper is not installed: let the engine pick
     if ag:
         body["agent"] = ag
-    body.update(mav_chat._model_body())
+    body.update(mav_chat._model_body(ref=meta.get("model", "")))
 
     if mav_store.budget_blocked():
         b = mav_core.USAGE.budget()
@@ -661,6 +661,7 @@ def stream_answer(
         last_poll = 0.0
         force_poll = False
         tool_cache: dict = {}
+        turn_user = ""  # the engine's ids of this turn: the question, the answer
 
         while time.time() - last_progress < idle_limit:
             # Stop requested from another request (interrupt-and-reprocess): abort
@@ -709,10 +710,18 @@ def stream_answer(
                 e for e in entries
                 if (e.get("info") or {}).get("id") not in before_ids
                 and (e.get("info") or {}).get("role") == "assistant"
+                and (e.get("info") or {}).get("summary") is not True  # a compaction's own summary
             ]
             if not new_assistant:
                 continue
             accepted = True
+            if not turn_user:
+                for e in entries:
+                    info_ = e.get("info") or {}
+                    if (info_.get("role") == "user" and info_.get("id") not in before_ids
+                            and mav_chat._part_text(e.get("parts") or [])):
+                        turn_user = info_.get("id") or ""
+                        break
             for e in new_assistant:
                 turn_info[(e.get("info") or {}).get("id") or ""] = e.get("info") or {}
 
@@ -834,7 +843,8 @@ def stream_answer(
             return
 
         final = finished_text or last_text
-        yield sse("done", {"session": sid, "text": final, "agent": ag})
+        yield sse("done", {"session": sid, "text": final, "agent": ag,
+                           "id": next(iter(texts), ""), "user_id": turn_user})
 
         if not raw_session and final:
             # Cheap, local work right away; model calls (title, learned facts) go

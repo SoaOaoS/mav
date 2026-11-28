@@ -36,6 +36,7 @@ function openSettingsTab(tab) {
       general: () => {
         if (!isOwner()) return;
         loadCode();
+        loadWebSearch();
         loadAdvanced();
         checkVersion();
         loadFamily();
@@ -584,6 +585,33 @@ $("#agentsEditor").addEventListener("keydown", (e) => {
 
 /* Code and commands: Mav's code tools (the "code" connection). The owner
    turns them on knowingly; they run on this machine. */
+/* Built-in web search (the engine's websearch tool, through Exa). */
+async function loadWebSearch() {
+  if (!LIVE) return;
+  let w;
+  try {
+    w = await api.get("config/websearch");
+  } catch (_) {
+    return;
+  }
+  $("#webSearchRow").hidden = false;
+  $("#webSearchSwitch").setAttribute("aria-checked", String(!!w.enabled));
+}
+$("#webSearchSwitch").addEventListener("click", async () => {
+  const sw = $("#webSearchSwitch");
+  if (sw.disabled || !needLive()) return;
+  const on = sw.getAttribute("aria-checked") !== "true";
+  sw.disabled = true;
+  try {
+    await api.post("config/websearch", { enabled: on });
+    toast(on ? "Web search on. Mav restarts for a few seconds." : "Web search off. Mav restarts for a few seconds.");
+  } catch (ex) {
+    toast(ex.message, { error: true });
+  }
+  sw.disabled = false;
+  loadWebSearch();
+});
+
 async function loadCode() {
   if (!LIVE) return;
   let c;

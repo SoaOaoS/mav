@@ -28,6 +28,7 @@ import argparse
 import json
 import threading
 import time
+import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -255,6 +256,18 @@ def add_refusal(sid: str, body: dict, mime: str) -> None:
     idle(sid)
 
 
+def cleanup_revert(sid: str) -> None:
+    """Like the engine: a message sent after a revert drops what was reverted."""
+    rev = (SESSIONS.get(sid) or {}).pop("revert", None)
+    if not rev:
+        return
+    with LOCK:
+        msgs = MESSAGES.get(sid, [])
+        ids = [m["info"]["id"] for m in msgs]
+        if rev.get("messageID") in ids:
+            del msgs[ids.index(rev["messageID"]):]
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -284,6 +297,10 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, AGENTS)
         if p == ["mcp"]:
             return self.send(200, {})
+        if p == ["config", "providers"]:
+            return self.send(200, {"providers": [{"id": "fake", "name": "Fake", "models": {
+                "fake-1": {"name": "Fake One"}, "fake-mini": {"name": "Fake Mini"}}}],
+                "default": {"fake": "fake-1"}})
         if p == ["event"]:  # live events of the multi-step answers + heartbeat
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -309,7 +326,8 @@ class H(BaseHTTPRequestHandler):
                     if q in LISTENERS:
                         LISTENERS.remove(q)
         if p == ["session"]:
-            return self.send(200, list(SESSIONS.values()))
+            q = urllib.parse.parse_qs(self.path.partition("?")[2]).get("search", [""])[0].lower()
+            return self.send(200, [x for x in SESSIONS.values() if q in x.get("title", "").lower()])
         if len(p) == 2 and p[0] == "session":
             s = SESSIONS.get(p[1])
             return self.send(200 if s else 404, s or {"error": "not found"})
@@ -331,6 +349,29 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, SESSIONS[sid])
         if len(p) == 3 and p[0] == "session" and p[1] in SESSIONS:
             sid = p[1]
+            if p[2] in ("prompt_async", "message"):
+                cleanup_revert(sid)
+            if p[2] == "revert":
+                SESSIONS[sid]["revert"] = {"messageID": body.get("messageID")}
+                return self.send(200, SESSIONS[sid])
+            if p[2] == "fork":
+                new = "ses_" + uuid.uuid4().hex[:12]
+                with LOCK:
+                    msgs = MESSAGES.get(sid, [])
+                    ids = [m["info"]["id"] for m in msgs]
+                    upto = ids.index(body["messageID"]) if body.get("messageID") in ids else len(msgs)
+                    MESSAGES[new] = json.loads(json.dumps(msgs[:upto]))
+                SESSIONS[new] = {"id": new, "title": SESSIONS[sid]["title"] + " (fork #1)",
+                                 "time": {"created": now_ms(), "updated": now_ms()}}
+                return self.send(200, SESSIONS[new])
+            if p[2] == "summarize":
+                with LOCK:
+                    MESSAGES[sid].append({"info": {"id": uuid.uuid4().hex, "role": "user", "time": {"created": now_ms()}},
+                                          "parts": [{"type": "compaction", "id": _pid()}]})
+                    MESSAGES[sid].append({"info": {"id": uuid.uuid4().hex, "role": "assistant", "summary": True,
+                                                   "finish": "stop", "time": {"created": now_ms()}},
+                                          "parts": [{"type": "text", "text": "Summary of the chat.", "id": _pid()}]})
+                return self.send(200, True)
             if p[2] == "prompt_async":
                 PROMPTS.append(body)
                 visible = " ".join(x.get("text", "") for x in body.get("parts", []) if not x.get("synthetic"))

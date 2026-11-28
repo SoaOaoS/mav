@@ -227,6 +227,9 @@
                 <div class="menu" id="chatMenu" role="menu" hidden>
                   <button role="menuitem" id="pinBtn"><i data-i="pin"></i><span>Pin</span></button>
                   <button role="menuitem" id="summaryBtn"><i data-i="sparkle"></i><span>Summarise</span></button>
+                  <button role="menuitem" id="modelBtn"><i data-i="cpu"></i><span>Model for this chat</span></button>
+                  <button role="menuitem" id="forkBtn"><i data-i="branch"></i><span>Copy to a new chat</span></button>
+                  <button role="menuitem" id="compactBtn"><i data-i="compress"></i><span>Compact</span></button>
                   <button role="menuitem" id="exportBtn"><i data-i="download"></i><span>Download</span></button>
                   <button role="menuitem" class="danger" id="deleteChatBtn"><i data-i="trash"></i><span>Delete</span></button>
                 </div>
@@ -921,6 +924,14 @@
                     Manage
                   </button>
                 </div>
+                <div class="setting-row owner-only" id="webSearchRow" hidden>
+                  <div>
+                    <strong>Built-in web search</strong>
+                    <span id="webSearchText">Lets the helpers search the web themselves (Exa, free, no key). Your searches go to Exa; off, they still read the pages you give them.</span>
+                  </div>
+                  <button class="switch" id="webSearchSwitch" role="switch" aria-checked="false"
+                    aria-label="Built-in web search"></button>
+                </div>
                 <div class="setting-row owner-only" id="codeRow" hidden>
                   <div>
                     <strong>Run code and commands</strong>
@@ -981,6 +992,13 @@
                   <button class="btn btn-ghost btn-sm" id="familyAdd">Add a person</button>
                 </div>
                 <div class="chan-list owner-only" id="familyList" hidden></div>
+                <div class="setting-row">
+                  <div>
+                    <strong>Your chats</strong>
+                    <span>Every chat as a Markdown file, in one zip.</span>
+                  </div>
+                  <a class="btn btn-ghost btn-sm" id="chatsExport" href="/api/sessions/export" download>Export all chats</a>
+                </div>
                 <div class="setting-row owner-only">
                   <div>
                     <strong>Backup</strong>
