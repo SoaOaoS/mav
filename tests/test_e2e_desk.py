@@ -89,6 +89,19 @@ class DeskE2E(unittest.TestCase):
         self.assertIn("water the plants", page.input_value("textarea[name=prompt]"))
         self.assertEqual(page.input_value("input[name=time]"), "18:00")
 
+    def test_sending_at_once_reads_it_the_same_way(self):
+        """Enter right after pasting, before the guess has run: same form."""
+        page = self.page()
+        page.fill("#chatInput", "remember that I sleep late on Sundays")
+        page.press("#chatInput", "Enter")
+        page.wait_for_selector(".toast", timeout=5000)
+        self.assertEqual(page.locator(".msg").count(), 0)
+        self.assertTrue(page.evaluate("!state.chat.id"))
+        # And a question pasted and sent at once still opens a chat.
+        page.fill("#chatInput", "what time is it in Lima?")
+        page.press("#chatInput", "Enter")
+        page.wait_for_function("location.hash.startsWith('#chat/')", timeout=10000)
+
     def test_delegate_starts_a_background_task(self):
         page = self.page()
         self.type(page, "research the best e-bikes under 2000 euros and compare them")

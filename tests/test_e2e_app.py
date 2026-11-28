@@ -154,7 +154,8 @@ class AppE2E(unittest.TestCase):
 
     def test_4_reload_keeps_the_history(self):
         page = self.page()
-        self.send(page, "remember the word pistachio")
+        # A question (a sentence starting with "remember" would go to memory).
+        self.send(page, "what rhymes with pistachio?")
         page.wait_for_function("location.hash.startsWith('#chat/')", timeout=10000)
         page.wait_for_function(
             "[...document.querySelectorAll('.bubble')].some(b => b.textContent.includes('You said'))",

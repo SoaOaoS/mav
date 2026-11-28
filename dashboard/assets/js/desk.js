@@ -66,14 +66,19 @@ function setIntent(form, auto = false) {
 }
 
 let intentTimer = 0;
+/* The guess, from what the box holds now. Typing runs it after a short pause;
+   sending runs it at once, so a message sent within that pause is read the
+   same way as one sent after it. */
+function settleIntent(text) {
+  clearTimeout(intentTimer);
+  const v = text ?? $("#chatInput").value;
+  if (!v.trim()) intent.auto = true; // an empty box forgets a choice
+  if (intent.auto) intent.form = detectIntent(v);
+  renderIntent();
+}
 $("#chatInput").addEventListener("input", () => {
   clearTimeout(intentTimer);
-  intentTimer = setTimeout(() => {
-    const v = $("#chatInput").value;
-    if (!v.trim()) intent.auto = true; // an empty box forgets a choice
-    if (intent.auto) intent.form = detectIntent(v);
-    renderIntent();
-  }, 90);
+  intentTimer = setTimeout(() => settleIntent(), 90);
 });
 $("#intentForms").addEventListener("click", (e) => {
   const b = e.target.closest("[data-form]");
@@ -93,6 +98,7 @@ document.addEventListener("keydown", (e) => {
 /* The message box hands what you wrote here first; anything but "Ask" is
    done right away, without a chat. Returns true when it took it. */
 function dispatchIntent(text) {
+  settleIntent(text || "");
   const form = intent.form;
   const t = (text || "").trim();
   if (form === "ask" || !t || t.startsWith("/") || state.pendingFiles.length) return false;
