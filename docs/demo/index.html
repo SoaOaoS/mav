@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="description" content="Mav — your personal assistant" />
+    <meta name="description" content="Mav — your open-source, self-hosted everyday assistant" />
     <title>Mav — live demo</title>
 
     <!-- Before first paint: the saved theme, and a splash safety net. -->
@@ -16,12 +16,12 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <meta
       name="theme-color"
-      content="#fafaf7"
+      content="#f4f3ef"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#0b0d10"
+      content="#0d0e0d"
       media="(prefers-color-scheme: dark)"
     />
     <link
@@ -46,7 +46,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="assets/css/style.css" />
@@ -106,90 +106,77 @@
 
     <div class="app">
       <!-- ============ SIDEBAR ============ -->
-      <aside class="sidebar" id="sidebar">
-        <div class="brand">
-          <div class="orb" aria-hidden="true"></div>
-          <span class="brand-name">Mav</span>
-          <button
-            class="icon-btn"
-            id="searchOpen"
-            title="Search (⌘K)"
-            aria-label="Search"
-          >
-            <i data-i="search"></i>
-          </button>
-          <button
-            class="icon-btn sidebar-close"
-            id="sidebarClose"
-            aria-label="Close menu"
-          >
-            <i data-i="x"></i>
-          </button>
-        </div>
-
-        <button class="btn btn-primary new-chat" id="newChat">
-          <i data-i="edit"></i> New chat
-          <kbd class="kbd-hint">⌥N</kbd>
-        </button>
-
-        <nav class="nav" aria-label="Main">
-          <button class="nav-item" data-view="ideas">
-            <i data-i="sparkle"></i> Ideas
-          </button>
-          <button class="nav-item" data-view="routines">
-            <i data-i="bolt"></i> Routines
-            <span class="nav-count" id="navRoutinesCount"></span>
-          </button>
-          <button class="nav-item" data-view="memory">
-            <i data-i="brain"></i> Memory
-          </button>
-          <button class="nav-item" data-view="settings">
-            <i data-i="settings"></i> Settings
-          </button>
-        </nav>
-
-        <div class="recents">
-          <div class="recents-head">
-            <span>Chats</span>
-            <input
-              type="search"
-              id="convFilter"
-              placeholder="Filter"
-              aria-label="Filter chats"
-            />
-          </div>
-          <div class="conv-list" id="convList"></div>
-        </div>
-
-        <div class="demo-banner" id="demoBanner" hidden>
-          <span class="demo-dot"></span>
-          <span>Live demo with sample data — nothing leaves your browser.</span>
-          <a href="https://github.com/SoaOaoS/mav#install" target="_blank" rel="noopener">Install Mav</a>
-        </div>
-
-
-        <button class="update-pill" id="updatePill" hidden>
-          <i data-i="download"></i>
-          <span id="updatePillText">Update available</span>
-        </button>
-
-        <div class="side-foot">
-          <button
-            class="engine-chip"
-            id="engineChip"
-            title="Assistant status and model"
-          >
-            <span class="dot" id="engineChipDot"></span>
-            <span class="engine-chip-text" id="engineChipText"
-              >connecting…</span
-            >
-          </button>
-          <div class="side-tools">
-            <button class="icon-btn" id="notifyToggle" title="Notifications">
+      <aside class="sidebar" id="sidebar" aria-label="Navigation">
+        <!-- The rail: where you go -->
+        <div class="rail">
+          <span class="orb rail-brand" aria-hidden="true"></span>
+          <nav class="nav" aria-label="Main">
+            <button class="nav-item" data-view="chat" title="Chats">
+              <i data-i="chat"></i><span>Chats</span>
+            </button>
+            <button class="nav-item" data-view="ideas" title="Ideas">
+              <i data-i="sparkle"></i><span>Ideas</span>
+            </button>
+            <button class="nav-item" data-view="routines" title="Routines">
+              <i data-i="bolt"></i><span>Routines</span>
+              <span class="nav-count" id="navRoutinesCount"></span>
+            </button>
+            <button class="nav-item" data-view="memory" title="Memory">
+              <i data-i="brain"></i><span>Memory</span>
+            </button>
+            <button class="nav-item" data-view="settings" title="Settings">
+              <i data-i="settings"></i><span>Settings</span>
+            </button>
+          </nav>
+          <div class="rail-foot side-tools">
+            <button class="icon-btn" id="notifyToggle" title="Notifications" aria-label="Notifications">
               <i data-i="bell"></i>
             </button>
-            <button class="icon-btn" id="themeToggle" title="Theme">
+            <button class="icon-btn" id="themeToggle" title="Theme" aria-label="Theme">
               <i data-i="moon"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- The panel: your chats -->
+        <div class="panel">
+          <div class="brand">
+            <span class="brand-name">Mav</span>
+            <button class="icon-btn" id="searchOpen" title="Search (⌘K)" aria-label="Search">
+              <i data-i="search"></i>
+            </button>
+            <button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close menu">
+              <i data-i="x"></i>
+            </button>
+          </div>
+
+          <button class="btn btn-primary new-chat" id="newChat">
+            <i data-i="edit"></i> New chat
+            <kbd class="kbd-hint">⌥N</kbd>
+          </button>
+
+          <div class="recents">
+            <div class="recents-head">
+              <input type="search" id="convFilter" placeholder="Filter chats" aria-label="Filter chats" />
+            </div>
+            <div class="conv-list" id="convList"></div>
+          </div>
+
+          <div class="demo-banner" id="demoBanner" hidden>
+            <span class="demo-dot"></span>
+            <span>Live demo with sample data — nothing leaves your browser.</span>
+            <a href="https://github.com/SoaOaoS/mav#install" target="_blank" rel="noopener">Install Mav</a>
+          </div>
+
+          <button class="update-pill" id="updatePill" hidden>
+            <i data-i="download"></i>
+            <span id="updatePillText">Update available</span>
+          </button>
+
+          <div class="side-foot">
+            <button class="engine-chip" id="engineChip" title="Assistant status and model">
+              <span class="dot" id="engineChipDot"></span>
+              <span class="engine-chip-text" id="engineChipText">connecting…</span>
             </button>
           </div>
         </div>
