@@ -947,4 +947,4 @@ if (
   banner.hidden = false;
 }
 
-boot();
+boot().finally(markReady);

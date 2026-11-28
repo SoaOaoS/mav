@@ -704,13 +704,14 @@ chatInput.addEventListener("keydown", (e) => {
     $("#chatForm").requestSubmit();
   }
 });
-$("#chatForm").addEventListener("submit", (e) => {
+$("#chatForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = chatInput.value;
   if (!text.trim() && !state.pendingFiles.length) return;
   chatInput.value = "";
   autoGrow(chatInput);
   hideSlash();
+  await appReady; // sent while the app was still starting
   // Anything but a question (delegate, a routine, watch, remember) is done
   // right away by the intent bar (desk.js).
   if (dispatchIntent(text)) return;

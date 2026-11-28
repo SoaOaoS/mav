@@ -328,6 +328,11 @@ function confirmDialog(title, text, okLabel = "Confirm", danger = true) {
 
 /* API */
 let LIVE = false;
+/* Settles once boot() knows whether this is a real Mav or the demo and has
+   opened the first screen. A message sent before that waits for it, instead
+   of getting the demo's answer on a real install. */
+let markReady = () => {};
+const appReady = new Promise((resolve) => (markReady = resolve));
 const api = {
   async get(path) {
     const r = await fetch(`/api/${path}`, {
