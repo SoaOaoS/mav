@@ -10,6 +10,14 @@ like a real delegating turn: a first step that calls a helper (finish
 "tool-calls"), then the final answer written word by word — with live events
 on GET /event, so reloads and reconnects mid-answer can be tested.
 
+Events look like opencode 1.x's: `message.updated` (the message info),
+`message.part.updated` (a whole part: a tool's new state, a finished text)
+and `message.part.delta` (the words of a text being written). Like the real
+engine, a text part being written reads as empty from GET .../message until
+it is finished: only the events carry it. --legacy-events goes back to the
+old engines' way (info-only events, texts readable as they grow), to test
+the polling fallback.
+
     python3 dashboard/tools/fake_engine.py --port 4096
     OPENCODE_URL=http://127.0.0.1:4096 python3 dashboard/server/mav_api.py
 """
@@ -30,6 +38,7 @@ AGENTS = [
     {"name": "planner", "mode": "all", "description": "Organises days, trips, projects and to-do lists"},
     {"name": "money", "mode": "all", "description": "Budgets, purchases, subscriptions and comparing offers"},
     {"name": "title", "mode": "primary", "hidden": True, "description": ""},
+    {"name": "quick", "mode": "primary", "hidden": True, "description": "Mav's internal helper"},
 ]
 
 SESSIONS: dict[str, dict] = {}
@@ -37,7 +46,7 @@ MESSAGES: dict[str, list] = {}
 PROMPTS: list[dict] = []  # every prompt body received (inspected by tests)
 LOCK = threading.Lock()
 LISTENERS: list = []  # queues of the /event subscribers
-OPTS = {"multi": False, "word_delay": 0.05}
+OPTS = {"multi": False, "word_delay": 0.05, "legacy": False}
 
 
 def usage_info(body: dict, reply: str) -> dict:
@@ -94,7 +103,29 @@ def idle(sid: str) -> None:
 
 
 def _touch(sid: str, entry: dict) -> None:
-    publish({"type": "message.updated", "properties": {"info": {**entry["info"], "sessionID": sid}}})
+    publish({"type": "message.updated", "properties": {
+        "sessionID": sid, "info": {**entry["info"], "sessionID": sid}}})
+
+
+def _pid() -> str:
+    return "prt_" + uuid.uuid4().hex[:20]
+
+
+def _part(sid: str, entry: dict, part: dict) -> None:
+    """A whole part, as `message.part.updated` carries it."""
+    if OPTS["legacy"]:
+        return
+    part.setdefault("id", _pid())
+    full = {**json.loads(json.dumps(part)), "messageID": entry["info"]["id"], "sessionID": sid}
+    publish({"type": "message.part.updated", "properties": {"sessionID": sid, "part": full}})
+
+
+def _delta(sid: str, entry: dict, part: dict, delta: str) -> None:
+    if OPTS["legacy"]:
+        return
+    publish({"type": "message.part.delta", "properties": {
+        "sessionID": sid, "messageID": entry["info"]["id"], "partID": part["id"],
+        "field": "text", "delta": delta}})
 
 
 def add_multi_step(sid: str, body: dict) -> None:
@@ -116,9 +147,13 @@ def add_multi_step(sid: str, body: dict) -> None:
                                  "prompt": "Find what the person asked about."}}},
         ],
     }
+    for part in step["parts"]:
+        part.setdefault("id", _pid())
     with LOCK:
         MESSAGES.setdefault(sid, []).extend([user, step])
     _touch(sid, step)
+    for part in step["parts"]:
+        _part(sid, step, part)
     time.sleep(0.6)
     with LOCK:
         task_state = step["parts"][1]["state"]
@@ -127,31 +162,40 @@ def add_multi_step(sid: str, body: dict) -> None:
         task_state["time"]["end"] = now_ms()
         start = now_ms()
         step["parts"].append(
-            {"type": "tool", "id": uuid.uuid4().hex, "callID": "call_2", "tool": "webfetch",
+            {"type": "tool", "id": _pid(), "callID": "call_2", "tool": "webfetch",
              "state": {"status": "completed", "title": "https://example.org/answer",
                        "input": {"url": "https://example.org/answer", "format": "markdown"},
                        "output": "# Answer\n\nThe page says hello.",
                        "time": {"start": start, "end": start + 420}}})
         step["info"]["finish"] = "tool-calls"
+    _part(sid, step, step["parts"][1])
+    _part(sid, step, step["parts"][2])
     _touch(sid, step)
     final = {
         "info": {"id": uuid.uuid4().hex, "role": "assistant", "finish": None,
                  "agent": agent, "time": {"created": now_ms()}},
-        "parts": [{"type": "text", "text": ""}],
+        "parts": [{"type": "text", "text": "", "id": _pid()}],
     }
     with LOCK:
         MESSAGES[sid].append(final)
+    _touch(sid, final)
+    _part(sid, final, final["parts"][0])
     words = reply_for(body).split(" ")
     for i in range(len(words)):
         time.sleep(OPTS["word_delay"])
-        with LOCK:
-            final["parts"][0]["text"] = " ".join(words[: i + 1])
-        _touch(sid, final)
+        if OPTS["legacy"]:
+            with LOCK:
+                final["parts"][0]["text"] = " ".join(words[: i + 1])
+            _touch(sid, final)
+        else:  # the real engine: the words travel as events only
+            _delta(sid, final, final["parts"][0], (" " if i else "") + words[i])
     with LOCK:
+        final["parts"][0]["text"] = " ".join(words)
         final["info"].update(usage_info(body, final["parts"][0]["text"]))
         final["info"]["finish"] = "stop"
         if sid in SESSIONS:
             SESSIONS[sid]["time"]["updated"] = now_ms()
+    _part(sid, final, final["parts"][0])
     _touch(sid, final)
     idle(sid)
 
@@ -171,12 +215,13 @@ def add_exchange(sid: str, body: dict, delay: float) -> dict:
             "agent": body.get("agent") or "general", "time": {"created": now_ms()},
             **usage_info(body, reply),
         },
-        "parts": [{"type": "text", "text": reply}],
+        "parts": [{"type": "text", "text": reply, "id": _pid()}],
     }
     with LOCK:
         MESSAGES[sid].append(answer)
         if sid in SESSIONS:
             SESSIONS[sid]["time"]["updated"] = now_ms()
+    _part(sid, answer, answer["parts"][0])
     _touch(sid, answer)
     idle(sid)
     return answer
@@ -325,8 +370,10 @@ def main():
     ap.add_argument("--port", type=int, default=4096)
     ap.add_argument("--multi-step", action="store_true", help="answer every prompt in several steps")
     ap.add_argument("--word-delay", type=float, default=0.05, help="seconds between streamed words")
+    ap.add_argument("--legacy-events", action="store_true",
+                    help="old engines' events: message info only, texts readable as they grow")
     a = ap.parse_args()
-    OPTS.update(multi=a.multi_step, word_delay=a.word_delay)
+    OPTS.update(multi=a.multi_step, word_delay=a.word_delay, legacy=a.legacy_events)
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
     srv.daemon_threads = True
     print(f"fake opencode engine on http://127.0.0.1:{a.port}", flush=True)

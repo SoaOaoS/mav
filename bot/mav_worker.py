@@ -71,6 +71,12 @@ DIGEST_STATE = BOT_DIR / "digest_state.json"
 CHAT_PREFIX = "dash: "
 ROUTINE_PREFIX = "Routine · "
 
+# How many of a chat's newest messages are read while a routine runs. A
+# routine's chat keeps every run (a daily one: hundreds of messages after a
+# few months), and the engine reads back only the newest ones on request; the
+# same window is used before and after, so "new" means "not there before".
+MSG_WINDOW = int(os.environ.get("MAV_MSG_WINDOW", "100"))
+
 # Answers that mean "nothing to report": no push for those.
 QUIET_ANSWERS = {"RAS", "RAS.", "NOTHING TO REPORT", "NOTHING TO REPORT.", "ALL CLEAR", "ALL CLEAR."}
 
@@ -102,9 +108,11 @@ async def new_session(title: str) -> str:
 
 
 async def routine_session(name: str) -> str:
-    """The routine's chat in the dashboard, created on its first run."""
+    """The routine's chat in the dashboard, created on its first run. The
+    engine filters its chats by title (`search`); an engine that ignores it
+    lists them all, and the exact title still decides."""
     title = CHAT_PREFIX + ROUTINE_PREFIX + name
-    r = await http.get(f"{OPENCODE_URL}/session", timeout=30)
+    r = await http.get(f"{OPENCODE_URL}/session", params={"search": title}, timeout=30)
     r.raise_for_status()
     for s in r.json() or []:
         if s.get("title") == title:
@@ -129,15 +137,34 @@ def extract_answer(payload: dict) -> str:
     return texts[-1] if texts else ""
 
 
-async def last_assistant_text(session_id: str) -> str:
-    r = await http.get(f"{OPENCODE_URL}/session/{session_id}/message", timeout=60)
+async def recent_messages(session_id: str) -> list[dict]:
+    """The chat's newest messages (MSG_WINDOW), oldest first."""
+    r = await http.get(f"{OPENCODE_URL}/session/{session_id}/message",
+                       params={"limit": MSG_WINDOW}, timeout=60)
     r.raise_for_status()
-    for entry in reversed(r.json()):
+    return r.json() or []
+
+
+def new_assistant_entries(entries: list[dict], before: set) -> list[dict]:
+    return [
+        e for e in entries
+        if (e.get("info") or {}).get("role") == "assistant"
+        and (e.get("info") or {}).get("id") not in before
+    ]
+
+
+def answer_of(entries: list[dict]) -> str:
+    """The last assistant text in `entries`."""
+    for entry in reversed(entries):
         if (entry.get("info") or {}).get("role") == "assistant":
             text = extract_answer(entry)
             if text:
                 return text
     return ""
+
+
+async def last_assistant_text(session_id: str) -> str:
+    return answer_of(await recent_messages(session_id))
 
 
 def job_owner(job: dict) -> int:
@@ -190,23 +217,26 @@ async def run_prompt(session_id: str, prompt: str, agent: str,
         finally:
             for t in watchers:
                 t.cancel()
-        await record_usage(session_id, before)
+        # One read for both the cost of the run and its answer.
+        try:
+            entries = await recent_messages(session_id)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("answer not read: %s", exc)
+            entries = []
+        await record_usage(session_id, before, entries)
         if tracker.error:
             return "", tracker
-        return await last_assistant_text(session_id), tracker
+        return answer_of(entries), tracker
     finally:
         bus.unsubscribe(session_id, queue)
 
 
-async def record_usage(session_id: str, before: set) -> None:
+async def record_usage(session_id: str, before: set, entries: list[dict] | None = None) -> None:
     """Count the routine's tokens and cost; warn once near the budget."""
     try:
-        r = await http.get(f"{OPENCODE_URL}/session/{session_id}/message", timeout=60)
-        entries = [
-            e for e in r.json() or []
-            if (e.get("info") or {}).get("role") == "assistant"
-            and (e.get("info") or {}).get("id") not in before
-        ]
+        if entries is None:
+            entries = await recent_messages(session_id)
+        entries = new_assistant_entries(entries, before)
         await asyncio.to_thread(usage.record_entries, "routine", entries)
         level = await asyncio.to_thread(usage.alert_due)
     except Exception as exc:  # noqa: BLE001
@@ -224,9 +254,7 @@ async def record_usage(session_id: str, before: set) -> None:
 
 async def message_ids(session_id: str) -> set:
     try:
-        r = await http.get(f"{OPENCODE_URL}/session/{session_id}/message", timeout=60)
-        r.raise_for_status()
-        return {(e.get("info") or {}).get("id") for e in r.json() or []}
+        return {(e.get("info") or {}).get("id") for e in await recent_messages(session_id)}
     except Exception:  # noqa: BLE001
         return set()
 
@@ -237,16 +265,10 @@ async def poll_until_done(session_id: str, before: set, tracker: ProgressTracker
     while not tracker.done:
         await asyncio.sleep(every)
         try:
-            r = await http.get(f"{OPENCODE_URL}/session/{session_id}/message", timeout=60)
-            r.raise_for_status()
-            entries = r.json() or []
+            entries = await recent_messages(session_id)
         except Exception:  # noqa: BLE001
             continue
-        new = [
-            e for e in entries
-            if (e.get("info") or {}).get("role") == "assistant"
-            and (e.get("info") or {}).get("id") not in before
-        ]
+        new = new_assistant_entries(entries, before)
         if not new:
             continue
         info = new[-1].get("info") or {}

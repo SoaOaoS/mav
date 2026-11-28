@@ -980,7 +980,8 @@ def main():
     # before them: once, then the engine restarts to take them up.
     changed = []
     for what, step in (("model tuned for faster answers", lambda: mav_core.mav_provider.tune(mav_core._config_dir())),
-                       ("memory tools set up", mav_engine.ensure_memory_tool)):
+                       ("memory tools set up", mav_engine.ensure_memory_tool),
+                       ("engine set up for an assistant", mav_engine.ensure_engine_defaults)):
         try:
             if step():
                 changed.append(what)

@@ -87,17 +87,51 @@ SERVER_UNIT_EXPLICIT = os.environ.get("MAV_SERVER_UNIT", "").strip()
 DEFAULT_SERVER_UNITS = ["mav-server", "opencode-server"]
 
 
+_unit_cache: dict = {}
+
+
 def server_unit() -> str:
-    """Name of the systemd unit running the opencode engine."""
+    """Name of the systemd unit running the opencode engine (looked up once:
+    each `systemctl cat` is a process, and status pages ask often)."""
     if mav_core.IN_DOCKER:
         return "engine (Docker)"
     if SERVER_UNIT_EXPLICIT:
         return SERVER_UNIT_EXPLICIT
+    if "unit" in _unit_cache:
+        return _unit_cache["unit"]
+    found = None
     for u in DEFAULT_SERVER_UNITS:
         code, _ = mav_core._run(["systemctl", "cat", u], timeout=6)
         if code == 0:
-            return u
-    return DEFAULT_SERVER_UNITS[0]
+            found = u
+            break
+    if found:
+        _unit_cache["unit"] = found
+    return found or DEFAULT_SERVER_UNITS[0]
+
+
+# The engine's health, shared for a moment: one page load asks for the
+# status, the engine and the connections at once.
+HEALTH_TTL = 2.0
+_health_cache: dict = {"at": 0.0, "data": None}
+_health_lock = threading.Lock()
+
+
+def engine_health(timeout: float = 4) -> dict:
+    """GET /global/health ({"healthy", "version"}), {} when it does not answer."""
+    now = time.monotonic()
+    with _health_lock:
+        if _health_cache["data"] is not None and now - _health_cache["at"] < HEALTH_TTL:
+            return dict(_health_cache["data"])
+    try:
+        data = mav_core.http_json(f"{mav_core.OPENCODE_URL}/global/health", timeout=timeout) or {}
+    except Exception:  # noqa: BLE001
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    with _health_lock:
+        _health_cache.update(at=time.monotonic(), data=data)
+    return dict(data)
 
 
 def _unit_active(unit: str) -> bool:
@@ -109,11 +143,7 @@ def engine_status() -> dict:
     """Live status of the agent engine + the services around it."""
     unit = server_unit()
     active = True if mav_core.IN_DOCKER else _unit_active(unit)
-    health = {}
-    try:
-        health = mav_core.http_json(f"{mav_core.OPENCODE_URL}/global/health", timeout=4) or {}
-    except Exception:
-        health = {}
+    health = engine_health()
     online = bool(health.get("healthy"))
     # How many agents/MCP the engine currently knows about.
     n_agents = len(valid_agents())
@@ -161,10 +191,8 @@ def mcp_status() -> dict:
 
 
 def _engine_up() -> bool:
-    try:
-        return bool((mav_core.http_json(f"{mav_core.OPENCODE_URL}/global/health", timeout=3) or {}).get("healthy"))
-    except Exception:  # noqa: BLE001
-        return False
+    _health_cache["at"] = 0.0  # this loop wants the engine's answer now
+    return bool(engine_health(timeout=3).get("healthy"))
 
 
 def keep_engine_warm(every_s: float = 5.0, stop: threading.Event | None = None) -> None:
@@ -463,6 +491,11 @@ def _validate_mcp(mcp: dict) -> tuple[dict, list[str]]:
 
 
 def write_mcp(mcp: dict) -> dict:
+    with mav_fs.locked(mav_core._opencode_config_path()):
+        return _write_mcp_unlocked(mcp)
+
+
+def _write_mcp_unlocked(mcp: dict) -> dict:
     """Replace the `mcp` key in opencode.json, preserving other settings.
 
     Validates and normalizes entries first: an invalid MCP config would make
@@ -556,6 +589,75 @@ def ensure_memory_tool() -> bool:
     return ok
 
 
+# opencode is a coding agent first: out of the box it offers coding helpers
+# (build, plan, general, explore) that Mav never uses — they lengthen every
+# prompt (the `task` tool lists each helper) and the assistant could hand a
+# question to the codebase explorer. With Mav's assistant installed, it is
+# the engine's default and those are switched off. A setting the person
+# wrote themselves (even `"disable": false`) is kept.
+CODING_AGENTS = ("build", "plan", "general", "explore")
+ENGINE_DEFAULTS = {"share": "disabled", "autoupdate": False}
+
+
+def _engine_defaults(cfg: dict, has_assistant: bool) -> bool:
+    """Apply Mav's engine defaults to `cfg` in place. True if it changed."""
+    changed = False
+    for key, value in ENGINE_DEFAULTS.items():
+        if key not in cfg:
+            cfg[key] = value
+            changed = True
+    marks = cfg.get("agent") if isinstance(cfg.get("agent"), dict) else {}
+    if has_assistant:
+        if "default_agent" not in cfg:
+            cfg["default_agent"] = mav_core.DEFAULT_AGENT
+            changed = True
+        for name in CODING_AGENTS:
+            entry = marks.setdefault(name, {})
+            if isinstance(entry, dict) and "disable" not in entry:
+                entry["disable"] = True
+                changed = True
+        if marks:
+            cfg["agent"] = marks
+    elif cfg.get("default_agent") == mav_core.DEFAULT_AGENT:
+        # The assistant is gone (deleted in Settings → Helpers): a default
+        # that names it would make the engine refuse every message, and with
+        # the coding helpers off there would be no helper left.
+        cfg.pop("default_agent")
+        for name in CODING_AGENTS:
+            entry = marks.get(name)
+            if isinstance(entry, dict) and entry.get("disable") is True:
+                entry.pop("disable")
+                if not entry:
+                    marks.pop(name)
+        if not marks:
+            cfg.pop("agent", None)
+        changed = True
+    return changed
+
+
+def ensure_engine_defaults() -> bool:
+    with mav_fs.locked(mav_core._opencode_config_path()):
+        return _ensure_engine_defaults_unlocked()
+
+
+def _ensure_engine_defaults_unlocked() -> bool:
+    """Bring opencode.json to Mav's engine defaults. True if it changed (the
+    engine must restart to take it up)."""
+    p = mav_core._opencode_config_path()
+    try:
+        cfg = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+    except Exception:  # noqa: BLE001
+        return False  # never rewrite a file we could not read
+    if not isinstance(cfg, dict):
+        return False
+    has_assistant = (agents_dir() / f"{mav_core.DEFAULT_AGENT}.md").is_file()
+    if not _engine_defaults(cfg, has_assistant):
+        return False
+    cfg.setdefault("$schema", "https://opencode.ai/config.json")
+    write_engine_config(cfg, p)
+    return True
+
+
 def code_state() -> dict:
     entry = _raw_mcp().get("code") or {}
     return {
@@ -566,6 +668,11 @@ def code_state() -> dict:
 
 
 def code_set(enabled: bool) -> dict:
+    with mav_fs.locked(mav_core._opencode_config_path()):
+        return _code_set_unlocked(enabled)
+
+
+def _code_set_unlocked(enabled: bool) -> dict:
     """Turn Mav's code tools on or off, then restart the engine so the
     assistant gets (or loses) them."""
     mcp = _raw_mcp()
@@ -593,6 +700,7 @@ def restart_engine() -> dict:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc), "unit": server_unit()}
         _agents_cache["at"] = 0.0
+        _health_cache["at"] = 0.0
         _pending.clear()
         return {"ok": True, "restarting": True, "unit": server_unit()}
     unit = server_unit()
@@ -603,6 +711,7 @@ def restart_engine() -> dict:
     # its env: restart it too so it picks up the new configuration.
     mav_core._run(["systemctl", "restart", "--no-block", mav_core.WORKER_UNIT], timeout=15)
     _agents_cache["at"] = 0.0
+    _health_cache["at"] = 0.0
     _pending.clear()
     return {"ok": True, "restarting": True, "unit": unit}
 
@@ -843,6 +952,11 @@ def install_from_catalog(item_id: str, values: dict) -> dict:
 
 
 def add_mcp_entry(name: str, entry: dict) -> dict:
+    with mav_fs.locked(mav_core._opencode_config_path()):
+        return _add_mcp_entry_unlocked(name, entry)
+
+
+def _add_mcp_entry_unlocked(name: str, entry: dict) -> dict:
     """Add or replace one MCP server, keeping the others untouched."""
     p = mav_core._opencode_config_path()
     norm, err = _normalize_mcp_entry(name, entry)
@@ -1008,6 +1122,7 @@ def write_agent_file(name: str, text: str) -> dict:
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
     _agents_cache["at"] = 0.0
+    _defaults_quietly()
     mark_pending("Helpers")
     return {"ok": True, "name": name, "path": str(p)}
 
@@ -1020,10 +1135,18 @@ def delete_agent_file(name: str) -> dict:
         if p.is_file():
             p.unlink()
         _agents_cache["at"] = 0.0
+        _defaults_quietly()
         mark_pending("Helpers")
         return {"ok": True, "name": name}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
+
+
+def _defaults_quietly() -> None:
+    try:
+        ensure_engine_defaults()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 AGENT_TEMPLATE = """---
@@ -1041,10 +1164,7 @@ Rules:
 
 def get_status() -> dict:
     m = sys_metrics()
-    try:
-        health = mav_core.http_json(f"{mav_core.OPENCODE_URL}/global/health", timeout=4)
-    except Exception:
-        health = {"healthy": False}
+    health = engine_health()
 
     pg = False
     n_watch = n_conv = n_facts = 0
@@ -1086,12 +1206,8 @@ def get_status() -> dict:
 
 def get_connections() -> list[dict]:
     conns = []
-    try:
-        h = mav_core.http_json(f"{mav_core.OPENCODE_URL}/global/health", timeout=4)
-        ok = bool(h and h.get("healthy"))
-        conns.append({"name": "Agent engine", "state": "ok" if ok else "off", "label": "online" if ok else "offline"})
-    except Exception:
-        conns.append({"name": "Agent engine", "state": "off", "label": "offline"})
+    ok = bool(engine_health().get("healthy"))
+    conns.append({"name": "Agent engine", "state": "ok" if ok else "off", "label": "online" if ok else "offline"})
     try:
         mav_core.pg_query("select 1")
         conns.append({"name": "Memory (Postgres)", "state": "ok", "label": "connected"})
@@ -1105,9 +1221,11 @@ def get_connections() -> list[dict]:
 def get_agents() -> dict:
     """Agents offered in the chat picker, with their description."""
     # Internal agents we do not offer in the selector.
-    hidden = {"compaction", "title", "summary", "plan", "build"}
+    hidden = {"compaction", "title", "summary", "plan", "build", "quick"}
     try:
-        agents = mav_core.http_json(f"{mav_core.OPENCODE_URL}/agent", timeout=6) or []
+        agents = engine_agents()
+        if not agents:
+            raise ValueError("no agents")
         details = {}
         for a in agents:
             if not isinstance(a, dict) or not a.get("name"):
@@ -1129,27 +1247,33 @@ def get_agents() -> dict:
         return {"agents": mav_core.PRIMARY_AGENTS, "details": {}, "default": mav_core.DEFAULT_AGENT}
 
 
-_agents_cache: dict = {"at": 0.0, "names": set()}
+_agents_cache: dict = {"at": 0.0, "names": set(), "list": []}
+
+
+def engine_agents() -> list[dict]:
+    """The engine's helpers (GET /agent), read at most once a minute; the
+    cache is dropped when helpers change or the engine restarts."""
+    now = time.time()
+    if now - _agents_cache["at"] < 60 and _agents_cache.get("list"):
+        return list(_agents_cache["list"])
+    items: list[dict] = []
+    try:
+        data = mav_core.http_json(f"{mav_core.OPENCODE_URL}/agent", timeout=8) or []
+        if isinstance(data, list):
+            items = [a for a in data if isinstance(a, dict) and a.get("name")]
+        elif isinstance(data, dict):
+            items = [{"name": k, **(v if isinstance(v, dict) else {})} for k, v in data.items()]
+    except Exception:  # noqa: BLE001
+        items = []
+    if items:
+        _agents_cache.update(at=now, list=items, names={a["name"] for a in items})
+    return items or list(_agents_cache.get("list") or [])
 
 
 def valid_agents() -> set:
     """Agent names actually recognized by the engine (60 s cache)."""
-    now = time.time()
-    if now - _agents_cache["at"] < 60 and _agents_cache["names"]:
-        return _agents_cache["names"]
-    names: set = set()
-    try:
-        data = mav_core.http_json(f"{mav_core.OPENCODE_URL}/agent", timeout=8) or []
-        if isinstance(data, list):
-            names = {a.get("name") for a in data if a.get("name")}
-        elif isinstance(data, dict):
-            names = set(data.keys())
-    except Exception:
-        pass
-    if names:
-        _agents_cache["at"] = now
-        _agents_cache["names"] = names
-    return names or _agents_cache["names"]
+    engine_agents()
+    return set(_agents_cache["names"])
 
 
-__all__ = ['AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']
+__all__ = ['engine_agents', 'engine_health', 'HEALTH_TTL', '_health_cache', '_unit_cache', 'AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'CODING_AGENTS', 'ENGINE_DEFAULTS', '_engine_defaults', 'ensure_engine_defaults', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']

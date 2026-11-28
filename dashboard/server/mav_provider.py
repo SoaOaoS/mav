@@ -277,6 +277,11 @@ def _tune(cfg: dict) -> bool:
 
 
 def tune(config_dir: Path) -> bool:
+    with mav_fs.locked(Path(config_dir) / "opencode.json"):
+        return _tune_file(config_dir)
+
+
+def _tune_file(config_dir: Path) -> bool:
     """Bring an existing install to the fast-answer defaults (once). True if
     the engine's config changed, so the engine must restart to take it up."""
     cfg_path = Path(config_dir) / "opencode.json"
@@ -302,6 +307,11 @@ def apply(
     name: str = "",
 ) -> dict:
     """Write the provider config. `api_key=None` keeps the existing key."""
+    with mav_fs.locked(Path(config_dir) / "opencode.json"):
+        return _apply(config_dir, env_server, pid, model, base_url, api_key, env_files, name)
+
+
+def _apply(config_dir, env_server, pid, model, base_url, api_key, env_files, name) -> dict:
     pid = (pid or "").strip().lower()
     model = (model or "").strip()
     # "anthropic/claude-…" as well as "claude-…": the provider is given apart.
