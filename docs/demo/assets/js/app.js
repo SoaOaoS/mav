@@ -14,6 +14,19 @@ const dTool = (id, name, input, output, ms, startMin, detail = "") => ({
   id, name, status: "completed", detail, title: "",
   input: JSON.stringify(input, null, 2), output, start: dmin(startMin), end: dmin(startMin) + ms,
 });
+/* How each demo answer opens (prompt_general.md): what was asked, in plain
+   words, and what Mav is about to do, before its first step. */
+const DEMO_RECAPS = {
+  lyon: "You have a free Saturday in Lyon and want an easy day out, good food and not too many crowds. I'll check what is on and the weather first.",
+  subs: "You want to know what your subscriptions really cost you and which ones you could drop. I'll go through what you pay and when you last used each one.",
+  umbrella: "You want to know if you need an umbrella in Lyon today. I'll check the forecast.",
+};
+/* An answer that opens with its recap, its steps placed right after it. */
+const withRecap = (recap, text, tools) => ({
+  text: `${recap}\n\n${text}`,
+  tools: tools.map((t) => ({ ...t, at: recap.length })),
+  recap,
+});
 const DEMO_ANSWERS = {
   lyon: `Here's a relaxed **Saturday in Lyon** — good food, walking, no crowds:
 
@@ -58,18 +71,18 @@ const DEMO_CHATS = {
   threads: {
     "demo-lyon": [
       { role: "me", text: "I have a free weekend in Lyon, plan my Saturday", ts: dmin(13) },
-      { role: "mav", agent: "assistant", ts: dmin(12), text: DEMO_ANSWERS.lyon, tools: [
+      { role: "mav", agent: "assistant", ts: dmin(12), ...withRecap(DEMO_RECAPS.lyon, DEMO_ANSWERS.lyon, [
         dTool("t1", "websearch", { query: "things to do in Lyon Saturday" }, "10 results — Croix-Rousse market, Vieux-Lyon bouchons, Fourvière, Saône quays…", 1180, 13, "things to do in Lyon Saturday"),
         dTool("t2", "webfetch", { url: "https://www.visiterlyon.com/" }, "# Visiter Lyon\n\nMarkets, traboules, bouchons and viewpoints…", 640, 13, "visiterlyon.com"),
         dTool("t3", "webfetch", { url: "https://wttr.in/Lyon?format=3" }, "Lyon: ☀️ +19°C", 410, 12, "wttr.in"),
-      ] },
+      ]) },
     ],
     "demo-subs": [
       { role: "me", text: "Check my subscriptions, what could I cancel?", ts: dmin(56) },
-      { role: "mav", agent: "money", ts: dmin(55), text: DEMO_ANSWERS.subs, tools: [
+      { role: "mav", agent: "money", ts: dmin(55), ...withRecap(DEMO_RECAPS.subs, DEMO_ANSWERS.subs, [
         dTool("s1", "task", { subagent_type: "money", description: "Audit subscriptions" }, "6 subscriptions found, 2 unused for weeks.", 2300, 56, "money"),
         dTool("s2", "write", { filePath: "mav-files/subscriptions-2026.csv" }, "Wrote 7 lines.", 90, 55),
-      ] },
+      ]) },
     ],
     "demo-r-umbrella": [
       { role: "mav", agent: "assistant", ts: dmin(180), text: "☔ **Yes, take an umbrella today.** Showers from 4 pm in Lyon (80 % chance), 14 °C. The morning stays dry if you leave before 8:30." },
@@ -109,13 +122,14 @@ const DEMO_CHATS = {
 /* A demo reply: a few tool steps, then a canned answer that fits the ask. */
 function demoAnswerFor(text) {
   const t = (text || "").toLowerCase();
-  if (/weekend|saturday|trip|plan my|visit/.test(t))
-    return { text: DEMO_ANSWERS.lyon, tools: DEMO_CHATS.threads["demo-lyon"][1].tools };
-  if (/subscri|budget|spend|money|cancel/.test(t))
-    return { text: DEMO_ANSWERS.subs, tools: DEMO_CHATS.threads["demo-subs"][1].tools };
+  if (/weekend|saturday|trip|plan my|visit/.test(t)) return DEMO_CHATS.threads["demo-lyon"][1];
+  if (/subscri|budget|spend|money|cancel/.test(t)) return DEMO_CHATS.threads["demo-subs"][1];
   if (/weather|rain|umbrella/.test(t))
-    return { text: DEMO_CHATS.threads["demo-r-umbrella"][0].text, tools: [dTool("w1", "webfetch", { url: "https://wttr.in/Lyon" }, "Lyon: 🌦 +14°C, rain from 16:00", 380, 0, "wttr.in")] };
+    return withRecap(DEMO_RECAPS.umbrella, DEMO_CHATS.threads["demo-r-umbrella"][0].text, [
+      dTool("w1", "webfetch", { url: "https://wttr.in/Lyon" }, "Lyon: 🌦 +14°C, rain from 16:00", 380, 0, "wttr.in"),
+    ]);
   return {
+    recap: "",
     text: `This is the **live demo**, with sample data — nothing you type leaves your browser.\n\nOn your own Mav, the **${agentDisplay(currentAgent())}** would answer this with your model, your memory and your tools. Try *"plan my Saturday"*, *"check my subscriptions"* or *"do I need an umbrella?"* to see it work, or [install Mav](https://github.com/SoaOaoS/mav#install) in one command.`,
     tools: [],
   };
@@ -765,37 +779,92 @@ $("#obAlt").addEventListener("click", async () => {
 });
 $("#obReopen").addEventListener("click", () => openOnboarding());
 
+/* Who answers at this address: Mav (with the sign-in state), or nobody
+   because this is the public demo, a static copy without a server. The demo
+   build marks <html data-demo>; a page with no Mav API behind it at all (a
+   404 that is not Mav's) counts as the demo too. A Mav that does not answer
+   yet is NOT the demo: the app waits for it, says so, and tries again. */
+async function whoAnswers() {
+  if (document.documentElement.dataset.demo) return { demo: true };
+  let wait = 700;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch("/api/auth/state", {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: ctl.signal,
+      });
+      clearTimeout(t);
+      const json = (r.headers.get("content-type") || "").includes("json");
+      if (r.ok && json) return { auth: await r.json() };
+      if (r.status === 404 && !json) return { demo: true };
+    } catch (_) {}
+    bootTrouble(attempt);
+    await sleep(wait);
+    wait = Math.min(wait * 1.6, 8000);
+  }
+}
+
+/* Starting takes longer than it should: show the app anyway, and say that
+   Mav is not answering yet (the banner goes once it does). */
+let booting = true;
+function bootTrouble(attempt) {
+  if (!booting) return;
+  const note = $("#splashNote");
+  if (note && attempt >= 1) note.textContent = "Mav isn't answering yet. Trying again…";
+  if (attempt >= 2) {
+    hideSplash();
+    const b = $("#netBanner");
+    b.hidden = false;
+    b.querySelector("span").textContent = "Connecting to Mav…";
+  }
+}
+function bootDone() {
+  booting = false;
+  if (!net.down) $("#netBanner").hidden = true;
+  hideSplash();
+}
+
 async function boot() {
   hydrateIcons();
-  // The splash only stays for the real first load; a safety net dismisses it
-  // after 2 s no matter what, so the app is never stuck behind it.
-  setTimeout(hideSplash, 2000);
-  let auth = null;
-  try {
-    const r = await fetch("/api/auth/state", { headers: { Accept: "application/json" } });
-    if (r.ok) auth = await r.json();
-  } catch (_) {}
+  // A slow start shows the app after 2 s with a "Connecting" banner rather
+  // than leaving the splash up; boot.js hides it if this script never runs.
+  window.MAV_BOOTING = true;
+  setTimeout(() => booting && bootTrouble(2), 2000);
+  const who = await whoAnswers();
+  if (who.demo) {
+    enterDemo();
+    bootDone();
+    return;
+  }
+  const auth = who.auth;
   AUTH_NAMED = !!(auth && auth.named);
+  LIVE = true;
+  document.body.dataset.mode = "live";
   if (auth && auth.enabled && (auth.setup_needed || !auth.authenticated)) {
-    LIVE = true;
-    document.body.dataset.mode = "live";
+    bootDone();
     return showAuthGate(auth.setup_needed ? "setup" : "login");
   }
   if (auth && auth.user) ME = auth.user;
   applyRole();
   if (auth && !auth.enabled) $("#accountRow").hidden = true;
+  // The status says which model is set and whether the engine answers. Mav
+  // itself answered a moment ago: a failure here is a blip (a restart, a
+  // proxy), so try again for a while before going on without it.
   let status = null;
-  try {
-    status = await api.get("status");
-  } catch (_) {}
-  if (!status) {
-    enterDemo();
-    hideSplash();
-    return;
+  for (let i = 0; i < 6 && !status; i++) {
+    try {
+      status = await api.get("status", { timeout: 15000 });
+    } catch (e) {
+      if (e.status && !RETRY_STATUS.has(e.status)) break;
+      bootTrouble(i + 1);
+      await sleep(Math.min(800 * (i + 1), 4000));
+    }
   }
-  LIVE = true;
-  document.body.dataset.mode = "live";
-  renderStatus(status);
+  renderStatus(status || { mode: "live" });
+  if (!status) refreshStatusSoon();
   // The app shows as soon as what the first screen needs is there; the rest
   // (remote calendars, the version check…) fills in behind it.
   const later = [
@@ -816,7 +885,20 @@ async function boot() {
     history.replaceState(null, "", location.pathname + location.hash);
     openNotifById(notif);
   }
-  hideSplash();
+  bootDone();
+}
+
+/* The status could not be read at start: keep trying in the background. */
+function refreshStatusSoon() {
+  let n = 0;
+  const again = async () => {
+    try {
+      renderStatus(await api.get("status", { timeout: 15000 }));
+    } catch (_) {
+      if (++n < 20) setTimeout(again, 5000);
+    }
+  };
+  setTimeout(again, 3000);
 }
 
 function enterDemo() {
@@ -858,7 +940,16 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && LIVE) {
     refreshStatus();
     loadConvs();
+    refreshCurrentChat();
   }
+});
+/* Back online after a cut (Wi-Fi, a restart of Mav): catch up on all of it. */
+window.addEventListener("mav:back", () => {
+  if (!LIVE) return;
+  refreshStatus();
+  loadConvs();
+  syncRunning();
+  refreshCurrentChat();
 });
 
 /* In the demo there is no server to download from. */
@@ -947,4 +1038,11 @@ if (
   banner.hidden = false;
 }
 
-boot().finally(markReady);
+boot()
+  .catch((e) => {
+    // Never a dead page: say what broke and offer a reload.
+    console.error(e);
+    bootDone();
+    toast("Mav could not start properly.", { error: true, duration: 60000, action: { label: "Reload", run: () => location.reload() } });
+  })
+  .finally(markReady);

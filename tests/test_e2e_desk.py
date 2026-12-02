@@ -113,6 +113,35 @@ class DeskE2E(unittest.TestCase):
         # Today shows it running, with a link to its chat.
         page.wait_for_selector("#deskRunning:not([hidden]) .desk-item", timeout=5000)
 
+    def test_the_little_mav_watches_then_becomes_the_answer(self):
+        page = self.page()
+        self.assertTrue(page.locator("#pebble").is_visible())
+        page.click("#chatInput")
+        page.keyboard.type("where can I eat ramen tonight?", delay=10)
+        # Its eye follows the caret (to the left, below it).
+        ex = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#pebble')).getPropertyValue('--ex'))")
+        self.assertLess(ex, 0)
+        self.assertEqual(page.get_attribute("#pebble", "data-mood"), "curious")  # a question
+        page.keyboard.press("Enter")
+        # It leaves the box, then turns into the reply's avatar.
+        page.wait_for_selector(".pebble-ghost", state="attached", timeout=3000)
+        page.wait_for_selector(".msg.mav.is-born", timeout=10000)
+        page.wait_for_selector(".pebble-ghost", state="detached", timeout=3000)
+        self.assertTrue(page.locator("#pebble").is_hidden())  # not a new chat any more
+        self.assertEqual(page.locator(".msg.mav .agent-av.is-pebble").count(), 1)
+
+    def test_no_flight_for_who_asked_for_less_motion(self):
+        context = signed_in(self.browser, self.stack, reduced_motion="reduce")
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.goto(self.stack.url)
+        page.wait_for_function("document.body.dataset.mode === 'live'", timeout=10000)
+        page.fill("#chatInput", "hello there")
+        page.press("#chatInput", "Enter")
+        page.wait_for_function("document.querySelectorAll('.msg.mav').length === 1", timeout=10000)
+        self.assertEqual(page.locator(".pebble-ghost").count(), 0)
+        self.assertEqual(page.locator(".msg.mav.is-arriving").count(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

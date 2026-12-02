@@ -214,6 +214,10 @@ function agentDisplay(name) {
 }
 function agentAvatar(name, cls = "") {
   const n = name || "mav";
+  // Mav's own avatar is the pebble of the logo (pebble.js): the little Mav
+  // of a new chat flies into it when you send.
+  if ((n === "assistant" || n === "mav") && typeof pebbleSvg === "function")
+    return `<span class="agent-av is-pebble ${cls}" aria-hidden="true">${pebbleSvg()}</span>`;
   return `<span class="agent-av ${cls}" style="--agent:${agentColor(name)}" aria-hidden="true">${esc((n[0] || "m").toUpperCase())}</span>`;
 }
 
@@ -326,6 +330,22 @@ function confirmDialog(title, text, okLabel = "Confirm", danger = true) {
   });
 }
 
+/* An error nobody caught (a bug, not a network problem) never leaves the
+   page dead without a word: say it once, offer a reload. Errors from other
+   origins (extensions) are not ours to report. */
+let lastCrashToast = 0;
+function reportCrash(where) {
+  if (where && !String(where).startsWith(location.origin)) return;
+  if (Date.now() - lastCrashToast < 30000 || typeof toast !== "function") return;
+  lastCrashToast = Date.now();
+  toast("Something went wrong on this page.", {
+    error: true,
+    duration: 10000,
+    action: { label: "Reload", run: () => location.reload() },
+  });
+}
+window.addEventListener("error", (e) => e.filename && reportCrash(e.filename));
+
 /* API */
 let LIVE = false;
 /* Settles once boot() knows whether this is a real Mav or the demo and has
@@ -333,34 +353,132 @@ let LIVE = false;
    of getting the demo's answer on a real install. */
 let markReady = () => {};
 const appReady = new Promise((resolve) => (markReady = resolve));
-const api = {
-  async get(path) {
-    const r = await fetch(`/api/${path}`, {
-      headers: { Accept: "application/json" },
-    });
-    if (r.status === 401 && LIVE) showAuthGate("login");
-    if (!r.ok) throw new Error(String(r.status));
-    return r.json();
-  },
-  async post(path, body) {
-    const r = await fetch(`/api/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body || {}),
-    });
+
+/* Every call has a time limit (nothing waits forever), reads are tried again
+   after a network blip or a server restart, and the app always knows whether
+   it can reach Mav: when it cannot, a banner says so and everything resumes
+   by itself once it is back (see `net`). */
+class ApiError extends Error {
+  constructor(message, { status = 0, network = false, timeout = false, data = null } = {}) {
+    super(message);
+    this.status = status;
+    this.network = network; // Mav could not be reached at all
+    this.timeout = timeout;
+    this.data = data;
+  }
+}
+const RETRY_STATUS = new Set([502, 503, 504]); // a proxy in front, Mav restarting
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function apiFetch(path, { method = "GET", body, timeout, retries } = {}) {
+  const isGet = method === "GET";
+  const limit = timeout || (isGet ? 30000 : 120000);
+  // A read can be sent again safely; an action is never sent twice.
+  const tries = 1 + (retries ?? (isGet ? 2 : 0));
+  let last = null;
+  for (let i = 0; i < tries; i++) {
+    if (i) await sleep(i === 1 ? 400 : 1500);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), limit);
+    let r;
+    try {
+      r = await fetch(`/api/${path}`, {
+        method,
+        headers: isGet ? { Accept: "application/json" } : { "Content-Type": "application/json" },
+        body: isGet ? undefined : JSON.stringify(body || {}),
+        signal: ctl.signal,
+        cache: "no-store",
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      const timeout = e && e.name === "AbortError";
+      last = new ApiError(timeout ? "Mav is taking too long to answer." : "Can't reach Mav right now.", {
+        network: true,
+        timeout,
+      });
+      // A slow answer is not a lost server: only a failed connection says so.
+      if (!timeout) net.check();
+      continue;
+    }
+    clearTimeout(timer);
+    net.reached();
     let data = null;
     try {
       data = await r.json();
     } catch (_) {}
-    if (r.status === 401 && data && data.auth && LIVE) showAuthGate("login");
-    if (!r.ok) {
-      const err = new Error((data && data.error) || `HTTP ${r.status}`);
-      err.data = data;
-      throw err;
+    if (r.status === 401 && LIVE && (isGet || (data && data.auth))) showAuthGate("login");
+    if (r.ok) return data;
+    last = new ApiError((data && data.error) || `HTTP ${r.status}`, { status: r.status, data });
+    if (!RETRY_STATUS.has(r.status)) break;
+  }
+  throw last;
+}
+const api = {
+  get: (path, opts) => apiFetch(path, { ...opts, method: "GET" }),
+  post: (path, body, opts) => apiFetch(path, { ...opts, method: "POST", body }),
+};
+
+/* Can we reach Mav? Any answer from the server says yes. A failed
+   connection is checked against /api/health; while it fails, the banner
+   shows and the check repeats (1 s, 2 s, … up to 15 s). Back online, the app
+   catches up: "mav:back" is sent to whoever needs to refresh. */
+const net = {
+  down: false,
+  since: 0,
+  _timer: 0,
+  _wait: 1000,
+  _checking: false,
+  reached() {
+    if (!this.down) return;
+    this.down = false;
+    clearTimeout(this._timer);
+    this._wait = 1000;
+    renderNetBanner();
+    window.dispatchEvent(new CustomEvent("mav:back"));
+  },
+  async check() {
+    if (this._checking || !LIVE) return;
+    this._checking = true;
+    let ok = false;
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 5000);
+      const r = await fetch("/api/health", { cache: "no-store", signal: ctl.signal });
+      clearTimeout(t);
+      ok = r.ok;
+    } catch (_) {}
+    this._checking = false;
+    if (ok) return this.reached();
+    if (!this.down) {
+      this.down = true;
+      this.since = Date.now();
+      renderNetBanner();
     }
-    return data;
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this.check(), this._wait);
+    this._wait = Math.min(this._wait * 2, 15000);
   },
 };
+window.addEventListener("offline", () => LIVE && net.check());
+window.addEventListener("online", () => {
+  net._wait = 1000;
+  net.check();
+});
+function renderNetBanner() {
+  const b = document.getElementById("netBanner");
+  if (!b) return;
+  b.hidden = !net.down;
+  if (net.down)
+    b.querySelector("span").textContent = navigator.onLine === false
+      ? "You're offline. Mav will catch up as soon as you're back."
+      : "Can't reach Mav. Reconnecting…";
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#netRetry")) {
+    net._wait = 1000;
+    net.check();
+  }
+});
 function needLive() {
   if (LIVE) return true;
   toast("Not available in the demo — open Mav from your own server.");

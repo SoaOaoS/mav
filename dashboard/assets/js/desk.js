@@ -40,7 +40,9 @@ function detectIntent(text) {
   if (REMEMBER_RE.test(t)) return "remember";
   if (WATCH_RE.test(t)) return "watch";
   if (typeof detectRoutine === "function" && detectRoutine(t)) return "routine";
-  if (t.length > 320 || TASK_RE.test(t)) return "task";
+  // A long message is usually a pasted text to work on in the chat, not a
+  // task to send away: only the wording makes something a task.
+  if (TASK_RE.test(t)) return "task";
   return "ask";
 }
 
@@ -57,6 +59,7 @@ function renderIntent() {
   const cur = INTENTS.find((x) => x.form === intent.form);
   $("#intentWhy").textContent = has && cur ? (intent.auto ? "Looks like " : "") + cur.why + "." : "";
   hydrateIcons(box);
+  if (has && typeof pebbleReact === "function") pebbleReact(intent.form);
 }
 
 function setIntent(form, auto = false) {

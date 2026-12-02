@@ -229,6 +229,10 @@ function renderFlow(bubble, text, tools) {
       from = at;
     });
   if (from < len || !segs.length) segs.push({ k: `x${from}`, text: text.slice(from) });
+  // What Mav says before its first step is its recap of what you want (the
+  // helpers are asked to open with it): shown as such, set apart from the
+  // answer that follows.
+  const recap = segs.length > 1 && !segs[0].tools && segs[1].tools ? segs[0].k : null;
   const keep = new Set(segs.map((s) => s.k));
   [...bubble.children].forEach((c) => {
     if (!c.dataset.k || !keep.has(c.dataset.k)) {
@@ -245,13 +249,25 @@ function renderFlow(bubble, text, tools) {
     }
     const want = prev ? prev.nextSibling : bubble.firstChild;
     if (node !== want) bubble.insertBefore(node, want);
+    if (!s.tools) node.classList.toggle("is-recap", s.k === recap);
     if (s.tools) renderToolSteps(node, s.tools, s.offset);
     else if (node._md !== s.text) {
       node._md = s.text;
-      node.innerHTML = mdToHtml(s.text);
+      node.innerHTML = safeMd(s.text);
     }
     prev = node;
   });
+}
+
+/* Markdown that cannot be drawn (an odd construct, a renderer bug) still
+   shows as plain text: one bad answer never breaks the page. */
+function safeMd(text) {
+  try {
+    return mdToHtml(text);
+  } catch (e) {
+    console.error(e);
+    return `<p>${esc(text).replace(/\n/g, "<br>")}</p>`;
+  }
 }
 
 function renderToolSteps(host, tools, offset = 0) {
@@ -324,6 +340,9 @@ async function send(raw, opts = {}) {
   state.pendingFiles = [];
   renderAttachments();
 
+  // A new chat: the little Mav leaves the box and will become the answer.
+  if (!state.chat.id && typeof pebbleLaunch === "function") pebbleLaunch();
+
   const shown = text || files.map((f) => f.filename).join(", ");
   const userMsg = {
     role: "me",
@@ -335,7 +354,7 @@ async function send(raw, opts = {}) {
     ts: Date.now(),
   };
   state.chat.messages.push(userMsg);
-  appendMessage(userMsg);
+  const userEl = appendMessage(userMsg);
   scrollToBottom(true);
 
   const agent = currentAgent();
@@ -347,16 +366,22 @@ async function send(raw, opts = {}) {
   // the first word arrives.
   const wasNew = !state.chat.id;
   if (wasNew) {
+    const slow = setTimeout(() => userEl.classList.add("is-pending"), 700);
+    const settle = () => {
+      clearTimeout(slow);
+      userEl.classList.remove("is-pending");
+    };
     try {
-      const s = await api.post("session/new", { agent });
+      const s = await api.post("session/new", { agent }, { timeout: 30000 });
+      settle();
       state.chat.id = s.id;
       state.chat.agent = agent;
       history.replaceState(null, "", `#chat/${s.id}`);
       updateChatActions();
     } catch (e) {
-      return addError(
-        "I couldn't start the chat — is the assistant running? See Settings → General → Advanced.",
-      );
+      settle();
+      // Nothing is lost: the message stays, with "Send again".
+      return markUnsent(userMsg, userEl, e, { text, files });
     }
   }
   const sid = state.chat.id;
@@ -375,24 +400,65 @@ async function send(raw, opts = {}) {
     done: false,
     error: null,
     userMsg,
+    userEl,
   };
   streams.set(sid, st);
 
-  const qs = new URLSearchParams({
-    prompt: text || "(see the attached files)",
-    session: sid,
-    agent,
-  });
+  // The message travels in a POST body (a pasted document is never too long
+  // for it); the answer is then read from /api/stream.
+  const start = { session: sid, prompt: text || "(see the attached files)", agent };
   if (files.length)
-    qs.set(
-      "files",
-      JSON.stringify(
-        files.map((f) => ({ url: f.url, mime: f.mime, filename: f.filename })),
-      ),
-    );
+    start.files = files.map((f) => ({ url: f.url, mime: f.mime, filename: f.filename }));
 
   showWaiting(st);
-  attachStream(st, qs, { wasNew, prompt: text, routineDraft });
+  attachStream(st, start, { wasNew, prompt: text, routineDraft, retry: { text, files } });
+}
+
+/* Why a message did not go out, in words a person can act on. */
+function unsentReason(e) {
+  if (e && e.network && !e.timeout) return "Mav can't be reached right now.";
+  if (e && e.timeout) return "Mav took too long to answer.";
+  if (e && e.status >= 500) return "the assistant isn't answering (it may be restarting).";
+  return (e && e.message) || "something went wrong.";
+}
+
+/* A message that did not reach Mav stays in the thread, marked, with
+   "Send again" and "Edit" (back into the box): it is never silently lost. */
+function markUnsent(msg, el, err, { text = msg.text, files = [] } = {}) {
+  msg.unsent = true;
+  if (typeof pebbleAbort === "function") pebbleAbort();
+  if (!el || !document.body.contains(el)) {
+    toast(`Not sent: ${unsentReason(err)}`, { error: true });
+    return;
+  }
+  el.classList.add("is-unsent");
+  el.querySelector(".unsent-note")?.remove();
+  const note = document.createElement("div");
+  note.className = "unsent-note";
+  note.setAttribute("role", "alert");
+  note.innerHTML = `<span>Not sent: ${esc(unsentReason(err))}</span>
+    <button type="button" class="is-main" data-unsent="again">Send again</button>
+    <button type="button" data-unsent="edit">Edit</button>`;
+  el.appendChild(note);
+  const drop = () => {
+    const i = state.chat.messages.indexOf(msg);
+    if (i >= 0) state.chat.messages.splice(i, 1);
+    el.remove();
+    if (!state.chat.messages.length) renderThread();
+  };
+  note.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-unsent]");
+    if (!b) return;
+    drop();
+    if (b.dataset.unsent === "again") send(text, { files });
+    else {
+      const box = $("#chatInput");
+      box.value = text;
+      box.dispatchEvent(new Event("input"));
+      box.focus();
+    }
+  });
+  scrollToBottom(true);
 }
 
 /* Before the first word: the reply is already on screen, with its helper,
@@ -450,17 +516,30 @@ function paintStream(st) {
       st.thinking && st.thinking.remove();
       st.thinking = null;
       st.el = appendMessage(st.reply, { last: true, streaming: !st.done });
+      if (typeof pebbleLand === "function") pebbleLand(st.el);
     }
     if (st.el) {
       const stick = nearBottom();
       const bubble = st.el.querySelector(".bubble");
       const waiting = !st.reply.text && !st.done;
       st.el.classList.toggle("is-waiting", waiting);
-      renderFlow(bubble, st.reply.text || "", st.tools);
+      // Words reach us in bursts; they are shown at a steady pace instead,
+      // faster when more is waiting, so the answer flows rather than jumps.
+      const full = st.reply.text || "";
+      if (typeof st.shown !== "number") st.shown = 0;
+      if (st.shown > full.length) st.shown = full.length; // the text was rewritten
+      const behind = full.length - st.shown;
+      if (behind > 0) st.shown += Math.max(2, Math.ceil(behind * 0.2));
+      if (st.done || REDUCED_MOTION.matches || st.shown > full.length) st.shown = full.length;
+      const visible = full.slice(0, st.shown);
+      // A step shows once the text before it has.
+      const tools = st.tools.filter((t) => (Number(t.at) || 0) <= visible.length);
+      renderFlow(bubble, visible, tools);
       if (waiting) paintWaiting(st, bubble);
       else bubble.querySelectorAll(".is-wait").forEach((w) => w.remove());
       hydrateCharts(st.el);
       if (stick) scrollToBottom(true);
+      if (st.shown < full.length) paintStream(st);
     }
   });
 }
@@ -515,12 +594,35 @@ function applyEvent(st, ev, d) {
 }
 
 /* Consume an SSE response into `st` until it ends (or the tab leaves). */
+const STREAM_SILENCE_MS = 60000; // the server sends a keep-alive every 20 s
 async function consume(st, url, ctl) {
+  // Our own controller: the caller's (detach) aborts it, and so does the
+  // watchdog when nothing at all has arrived for a minute.
+  const own = new AbortController();
+  const onAbort = () => own.abort();
+  if (ctl) ctl.signal.addEventListener("abort", onAbort);
+  let heard = Date.now();
+  const dog = setInterval(() => {
+    if (Date.now() - heard > STREAM_SILENCE_MS) {
+      st.stalled = true;
+      own.abort();
+    }
+  }, 5000);
+  try {
+    await consumeBody(st, url, own.signal, () => (heard = Date.now()));
+  } finally {
+    clearInterval(dog);
+    if (ctl) ctl.signal.removeEventListener("abort", onAbort);
+  }
+}
+async function consumeBody(st, url, signal, onBytes) {
   const resp = await fetch(url, {
     headers: { Accept: "text/event-stream" },
-    signal: ctl && ctl.signal,
+    signal,
+    cache: "no-store",
   });
   if (!resp.ok || !resp.body) throw new Error("stream unavailable");
+  net.reached();
   const reader = resp.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
@@ -532,6 +634,7 @@ async function consume(st, url, ctl) {
       break; // detached or network hiccup: the server run continues
     }
     if (chunk.done) break;
+    onBytes();
     buf += decoder.decode(chunk.value, { stream: true });
     let idx;
     while ((idx = buf.indexOf("\n\n")) !== -1) {
@@ -556,26 +659,35 @@ async function consume(st, url, ctl) {
     }
     if (st.done) break;
   }
-  try {
-    reader.cancel();
-  } catch (_) {}
+  // cancel() answers with a promise that rejects once the connection was
+  // aborted (leaving the chat): that is expected, not an error.
+  reader.cancel().catch(() => {});
 }
 
-/* Run one answer to completion and settle its stream. */
-async function attachStream(st, qs, opts = {}) {
-  const url = `/api/stream?${qs.toString()}`;
+/* Run one answer to completion and settle its stream. `start` (the chat,
+   the message, the helper, files) asks the server to begin first. */
+async function attachStream(st, start, opts = {}) {
+  if (start) {
+    try {
+      await api.post("run/start", start, { timeout: 30000 });
+    } catch (e) {
+      return failStart(st, e, start, opts);
+    }
+  }
+  const url = `/api/stream?session=${encodeURIComponent(st.sid)}&from=0`;
   const ctl = new AbortController();
   st.ctl = ctl;
   try {
     await consume(st, url, ctl);
   } catch (e) {
-    if (e && e.name === "AbortError") {
+    if (e && e.name === "AbortError" && !st.stalled) {
       // We detached on purpose: the server run continues.
       st.ctl = null;
       return;
     }
   }
   st.ctl = null;
+  if (st.detached) return; // left mid-answer: watchDetached() follows it
   // The connection dropped mid-answer (phone asleep, Wi-Fi switch): the run
   // goes on server-side, so pick it up where we left off rather than settle
   // a half answer — that half answer plus the full one was the double reply.
@@ -583,7 +695,33 @@ async function attachStream(st, qs, opts = {}) {
   finalizeStream(st, opts);
 }
 
+/* The answer could not start. The message is kept (marked "Not sent"), or,
+   when this chat turned out to be busy already (another tab), it waits in
+   the queue and the running answer is shown. */
+function failStart(st, err, start, opts = {}) {
+  st.done = true;
+  clearInterval(st.tick);
+  if (st.raf) cancelAnimationFrame(st.raf);
+  st.raf = 0;
+  streams.delete(st.sid);
+  if (st.el) st.el.remove();
+  const retry = opts.retry || { text: start.prompt, files: [] };
+  if (err && err.status === 409) {
+    if (st.userEl) st.userEl.remove();
+    const i = state.chat.messages.indexOf(st.userMsg);
+    if (i >= 0) state.chat.messages.splice(i, 1);
+    enqueueMessage(st.sid, retry.text, retry.files);
+    reattach(st.sid);
+  } else if (state.chat.id === st.sid && st.userMsg) {
+    markUnsent(st.userMsg, st.userEl, err, retry);
+  } else {
+    toast(`A message could not be sent: ${unsentReason(err)}`, { error: true });
+  }
+  refreshStreamingUI();
+}
+
 async function resumeStream(st) {
+  st.stalled = false;
   for (const wait of [500, 1500, 4000, 8000]) {
     if (st.done) return;
     await new Promise((r) => setTimeout(r, wait));
@@ -630,6 +768,46 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("online", syncRunning);
 
+/* Answers running in chats that are not on screen have no connection
+   (detachStream): a light check every few seconds settles them when they
+   end, so the list stops showing them as running, a queued message goes
+   out, and a hidden tab still says the answer is ready. */
+let detachedTimer = 0;
+function watchDetached() {
+  if (detachedTimer) return;
+  detachedTimer = setTimeout(async () => {
+    detachedTimer = 0;
+    const waiting = [...streams.values()].filter((st) => st.detached && !st.done);
+    if (!waiting.length || !LIVE) return;
+    let runs = null;
+    try {
+      runs = (await api.get("runs", { retries: 0, timeout: 10000 })).runs || [];
+    } catch (_) {}
+    if (runs) {
+      const active = new Set(runs.filter((r) => r.status === "running").map((r) => r.session));
+      let settled = false;
+      for (const st of waiting) {
+        if (active.has(st.sid) || streams.get(st.sid) !== st) continue;
+        st.done = true;
+        clearInterval(st.tick);
+        streams.delete(st.sid);
+        settled = true;
+        const q = queueFor(st.sid);
+        const next = q.shift();
+        queues.set(st.sid, q);
+        if (next) sendQueued(st.sid, next);
+        if (document.hidden) notifyLocal(agentDisplay(st.reply.agent || st.agent || ""), "Your answer is ready.");
+      }
+      if (settled) {
+        refreshStreamingUI();
+        renderConvList();
+        loadConvs();
+      }
+    }
+    if ([...streams.values()].some((st) => st.detached && !st.done)) watchDetached();
+  }, 4000);
+}
+
 /* Reattach to a run already in progress on the server (tab came back). */
 async function reattach(sid) {
   if (!LIVE || isStreaming(sid)) return;
@@ -655,14 +833,18 @@ async function reattach(sid) {
   streams.set(sid, st);
   showWaiting(st);
   const url = `/api/stream?session=${encodeURIComponent(sid)}&from=0`;
+  st.ctl = new AbortController();
   try {
-    await consume(st, url, null);
-  } catch (_) {
+    await consume(st, url, st.ctl);
+  } catch (e) {
+    if (st.detached) return; // we left the chat: watchDetached() follows it
     // Could not reattach (run gone): drop it silently — the thread reloads.
     streams.delete(sid);
     refreshStreamingUI();
     return;
   }
+  st.ctl = null;
+  if (st.detached) return;
   if (!st.done) await resumeStream(st);
   finalizeStream(st, {});
 }
@@ -710,7 +892,12 @@ async function finalizeStream(st, opts = {}) {
       state.chat.messages = trimmed;
       if (trimmed.length !== msgs.length) renderThread();
       state.chat.messages.push(reply);
-      st.replyEl = appendMessage(reply, { last: true, meta: true });
+      const arriving = st.el && st.el.classList.contains("is-arriving");
+      st.replyEl = appendMessage(reply, { last: true, meta: true, enter: false });
+      if (arriving) {
+        st.replyEl.classList.add("is-arriving");
+        pebble.landing = st.replyEl;
+      }
       if (S.speak) speak(reply.text);
       if (routineDraft) offerRoutine(routineDraft);
     }
@@ -751,23 +938,10 @@ function sendQueued(sid, item) {
   };
   streams.set(sid, st);
   const agent = (state.convs.find((c) => c.id === sid) || {}).agent || "";
-  const qs = new URLSearchParams({
-    prompt: item.text || "(see the attached files)",
-    session: sid,
-    agent,
-  });
+  const start = { session: sid, prompt: item.text || "(see the attached files)", agent };
   if (item.files && item.files.length)
-    qs.set(
-      "files",
-      JSON.stringify(
-        item.files.map((f) => ({
-          url: f.url,
-          mime: f.mime,
-          filename: f.filename,
-        })),
-      ),
-    );
-  attachStream(st, qs, { prompt: item.text });
+    start.files = item.files.map((f) => ({ url: f.url, mime: f.mime, filename: f.filename }));
+  attachStream(st, start, { prompt: item.text, retry: item });
 }
 
 function addError(msg) {
@@ -844,21 +1018,31 @@ function demoReply(text, draft) {
   const reply = { role: "mav", agent: a, ts: start, text: "", tools: [] };
   setStreaming(true);
   const el = appendMessage(reply, { last: true, meta: true, streaming: true });
+  if (typeof pebbleLand === "function") pebbleLand(el);
   const host = el.querySelector(".bubble");
   const steps = ans.tools.map((t, i) => ({ ...t, start: start + i * 500, end: start + i * 500 + Math.min(t.end - t.start, 900) }));
+  // As a real answer: the recap first, then the steps, then the rest.
+  const recap = ans.recap || "";
+  const lead = recap ? 700 : 0;
+  if (recap)
+    setTimeout(() => {
+      reply.text = recap;
+      renderFlow(host, reply.text, reply.tools);
+    }, 250);
+  const at = recap.length;
   steps.forEach((t, i) => {
     setTimeout(() => {
-      reply.tools.push({ ...t, at: 0, status: "running", end: undefined, output: "" });
+      reply.tools.push({ ...t, at, status: "running", end: undefined, output: "" });
       renderFlow(host, reply.text, reply.tools);
-    }, 250 + i * 500);
+    }, lead + 250 + i * 500);
     setTimeout(() => {
-      reply.tools[i] = { ...t, at: 0 };
+      reply.tools[i] = { ...t, at };
       renderFlow(host, reply.text, reply.tools);
-    }, 650 + i * 500);
+    }, lead + 650 + i * 500);
   });
   const words = ans.text.split(/(\s+)/);
-  const t0 = 400 + steps.length * 500;
-  let n = 0;
+  const t0 = lead + 400 + steps.length * 500;
+  let n = recap ? recap.split(/(\s+)/).length : 0;
   const tick = () => {
     n = Math.min(words.length, n + 6);
     reply.text = words.slice(0, n).join("");
