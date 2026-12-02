@@ -101,7 +101,25 @@ seed_provider() {
 # Run "$@", restart it when the web app asks (the flag file changes) or when
 # it exits; re-read the env files on every start (new model, new keys).
 child=0
-stop() { [[ "$child" != 0 ]] && kill "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0; }
+# Stop the child: ask (TERM), and if it is still there after a few seconds,
+# insist (KILL). The engine waits for its open event streams on the way out;
+# on a slow or emulated CPU (arm64 under QEMU) that took over a minute, and a
+# restart asked from the web app never came: it must never wait for that.
+end_child() {
+  [[ "$child" != 0 ]] || return 0
+  kill "$child" 2>/dev/null || true
+  local grace="${MAV_STOP_GRACE:-10}" i
+  for ((i = 0; i < grace * 2; i++)); do
+    kill -0 "$child" 2>/dev/null || break
+    sleep 0.5
+  done
+  if kill -0 "$child" 2>/dev/null; then
+    log "still running ${grace} s after the stop request: stopping it now"
+    kill -KILL "$child" 2>/dev/null || true
+  fi
+  wait "$child" 2>/dev/null || true
+}
+stop() { end_child; exit 0; }
 trap stop TERM INT
 supervise() {
   local seen now
@@ -118,11 +136,10 @@ supervise() {
       now="$(stat -c %Y "$MAV_RESTART_FLAG" 2>/dev/null || echo 0)"
       if [[ "$now" != "$seen" ]]; then
         log "restart requested"
-        kill "$child" 2>/dev/null || true
         break
       fi
     done
-    wait "$child" 2>/dev/null || true
+    end_child
     child=0
     sleep 1
   done

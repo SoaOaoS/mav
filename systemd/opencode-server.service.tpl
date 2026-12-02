@@ -16,6 +16,9 @@ EnvironmentFile=-__ENV_SERVER__
 ExecStart=__RUN_OPENCODE__
 Restart=on-failure
 RestartSec=5
+# The engine waits for its open event streams when it stops: a restart from
+# the web app never waits more than this for it (systemd's default is 90 s).
+TimeoutStopSec=15
 
 [Install]
 WantedBy=multi-user.target
