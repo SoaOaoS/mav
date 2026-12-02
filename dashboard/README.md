@@ -125,6 +125,7 @@ demo, PWA). No bundler.
 | GET/POST | `/api/auth/state` · `setup` · `login` · `logout` · `password` | sign-in (login takes an optional `name`) |
 | GET/POST | `/api/family` · `family/add` · `rename` · `password` · `remove` | family accounts (owner only) |
 | GET      | `/api/status`                                                                        | assistant health, model, counters                                                |
+| POST     | `/api/run/start` `{session, prompt, agent, files}`                                    | start an answer (the web app's way: the message in the body); read it from `/api/stream?session=&from=0` |
 | GET      | `/api/stream?prompt=&session=&agent=`                                                | **SSE** answer (`start`, `delta`, `reset`, `tool`, `done`, `error`); `&from=N` resumes |
 | GET      | `/api/sessions`, `/api/session?id=`                                                  | chats, one chat's messages (one per turn; `running` = answer in progress) |
 | POST     | `/api/session/new` · `rename` · `delete` · `abort` · `summary` · `agent` · `pin`     | chat actions                                                                     |
