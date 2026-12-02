@@ -701,6 +701,28 @@ def _ts(ms) -> str:
         return ""
 
 
+# The general prompt: how every answer of a chat starts and how Mav talks,
+# for every helper (prompt_general.md). Sent with each message as the
+# engine's per-message `system` text, so Mav's own background calls (titles,
+# facts) and the routines never get it. MAV_GENERAL_PROMPT points elsewhere,
+# or to an empty file to turn it off.
+GENERAL_PROMPT_FILE = Path(os.environ.get("MAV_GENERAL_PROMPT")
+                           or Path(__file__).with_name("prompt_general.md"))
+_general_cache: dict = {"key": None, "text": ""}
+
+
+def general_prompt() -> str:
+    """The general prompt's text (read again only when the file changes)."""
+    try:
+        st = GENERAL_PROMPT_FILE.stat()
+        key = (str(GENERAL_PROMPT_FILE), st.st_mtime_ns, st.st_size)
+        if _general_cache["key"] != key:
+            _general_cache.update(key=key, text=GENERAL_PROMPT_FILE.read_text(encoding="utf-8").strip())
+        return _general_cache["text"]
+    except OSError:
+        return ""
+
+
 def _model_body(small: bool = False, ref: str = "") -> dict:
     """The model to use; `small` = background work (titles, facts, summaries),
     which goes to the cheaper model chosen in Settings → Usage, if any; `ref`:
@@ -810,4 +832,4 @@ def save_upload(name: str, data_b64: str, mime: str = "") -> dict:
 INTERRUPTED: set[str] = set()
 
 
-__all__ = ['QUICK_AGENT', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']
+__all__ = ['QUICK_AGENT', 'general_prompt', 'GENERAL_PROMPT_FILE', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']

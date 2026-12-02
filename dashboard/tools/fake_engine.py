@@ -129,6 +129,12 @@ def _delta(sid: str, entry: dict, part: dict, delta: str) -> None:
         "field": "text", "delta": delta}})
 
 
+def recap_for(body: dict) -> str:
+    visible = [p.get("text", "") for p in body.get("parts", []) if p.get("type") == "text" and not p.get("synthetic")]
+    asked = " ".join((visible[-1] if visible else "").split())[:80]
+    return f"You'd like me to look into “{asked}”: I'll check a source first."
+
+
 def add_multi_step(sid: str, body: dict) -> None:
     """A delegating turn: helper step, then the answer written word by word."""
     user = {
@@ -140,7 +146,8 @@ def add_multi_step(sid: str, body: dict) -> None:
         "info": {"id": uuid.uuid4().hex, "role": "assistant", "finish": None,
                  "agent": agent, "time": {"created": now_ms()}},
         "parts": [
-            {"type": "text", "text": "Let me look into that."},
+            # The helpers open with a recap of what is asked, before any tool.
+            {"type": "text", "text": recap_for(body)},
             {"type": "tool", "id": uuid.uuid4().hex, "callID": "call_1", "tool": "task",
              "state": {"status": "running", "time": {"start": now_ms()},
                        "input": {"subagent_type": "researcher",

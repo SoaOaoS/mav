@@ -309,6 +309,16 @@ class EngineEvents:
             self._thread = threading.Thread(target=self._loop, name="engine-events", daemon=True)
             self._thread.start()
 
+    def wait_connected(self, timeout: float) -> bool:
+        """Wait (a little) for the event stream. A chat watched before it is
+        up is marked as having missed events, and its words then come from
+        the engine's copy only: the whole answer at once, at the end. That
+        was the first answer after every start of Mav."""
+        end = time.time() + timeout
+        while not self.connected and time.time() < end:
+            time.sleep(0.02)
+        return self.connected
+
     @staticmethod
     def session_of(event: dict) -> str:
         props = event.get("properties") or {}
@@ -576,6 +586,12 @@ def stream_answer(
     if ag:
         body["agent"] = ag
     body.update(mav_chat._model_body(ref=meta.get("model", "")))
+    # A person's chat (not one of Mav's own calls): every helper first says
+    # back, in plain words, what is asked, then works (prompt_general.md).
+    if not raw_session:
+        general = mav_chat.general_prompt()
+        if general:
+            body["system"] = general
 
     if mav_store.budget_blocked():
         b = mav_core.USAGE.budget()
@@ -634,6 +650,7 @@ def stream_answer(
     # Mirror this chat's events from now on: the prompt's first words may
     # come back before the request returns.
     ENGINE_EVENTS.start()
+    ENGINE_EVENTS.wait_connected(2.0)
     ENGINE_EVENTS.watch(sid)
     try:
         t_sent = time.time()  # speed is measured from here (2.1: time to first word)
