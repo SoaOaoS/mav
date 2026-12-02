@@ -49,9 +49,14 @@ progress, what was delivered, what comes next.
 - **The right model for each message** (opt-in): short questions go to a
   fast, cheap model; real work (a plan, an analysis, a file, a page, code)
   to your main one. Each answer says which one wrote it and why.
-- **Answers that stream word by word**, with each tool step shown where it
-  happened. Edit a question, regenerate cleanly, continue in a new chat from
-  any answer, compact a long chat, give one chat its own model.
+- **Answers that start by saying back what you asked**, in plain words,
+  before Mav goes to work; then they stream word by word, with each tool
+  step shown where it happened. Edit a question, regenerate cleanly,
+  continue in a new chat from any answer, compact a long chat, give one
+  chat its own model.
+- **Solid when the network is not**: a message that cannot go stays, with
+  "Send again"; Mav out of reach shows a banner and catches up by itself;
+  an answer survives a reload, a sleeping phone or a second tab.
 - **Helpers**: the Assistant calls in the Researcher, Writer, Planner or
   Money when it helps — or you pick one. Create your own.
 - **Memory** you can read and edit, used in every new chat.
@@ -127,7 +132,7 @@ Moving from the installer to Docker: `sudo ./scripts/migrate-to-docker.sh`.
 
 Everything runs on your machine. The only thing that leaves it is what you
 send to the model provider you chose — nothing at all with a local Ollama.
-No account, no telemetry.
+No account, no telemetry, not even a font fetched from a CDN.
 
 ## Contributing
 

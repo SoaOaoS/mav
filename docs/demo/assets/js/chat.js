@@ -39,8 +39,10 @@ function newChat(agent, { push = true } = {}) {
   setTimeout(() => $("#chatInput").focus(), 50);
 }
 
-// Detach the stream that belongs to the chat we are leaving: keep it in the
-// map (it keeps flowing), but drop its DOM so another chat can render.
+// Leaving a chat whose answer runs: the answer goes on server-side, but its
+// connection closes (a browser keeps only six per server; a few background
+// answers would block the rest of the app). It stays in the map, marked
+// detached; watchDetached() tells when it ends, and coming back replays it.
 function detachStream(sid) {
   const st = streamOf(sid);
   if (!st) return;
@@ -49,6 +51,12 @@ function detachStream(sid) {
   if (st.thinking) st.thinking.remove();
   st.thinking = null;
   st.el = null; // the bubble is recreated on reattach / when we come back
+  if (!st.done && st.ctl) {
+    st.detached = true;
+    st.ctl.abort();
+    st.ctl = null;
+    watchDetached();
+  }
 }
 
 async function openChat(id, { push = true } = {}) {
@@ -79,6 +87,12 @@ async function openChat(id, { push = true } = {}) {
     state.chat.title = s.title || state.chat.title;
     state.chat.agent = s.agent || state.chat.agent;
     state.chat.model = s.model || "";
+    // Its answer ran while we were away: read it again from the start.
+    const old = streamOf(id);
+    if (old && old.detached) {
+      clearInterval(old.tick);
+      streams.delete(id);
+    }
     const st0 = streamOf(id);
     // While an answer runs, its text belongs to the live bubble only.
     state.chat.messages =
@@ -98,11 +112,40 @@ async function openChat(id, { push = true } = {}) {
     } else {
       reattach(id);
     }
-  } catch (_) {
-    renderThread();
-    toast("Could not load this chat.", { error: true });
+  } catch (e) {
+    if (state.chat.id !== id) return;
+    messagesEl.innerHTML = `<div class="thread-error" role="alert">
+      <p>${e && e.network ? "Mav can't be reached, so this chat could not be loaded." : "This chat could not be loaded."}</p>
+      <button class="btn btn-primary btn-sm" type="button" id="chatRetry">${I("refresh")} Try again</button>
+    </div>`;
+    $("#chatRetry").addEventListener("click", () => {
+      state.chat.id = null; // reload it for real
+      openChat(id, { push: false });
+    });
   }
   refreshStreamingUI();
+}
+
+/* The chat on screen, read again when it may have moved on without us
+   (another tab or device answered, the connection came back). Drawn again
+   only if something changed, so an open step stays open. */
+async function refreshCurrentChat() {
+  const id = state.chat.id;
+  if (!LIVE || !id || isStreaming(id) || state.chat.messages.some((m) => m.unsent)) return;
+  try {
+    const s = await api.get(`session?id=${encodeURIComponent(id)}`, { retries: 0 });
+    if (state.chat.id !== id || isStreaming(id)) return;
+    if (s.running) return reattach(id);
+    const fresh = s.messages || [];
+    const mine = state.chat.messages;
+    const last = (ms) => (ms.length ? ms[ms.length - 1] : null);
+    const changed =
+      fresh.length !== mine.length ||
+      (last(fresh) && last(mine) && last(fresh).id && last(mine).id && last(fresh).id !== last(mine).id);
+    if (!changed) return;
+    state.chat.messages = fresh;
+    renderThread();
+  } catch (_) {}
 }
 
 function updateChatActions() {
@@ -232,7 +275,7 @@ function threadEl() {
 
 function appendMessage(
   m,
-  { last = false, scroll = true, streaming = false, meta = null } = {},
+  { last = false, scroll = true, streaming = false, meta = null, enter = scroll } = {},
 ) {
   const t = threadEl();
   t.querySelectorAll(".msg.is-last").forEach((x) =>
@@ -274,6 +317,8 @@ function appendMessage(
     hydrateCharts(el);
   }
   el._msg = m;
+  // Arriving now (not a chat drawn again): it comes in with a movement.
+  if (enter) el.classList.add("is-new");
   t.appendChild(el);
   if (scroll) scrollToBottom();
   return el;
@@ -704,14 +749,25 @@ chatInput.addEventListener("keydown", (e) => {
     $("#chatForm").requestSubmit();
   }
 });
+let submitting = false;
 $("#chatForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (submitting) return; // Enter held down, a double click
+  if (!chatInput.value.trim() && !state.pendingFiles.length) return;
+  // Sent while the app is still starting: the words stay in the box (the
+  // send button says it is on its way) until Mav can take them.
+  if (booting) {
+    submitting = true;
+    $("#chatForm").classList.add("is-sending");
+    await appReady;
+    $("#chatForm").classList.remove("is-sending");
+    submitting = false;
+  }
   const text = chatInput.value;
   if (!text.trim() && !state.pendingFiles.length) return;
   chatInput.value = "";
   autoGrow(chatInput);
   hideSlash();
-  await appReady; // sent while the app was still starting
   // Anything but a question (delegate, a routine, watch, remember) is done
   // right away by the intent bar (desk.js).
   if (dispatchIntent(text)) return;

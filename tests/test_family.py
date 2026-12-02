@@ -174,6 +174,7 @@ class FamilyIsolationTest(unittest.TestCase):
         for path in ("/api/session/rename", "/api/session/delete", "/api/session/summary", "/api/run/stop"):
             self.assertEqual(self.alice.post(path, {"id": mine, "title": "x"})[0], 404, path)
         self.assertEqual(self.alice.post("/api/ask", {"prompt": "hi", "session": mine})[0], 404)
+        self.assertEqual(self.alice.post("/api/run/start", {"prompt": "hi", "session": mine})[0], 404)
         self.assertEqual(self.owner.get(f"/api/session?id={hers}")[0], 404)
         self.assertEqual(self.owner.get(f"/api/session?id={mine}")[0], 200)
 
@@ -183,6 +184,11 @@ class FamilyIsolationTest(unittest.TestCase):
         self.assertIn("event: done", body.decode() if isinstance(body, bytes) else str(body))
         msgs = self.alice.get(f"/api/session?id={hers}")[1]["messages"]
         self.assertIn("pistachio", " ".join(m["text"] for m in msgs))
+        # The same through the POST start the web app uses.
+        self.assertEqual(self.alice.post("/api/run/start", {"prompt": "and the word walnut", "session": hers})[0], 200)
+        st, body = self.alice.get(f"/api/stream?session={hers}&from=0")
+        self.assertEqual(st, 200)
+        self.assertIn("walnut", body.decode() if isinstance(body, bytes) else str(body))
         self.assertEqual([r["session"] for r in self.owner.get("/api/runs")[1]["runs"]], [])
 
     def test_4_routines_are_private(self):

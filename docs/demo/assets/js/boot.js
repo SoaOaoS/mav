@@ -7,8 +7,9 @@
       document.documentElement.dataset.theme = t;
   } catch (_) {}
   // Safety net: never leave the app behind the splash, even if app.js
-  // fails to load. Cleared far before a user would notice.
+  // fails to load (app.js, once running, handles a slow start itself).
   setTimeout(function () {
+    if (window.MAV_BOOTING) return;
     var s = document.getElementById("splash");
     if (s) s.classList.add("is-done");
     document.body.classList.remove("is-loading");

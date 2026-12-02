@@ -74,6 +74,39 @@ class ChatPower(unittest.TestCase):
         self.assertEqual(events[-1][0], "done", events[-3:])
         return events[-1][1]["text"]
 
+    def prompts_sent(self, fn):
+        """Run fn and return the bodies sent to the engine's prompt_async."""
+        sent, real = [], mav_api.mav_core.http_json
+
+        def spy(url, method="GET", body=None, timeout=8):
+            if url.endswith("/prompt_async"):
+                sent.append(body)
+            return real(url, method=method, body=body, timeout=timeout)
+
+        with mock.patch.object(mav_api.mav_core, "http_json", side_effect=spy):
+            fn()
+        return sent
+
+    def test_a_chat_gets_the_general_prompt_mavs_own_calls_do_not(self):
+        general = mav_api.mav_chat.general_prompt()
+        self.assertIn("before the first tool call", general)
+        # A person's chat: the general prompt rides along as `system`.
+        sid = mav_api.create_session()["id"]
+        sent = self.prompts_sent(lambda: list(mav_api.stream_answer("find a ramen place", sid, "assistant")))
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0]["system"], general)
+        # Mav's own call (raw session): nothing added.
+        raw = mav_api.http_json(f"{self.url}/session", method="POST", body={"title": "mav-internal"})["id"]
+        sent = self.prompts_sent(lambda: list(mav_api.stream_answer("Write a title of 2 to 5 words", raw,
+                                                                     "assistant", raw_session=True)))
+        self.assertNotIn("system", sent[0])
+        # An empty file turns it off.
+        empty = Path(tempfile.mkdtemp()) / "none.md"
+        empty.write_text("")
+        with mock.patch.object(mav_api.mav_chat, "GENERAL_PROMPT_FILE", empty):
+            sent = self.prompts_sent(lambda: list(mav_api.stream_answer("and now?", sid, "assistant")))
+        self.assertNotIn("system", sent[0])
+
     def view(self, sid):
         info = mav_api.session_info(sid)
         return mav_api.session_messages(sid, revert_from=(info.get("revert") or {}).get("messageID", ""))

@@ -105,6 +105,7 @@ MEMBER_POST = frozenset({
     "/api/proactivity", "/api/watch/add", "/api/watch/remove", "/api/upload", "/api/push/subscribe",
     "/api/push/unsubscribe", "/api/push/test", "/api/push/ack",
     "/api/session/revert", "/api/session/fork", "/api/session/compact", "/api/session/model",
+    "/api/run/start",
 })
 MEMBER_POST_PREFIXES = ("/api/auth/", "/api/memory/")
 
@@ -115,7 +116,8 @@ SESSION_POST = {"/api/session/rename": "id", "/api/session/agent": "id", "/api/s
                 "/api/session/interrupt": "id", "/api/session/summary": "id",
                 "/api/run/stop": "id", "/api/ask": "session",
                 "/api/session/revert": "id", "/api/session/fork": "id",
-                "/api/session/compact": "id", "/api/session/model": "id"}
+                "/api/session/compact": "id", "/api/session/model": "id",
+                "/api/run/start": "session"}
 
 
 # The largest request body read into memory (JSON with base64 uploads); a
@@ -124,8 +126,8 @@ MAX_BODY = int(os.environ.get("MAV_MAX_BODY", str(64 * 1024 * 1024)))
 
 # Who may embed or script the pages: only Mav itself (fonts from Google;
 # images from anywhere, as answers can show them).
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; "
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "font-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob:; "
        "connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
        "frame-ancestors 'none'")
 
@@ -610,6 +612,23 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001
             return self._send(500, {"error": str(exc)})
 
+    def _run_start(self, payload: dict):
+        """Start an answer from a POST body, then read it with /api/stream.
+
+        The prompt travels in the body, so a long message (a pasted document)
+        is never cut by the size limit of an address."""
+        sid = str(payload.get("session") or "")
+        prompt = str(payload.get("prompt") or "").strip()
+        if not sid or not prompt:
+            return self._send(400, {"ok": False, "error": "A chat and a message are needed."})
+        run = mav_stream.get_run(sid)
+        if run is not None and run.status == "running":
+            return self._send(409, {"ok": False, "error": "already running", "session": sid})
+        files = [mav_media._guess_file(x if isinstance(x, dict) else {"url": x})
+                 for x in payload.get("files") or [] if isinstance(x, (dict, str))]
+        mav_stream.start_run(prompt, sid, str(payload.get("agent") or ""), files)
+        return self._send(200, {"ok": True, "session": sid})
+
     def _stream(self, p: dict):
         """Start a new answer, or attach to the one already running.
 
@@ -744,6 +763,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, mav_stream.interrupt_session(payload.get("id", "")))
             if path == "/api/run/stop":
                 return self._send(200, mav_stream.stop_run(payload.get("id", "")))
+            if path == "/api/run/start":
+                return self._run_start(payload)
             if path == "/api/session/revert":
                 sid = payload.get("id", "")
                 mid = str(payload.get("message") or "") or mav_chat.last_user_message(sid)
@@ -973,6 +994,7 @@ class Handler(BaseHTTPRequestHandler):
         ".webmanifest": "application/manifest+json",
         ".json": "application/json",
         ".ico": "image/x-icon",
+        ".woff2": "font/woff2",
         ".crt": "application/x-x509-ca-cert",
         ".cer": "application/x-x509-ca-cert",
         ".pem": "application/x-pem-file",
@@ -1055,6 +1077,8 @@ def main():
     threading.Thread(target=mav_store.prepare_database, name="schema", daemon=True).start()
     # Connections started as soon as the engine is, not on the first message.
     threading.Thread(target=mav_engine.keep_engine_warm, name="engine-warm", daemon=True).start()
+    # Follow the engine's events from the start: the first answer streams too.
+    mav_stream.ENGINE_EVENTS.start()
 
     srv = ThreadedHTTPServer((mav_core.BIND, mav_core.PORT), Handler)
     print(f"mav-api listening on http://{mav_core.BIND}:{mav_core.PORT} (static: {mav_core.STATIC_DIR})", flush=True)

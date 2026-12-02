@@ -189,7 +189,12 @@ class AppE2E(unittest.TestCase):
         # Enter, not a click: a click waits for the start-up screen to go.
         page.fill("#chatInput", "what time is it in Lima?")
         page.press("#chatInput", "Enter")
+        # While it starts, the words stay in the box and the send button
+        # shows it is on its way: nothing seems to vanish.
+        self.assertEqual(page.input_value("#chatInput"), "what time is it in Lima?")
+        self.assertIn("is-sending", page.get_attribute("#chatForm", "class") or "")
         page.wait_for_function("location.hash.startsWith('#chat/')", timeout=10000)
+        self.assertEqual(page.input_value("#chatInput"), "")
         page.wait_for_function(
             "[...document.querySelectorAll('.bubble')].some(b => b.textContent.includes('You said'))",
             timeout=20000)

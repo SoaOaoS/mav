@@ -37,12 +37,17 @@ bot/                    worker; shared modules imported by the web app too
 dashboard/
   index.html              the whole app shell (ids are contracts, see below)
   assets/js/*.js          classic scripts, one global scope, loaded in order
-  assets/css/style.css    the only style sheet (tokens at the top)
+                          (util.js: apiFetch + net, the only way to call the API;
+                          pebble.js: the little Mav of a new chat)
+  assets/css/style.css    the only style sheet (tokens and bundled fonts at the top)
+  assets/fonts/           the three typefaces (OFL), never a font CDN
   server/mav_api.py       HTTP entry point and routes (a facade over the modules)
   server/mav_core.py      config, Postgres pool, JSON helpers, per-request user
   server/mav_engine.py    the engine as a service: status, restart, MCP, provider, defaults
   server/mav_stream.py    answers: engine event mirror, run registry, SSE
   server/mav_chat.py      sessions, titles, facts, revert/fork/compact, export
+  server/prompt_general.md  the general prompt sent with every chat message
+                          (say back the request in plain words, then the tools)
   server/mav_router.py    fast vs main model per message (pure rules)
   server/mav_routines.py  routines, briefing, onboarding, actions, watch
   server/mav_store.py     memory, drafts, mail, usage, channels, calendars, backups
@@ -85,6 +90,9 @@ tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py
   `message.part.updated` events; the messages endpoint shows a text being
   written as empty. Keep the polling fallback (`--legacy-events` engines).
 - Mav's own background calls use the hidden `quick` agent (no tools).
+- Behaviour every helper shares in a person's chat (open by saying back the
+  request, plain words) goes in `prompt_general.md`, sent as the message's
+  `system`; not in each helper, and never in the owner's own `AGENTS.md`.
 - Engine defaults are applied once and never override the owner's settings
   (`ensure_engine_defaults`).
 
@@ -94,7 +102,13 @@ tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py
 - Element ids and the classes the scripts generate are contracts with the
   scripts and the browser tests. Rename one only with every use.
 - The app must work in **demo mode** (served without the server, sample data
-  in `app.js`): guard live calls with `LIVE` / `needLive()`.
+  in `app.js`): guard live calls with `LIVE` / `needLive()`. A real install
+  never falls into the demo: it waits for Mav and says so.
+- Call the API with `api.get` / `api.post` only (time limits, retries, the
+  reconnect banner). A message the person typed is never dropped: if it
+  cannot go, it stays, marked, with a way to send it again.
+- Motion respects `prefers-reduced-motion` (CSS caps it; JS checks
+  `REDUCED_MOTION` before animating).
 - After any change in `dashboard/`, run `scripts/build-demo.sh` and commit
   `docs/demo/` (CI fails otherwise).
 - Style: tokens on `:root` (light, dark by system, forced dark), 8 px grid,

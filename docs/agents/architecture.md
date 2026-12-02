@@ -18,16 +18,25 @@ How Mav works inside, for agents changing it. Start with the map in
    - `watch` → the Keep an eye on form, prefilled.
    - `remember` → `POST /api/memory/fact/add`.
 2. **`send()`** (`stream.js`) creates the chat if needed (`/api/session/new`),
-   then opens `GET /api/stream?prompt=&session=&agent=` (SSE).
-3. **`mav_api._stream`** starts a `Run` (`mav_stream.start_run`): the answer
-   runs in its own thread, detached from the browser. A client that comes
-   back attaches with `?from=N` and gets the missed events replayed.
+   starts the answer with `POST /api/run/start` (the message in the body, so
+   a pasted document is never too long), then reads it from
+   `GET /api/stream?session=&from=0` (SSE). A message that cannot start
+   stays in the thread, marked "Not sent", with Send again / Edit
+   (`markUnsent`).
+3. **`mav_api._run_start`** starts a `Run` (`mav_stream.start_run`): the
+   answer runs in its own thread, detached from the browser. A client that
+   comes back attaches with `?from=N` and gets the missed events replayed.
+   (`GET /api/stream?prompt=…` still starts one too, for scripts.)
 4. **`stream_answer`** (`mav_stream.py`) builds the prompt body: the parts
    (`mav_chat._parts`: images and PDFs as files, text files as text, the
    rest described), the agent (explicit > chat's > default), the model
    (chat's own > routed > default), memory as a hidden part at the start of
-   a chat, the briefing context when there is one. It checks the budget,
-   then `POST /session/{id}/prompt_async`.
+   a chat, the briefing context when there is one, and the **general
+   prompt** (`dashboard/server/prompt_general.md`) as the engine's
+   per-message `system` text: every helper first says back, in plain words,
+   what is asked, before any tool call. It goes with a person's chats only
+   (not Mav's own `raw_session` calls, not the routines). It checks the
+   budget, then `POST /session/{id}/prompt_async`.
 5. **Following the turn.** `ENGINE_EVENTS` keeps one connection to the
    engine's `/event` stream. Before the prompt is sent, the chat is
    `watch`ed: from then on the mirror applies `message.updated`,
@@ -99,6 +108,31 @@ daily digest.
 Every row and file that belongs to a person carries their id (`chat_id`,
 `owner`, `user`); `mav_core.mine()` builds the SQL condition and
 `mav_core.as_user()` sets who the current thread works for.
+
+## The web app in the browser: staying up
+
+- **Network** (`util.js`): `api.get` / `api.post` go through `apiFetch`:
+  a time limit on every call (30 s / 120 s by default), reads tried again
+  after a blip or a 502/503/504, actions never sent twice. `net` knows if
+  Mav can be reached: a failed connection is checked on `/api/health`, the
+  `#netBanner` shows while it fails, and `mav:back` tells the app to catch
+  up (status, chats, running answers, the chat on screen).
+- **Start** (`app.js: boot`): the demo only when the page says so
+  (`<html data-demo>`, set by `scripts/build-demo.sh`) or when there is no
+  Mav API at all (a static 404). A Mav that answers late is waited for,
+  with a "Connecting" banner; a message sent meanwhile stays in the box.
+- **Answers**: only the chat on screen keeps a connection (a browser has six
+  per server). Leaving a chat mid-answer aborts it (`detachStream`); a
+  light `/api/runs` check settles it (`watchDetached`); coming back replays
+  it. A stream silent for a minute is picked up again (`consume`'s
+  watchdog). Text is shown at a steady pace (`paintStream`), each step once
+  the text before it is.
+- **Rendering**: a markdown failure falls back to plain text (`safeMd`); an
+  uncaught error shows one toast with Reload (`reportCrash`).
+- **The little Mav** (`pebble.js`): the pebble on the message box of a new
+  chat; on send it flies into the reply's avatar (`pebbleLaunch` /
+  `pebbleLand`). Mav's own avatar is the same pebble (`agentAvatar`).
+- **Fonts** are bundled (`assets/fonts`, OFL): no request to a font CDN.
 
 ## The web app's server
 

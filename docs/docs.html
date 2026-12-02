@@ -7,12 +7,7 @@
     <meta name="description" content="Installer, utiliser et régler Mav, l'assistant libre qui tourne chez vous : Docker ou installeur, barre d'intention, routines, mémoire, modèles, connexions, dépannage." />
     <meta name="theme-color" content="#0f0e0b" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="assets/fonts/instrument-sans-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -189,7 +184,9 @@ sudo ./scripts/migrate-to-docker.sh --dry-run  # seulement montrer ce qui serait
 
         <section id="conversation">
           <h2><span class="mono">Utiliser · 10</span>Conversations</h2>
-          <p>Les réponses s'affichent mot à mot ; chaque étape (recherche, page lue, aide appelée) apparaît là où elle a eu lieu, avec ses entrées, sa sortie et sa durée. Sous chaque réponse : copier, télécharger, régénérer, continuer ailleurs, lire à voix haute, et le temps mis.</p>
+          <p>Chaque réponse commence par redire simplement ce que vous demandez, et ce que Mav va faire, avant toute recherche ou appel d'outil : vous voyez tout de suite s'il a compris. Cette règle vaut pour toutes les aides ; elle est écrite dans <code>dashboard/server/prompt_general.md</code> (un fichier vide la désactive).</p>
+          <p>Les réponses s'affichent ensuite mot à mot ; chaque étape (recherche, page lue, aide appelée) apparaît là où elle a eu lieu, avec ses entrées, sa sortie et sa durée. Sous chaque réponse : copier, télécharger, régénérer, continuer ailleurs, lire à voix haute, et le temps mis.</p>
+          <p>Un message qui ne peut pas partir (moteur qui redémarre, réseau coupé) reste affiché avec <strong>Renvoyer</strong> et <strong>Modifier</strong> ; si Mav est injoignable, un bandeau le dit et l'application se remet à jour seule dès son retour.</p>
           <ul>
             <li><strong>Modifier</strong> un de vos messages : il est repris avec ce qui suit, et son texte revient dans la boîte.</li>
             <li><strong>Régénérer</strong> reprend la dernière question avant de la reposer : la conversation la garde une seule fois et le modèle ne voit plus l'ancienne réponse.</li>
