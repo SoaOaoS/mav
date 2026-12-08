@@ -1,0 +1,59 @@
+---
+title: Routines et briefing
+nav: Routines
+description: Une routine fait quelque chose seule, à l'heure ou quand un événement arrive, et ne vous dérange que s'il y a quelque chose à dire. Les rythmes possibles, les conditions, le briefing du matin et les niveaux de proactivité.
+replaces: routines>les-rythmes
+---
+
+Une routine est **une consigne et un rythme** : « dis-moi s'il faut un parapluie », chaque matin à 7 h. Chaque routine a sa conversation, où arrivent ses rapports et où vous pouvez poursuivre.
+
+## Créer une routine
+
+- Dans la barre, écrivez-la comme vous la diriez : « Chaque vendredi à 18 h, rappelle-moi d'arroser les plantes ». Mav reconnaît la forme **Every…** et ouvre le formulaire rempli. Il comprend le français, l'anglais et l'espagnol.
+- Ou **Routines → New**, ou une idée toute prête de la page **Ideas**.
+- Après une bonne réponse, Mav propose parfois d'en faire une routine.
+
+## Les rythmes
+
+| Rythme | Exemple |
+| --- | --- |
+| Chaque jour, à une heure | tous les jours à 7 h 30 |
+| Certains jours | du lundi au vendredi à 8 h 30 |
+| Chaque mois | le 1er, le 15, ou le dernier jour du mois |
+| Toutes les quelques heures | toutes les 6 heures |
+| Avant un rendez-vous | 15 minutes avant chaque événement de votre [calendrier](courriel-agenda.md#agendas) |
+| À l'arrivée d'un événement | un webhook, voir plus bas |
+
+Une routine manquée (machine éteinte) est rattrapée une seule fois au retour. Une routine peut être mise en pause, ou **reportée** pour une durée.
+
+## Les conditions
+
+Une routine peut ne tourner que si une condition est vraie : « seulement s'il va pleuvoir », un nombre au-dessus d'un seuil, un texte qui contient un mot, un jour de la semaine. Quand la condition est fausse, **rien n'est demandé au modèle** : pas de coût, pas de message.
+
+## Déclencher par un webhook
+
+**Réglages → Général → Webhook** donne une adresse et un jeton. Une routine en mode *événement* tourne quand un service extérieur envoie :
+
+```bash
+curl -X POST https://votre-mav/api/hooks/event \
+  -H 'Content-Type: application/json' \
+  -d '{"token": "…", "kind": "colis", "payload": {"statut": "livré"}}'
+```
+
+Le contenu de `payload` est donné à la routine. Voir l'[API](api.md#post-api-hooks-event).
+
+## Le briefing du matin
+
+**Réglages → Général → Daily briefing** : une heure, et Mav réunit chaque jour la météo de chez vous, ce qui s'est passé depuis la veille, ce qui attend une décision, vos rendez-vous et quelque chose lié à vos centres d'intérêt. **Brief me** le demande à tout moment.
+
+## La proactivité
+
+Chaque alerte est classée : critique, importante, utile, pour info. **Réglages → Général → How proactive is Mav?** décide de ce qui vous dérange :
+
+| Niveau | Vous prévient |
+| --- | --- |
+| **Quiet** | du critique seulement |
+| **Normal** | du critique et de l'important |
+| **Chatty** | de tout |
+
+Ce qui passe sous votre seuil est réuni dans **un récap quotidien** (19 h par défaut, `DIGEST_HOUR`). Les heures calmes (`NOTIFY_QUIET`, 23 h à 7 h par défaut) ne laissent passer que le critique.

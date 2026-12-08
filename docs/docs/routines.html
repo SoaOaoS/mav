@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Routines et briefing · Documentation · Mav</title>
+    <meta name="description" content="Une routine fait quelque chose seule, à l&#x27;heure ou quand un événement arrive, et ne vous dérange que s&#x27;il y a quelque chose à dire. Les rythmes possibles, les conditions, le briefing du matin et les niveaux de proactivité." />
+    <meta property="og:title" content="Routines et briefing · Mav" />
+    <meta property="og:description" content="Une routine fait quelque chose seule, à l&#x27;heure ou quand un événement arrive, et ne vous dérange que s&#x27;il y a quelque chose à dire. Les rythmes possibles, les conditions, le briefing du matin et les niveaux de proactivité." />
+    <meta property="og:image" content="https://getmav.dev/assets/screenshots/today.png" />
+    <link rel="canonical" href="https://getmav.dev/docs/routines.html" />
+    <link rel="alternate" type="text/markdown" href="routines.md" title="Cette page en Markdown" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="../assets/fonts/instrument-sans-400.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#100e0b" media="(prefers-color-scheme: dark)" />
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="docs.css" />
+    <script type="speculationrules">{"prerender": [{"where": {"href_matches": "/docs/*.html"}, "eagerness": "moderate"}]}</script>
+  </head>
+  <body class="is-page" data-page="routines">
+    <a class="skip" href="#content">Aller au contenu</a>
+    <div class="progress" aria-hidden="true"><i></i></div>
+    <header class="top">
+      <button class="icon-btn menu-btn" type="button" aria-label="Sommaire" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <a class="brand" href="index.html" aria-label="Documentation de Mav"><svg class="pebble" viewBox="0 0 64 64" aria-hidden="true"><path class="pb-body" d="M55.00 34.00L54.92 36.34L54.70 38.25L54.32 40.02L53.79 41.67L53.11 43.22L52.30 44.67L51.34 46.03L50.24 47.28L49.02 48.43L47.66 49.47L46.18 50.39L44.59 51.21L42.88 51.90L41.05 52.47L39.10 52.92L37.02 53.24L34.76 53.44L32.00 53.50L29.24 53.44L26.98 53.24L24.90 52.92L22.95 52.47L21.12 51.90L19.41 51.21L17.82 50.39L16.34 49.47L14.98 48.43L13.76 47.28L12.66 46.03L11.70 44.67L10.89 43.22L10.21 41.67L9.68 40.02L9.30 38.25L9.08 36.34L9.00 34.00L9.08 31.66L9.30 29.75L9.68 27.98L10.21 26.33L10.89 24.78L11.70 23.33L12.66 21.97L13.76 20.72L14.98 19.57L16.34 18.53L17.82 17.61L19.41 16.79L21.12 16.10L22.95 15.53L24.90 15.08L26.98 14.76L29.24 14.56L32.00 14.50L34.76 14.56L37.02 14.76L39.10 15.08L41.05 15.53L42.88 16.10L44.59 16.79L46.18 17.61L47.66 18.53L49.02 19.57L50.24 20.72L51.34 21.97L52.30 23.33L53.11 24.78L53.79 26.33L54.32 27.98L54.70 29.75L54.92 31.66Z"/><g class="pb-eye"><circle class="pb-seed" cx="41" cy="26.5" r="5.6"/><circle class="pb-pupil" cx="41" cy="26.5" r="2.4"/></g></svg><span class="brand-name">Mav</span><span class="brand-sep">/</span><span class="brand-doc">Documentation</span></a>
+      <button class="search-btn" type="button" aria-label="Rechercher dans la documentation"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Rechercher</span><kbd class="k-mod">⌘</kbd><kbd>K</kbd></button>
+      <nav class="top-links" aria-label="Liens">
+        <a href="../index.html">Site</a>
+        <a href="../demo/">Démo</a>
+        <a href="https://github.com/SoaOaoS/mav" rel="noopener" target="_blank" class="gh" aria-label="Code sur GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+        <button class="icon-btn theme-btn" type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" aria-hidden="true" class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="i-moon"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button>
+      </nav>
+    </header>
+    <div class="shell">
+      <aside class="side" id="side" aria-label="Sommaire">
+        <nav class="nav"><section class="nav-group"><h2 class="nav-ch"><span>01</span>Démarrer</h2><ul><li><a href="index.html"><span class="nav-n">1.1</span><span class="nav-t">Présentation</span></a></li><li><a href="demarrage-rapide.html"><span class="nav-n">1.2</span><span class="nav-t">Démarrage rapide</span></a></li><li><a href="installer.html"><span class="nav-n">1.3</span><span class="nav-t">Installer</span></a></li><li><a href="mettre-a-jour.html"><span class="nav-n">1.4</span><span class="nav-t">Mettre à jour, sauvegarder</span></a></li><li><a href="telephone.html"><span class="nav-n">1.5</span><span class="nav-t">Sur téléphone</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>02</span>Comprendre</h2><ul><li><a href="fonctionnement.html"><span class="nav-n">2.1</span><span class="nav-t">Fonctionnement</span></a></li><li><a href="aujourdhui.html"><span class="nav-n">2.2</span><span class="nav-t">Aujourd&#x27;hui</span></a></li><li><a href="reponses.html"><span class="nav-n">2.3</span><span class="nav-t">Réponses</span></a></li><li><a href="aides.html"><span class="nav-n">2.4</span><span class="nav-t">Aides</span></a></li><li><a href="memoire.html"><span class="nav-n">2.5</span><span class="nav-t">Mémoire</span></a></li><li><a href="modeles.html"><span class="nav-n">2.6</span><span class="nav-t">Modèles et coûts</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>03</span>Utiliser</h2><ul><li><a href="routines.html" aria-current="page"><span class="nav-n">3.1</span><span class="nav-t">Routines</span></a></li><li><a href="surveiller.html"><span class="nav-n">3.2</span><span class="nav-t">Surveiller</span></a></li><li><a href="taches.html"><span class="nav-n">3.3</span><span class="nav-t">Tâches et brouillons</span></a></li><li><a href="connexions.html"><span class="nav-n">3.4</span><span class="nav-t">Connexions</span></a></li><li><a href="courriel-agenda.html"><span class="nav-n">3.5</span><span class="nav-t">Courriel, agendas</span></a></li><li><a href="notifications.html"><span class="nav-n">3.6</span><span class="nav-t">Notifications</span></a></li><li><a href="code.html"><span class="nav-n">3.7</span><span class="nav-t">Exécuter du code</span></a></li><li><a href="famille.html"><span class="nav-n">3.8</span><span class="nav-t">Comptes famille</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>04</span>Référence</h2><ul><li><a href="cli.html"><span class="nav-n">4.1</span><span class="nav-t">Commande mav</span></a></li><li><a href="configuration.html"><span class="nav-n">4.2</span><span class="nav-t">Fichiers et variables</span></a></li><li><a href="api.html"><span class="nav-n">4.3</span><span class="nav-t">API HTTP</span></a></li><li><a href="securite.html"><span class="nav-n">4.4</span><span class="nav-t">Sécurité</span></a></li><li><a href="depannage.html"><span class="nav-n">4.5</span><span class="nav-t">Dépannage</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>05</span>Contribuer</h2><ul><li><a href="contribuer.html"><span class="nav-n">5.1</span><span class="nav-t">Contribuer</span></a></li><li><a href="agents-ia.html"><span class="nav-n">5.2</span><span class="nav-t">Pour les agents IA</span></a></li></ul></section><span class="nav-mark" aria-hidden="true"><svg class="pebble" viewBox="0 0 64 64" aria-hidden="true"><path class="pb-body" d="M55.00 34.00L54.92 36.34L54.70 38.25L54.32 40.02L53.79 41.67L53.11 43.22L52.30 44.67L51.34 46.03L50.24 47.28L49.02 48.43L47.66 49.47L46.18 50.39L44.59 51.21L42.88 51.90L41.05 52.47L39.10 52.92L37.02 53.24L34.76 53.44L32.00 53.50L29.24 53.44L26.98 53.24L24.90 52.92L22.95 52.47L21.12 51.90L19.41 51.21L17.82 50.39L16.34 49.47L14.98 48.43L13.76 47.28L12.66 46.03L11.70 44.67L10.89 43.22L10.21 41.67L9.68 40.02L9.30 38.25L9.08 36.34L9.00 34.00L9.08 31.66L9.30 29.75L9.68 27.98L10.21 26.33L10.89 24.78L11.70 23.33L12.66 21.97L13.76 20.72L14.98 19.57L16.34 18.53L17.82 17.61L19.41 16.79L21.12 16.10L22.95 15.53L24.90 15.08L26.98 14.76L29.24 14.56L32.00 14.50L34.76 14.56L37.02 14.76L39.10 15.08L41.05 15.53L42.88 16.10L44.59 16.79L46.18 17.61L47.66 18.53L49.02 19.57L50.24 20.72L51.34 21.97L52.30 23.33L53.11 24.78L53.79 26.33L54.32 27.98L54.70 29.75L54.92 31.66Z"/><g class="pb-eye"><circle class="pb-seed" cx="41" cy="26.5" r="5.6"/><circle class="pb-pupil" cx="41" cy="26.5" r="2.4"/></g></svg></span></nav>
+        <p class="side-foot"><a href="../llms.txt">llms.txt</a> · <a href="../llms-full.txt">llms-full.txt</a></p>
+      </aside>
+      <main class="main" id="content">
+        <article class="doc">
+          <header class="doc-head">
+            <p class="eyebrow">3.1 · Utiliser</p>
+            <h1>Routines et briefing</h1>
+            <p class="lead">Une routine fait quelque chose seule, à l&#x27;heure ou quand un événement arrive, et ne vous dérange que s&#x27;il y a quelque chose à dire. Les rythmes possibles, les conditions, le briefing du matin et les niveaux de proactivité.</p>
+            <div class="doc-meta"><span class="read">2 min de lecture</span><div class="page-actions"><button type="button" class="act" data-copy-md="routines.md"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><span>Copier en Markdown</span></button><a class="act" href="routines.md"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Voir le .md</span></a><a class="act" href="https://github.com/SoaOaoS/mav/edit/main/docs/content/routines.md" rel="noopener" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg><span>Modifier</span></a></div></div>
+            
+          </header>
+          <div class="prose">
+<p>Une routine est <strong>une consigne et un rythme</strong> : « dis-moi s&#x27;il faut un parapluie », chaque matin à 7 h. Chaque routine a sa conversation, où arrivent ses rapports et où vous pouvez poursuivre.</p>
+<h2 id="creer-une-routine"><span class="h-num" aria-hidden="true">01</span><a class="h-anchor" href="#creer-une-routine" aria-label="Lien vers cette section">Créer une routine</a></h2>
+<ul><li>Dans la barre, écrivez-la comme vous la diriez : « Chaque vendredi à 18 h, rappelle-moi d&#x27;arroser les plantes ». Mav reconnaît la forme <strong>Every…</strong> et ouvre le formulaire rempli. Il comprend le français, l&#x27;anglais et l&#x27;espagnol.</li><li>Ou <strong>Routines → New</strong>, ou une idée toute prête de la page <strong>Ideas</strong>.</li><li>Après une bonne réponse, Mav propose parfois d&#x27;en faire une routine.</li></ul>
+<h2 id="les-rythmes"><span class="h-num" aria-hidden="true">02</span><a class="h-anchor" href="#les-rythmes" aria-label="Lien vers cette section">Les rythmes</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Rythme</th><th>Exemple</th></tr></thead><tbody><tr><td>Chaque jour, à une heure</td><td>tous les jours à 7 h 30</td></tr><tr><td>Certains jours</td><td>du lundi au vendredi à 8 h 30</td></tr><tr><td>Chaque mois</td><td>le 1er, le 15, ou le dernier jour du mois</td></tr><tr><td>Toutes les quelques heures</td><td>toutes les 6 heures</td></tr><tr><td>Avant un rendez-vous</td><td>15 minutes avant chaque événement de votre <a href="courriel-agenda.html#agendas">calendrier</a></td></tr><tr><td>À l&#x27;arrivée d&#x27;un événement</td><td>un webhook, voir plus bas</td></tr></tbody></table></div>
+<p>Une routine manquée (machine éteinte) est rattrapée une seule fois au retour. Une routine peut être mise en pause, ou <strong>reportée</strong> pour une durée.</p>
+<h2 id="les-conditions"><span class="h-num" aria-hidden="true">03</span><a class="h-anchor" href="#les-conditions" aria-label="Lien vers cette section">Les conditions</a></h2>
+<p>Une routine peut ne tourner que si une condition est vraie : « seulement s&#x27;il va pleuvoir », un nombre au-dessus d&#x27;un seuil, un texte qui contient un mot, un jour de la semaine. Quand la condition est fausse, <strong>rien n&#x27;est demandé au modèle</strong> : pas de coût, pas de message.</p>
+<h2 id="declencher-par-un-webhook"><span class="h-num" aria-hidden="true">04</span><a class="h-anchor" href="#declencher-par-un-webhook" aria-label="Lien vers cette section">Déclencher par un webhook</a></h2>
+<p><strong>Réglages → Général → Webhook</strong> donne une adresse et un jeton. Une routine en mode <em>événement</em> tourne quand un service extérieur envoie :</p>
+<figure class="code lang-bash"><div class="code-head"><span class="code-label">Terminal</span><button class="copy" type="button" aria-label="Copier le code"><span>Copier</span></button></div><pre><code><span class="prompt" aria-hidden="true"></span><span class="tk-cmd">curl</span> <span class="tk-flag">-X</span> POST https://votre-mav/api/hooks/event \
+<span class="prompt" aria-hidden="true"></span><span class="tk-cmd">  -H</span> <span class="tk-str">&#x27;Content-Type: application/json&#x27;</span> \
+<span class="prompt" aria-hidden="true"></span><span class="tk-cmd">  -d</span> <span class="tk-str">&#x27;{&quot;token&quot;: &quot;…&quot;, &quot;kind&quot;: &quot;colis&quot;, &quot;payload&quot;: {&quot;statut&quot;: &quot;livré&quot;}}&#x27;</span></code></pre></figure>
+<p>Le contenu de <code>payload</code> est donné à la routine. Voir l&#x27;<a href="api.html#post-api-hooks-event">API</a>.</p>
+<h2 id="le-briefing-du-matin"><span class="h-num" aria-hidden="true">05</span><a class="h-anchor" href="#le-briefing-du-matin" aria-label="Lien vers cette section">Le briefing du matin</a></h2>
+<p><strong>Réglages → Général → Daily briefing</strong> : une heure, et Mav réunit chaque jour la météo de chez vous, ce qui s&#x27;est passé depuis la veille, ce qui attend une décision, vos rendez-vous et quelque chose lié à vos centres d&#x27;intérêt. <strong>Brief me</strong> le demande à tout moment.</p>
+<h2 id="la-proactivite"><span class="h-num" aria-hidden="true">06</span><a class="h-anchor" href="#la-proactivite" aria-label="Lien vers cette section">La proactivité</a></h2>
+<p>Chaque alerte est classée : critique, importante, utile, pour info. <strong>Réglages → Général → How proactive is Mav?</strong> décide de ce qui vous dérange :</p>
+<div class="table-wrap"><table><thead><tr><th>Niveau</th><th>Vous prévient</th></tr></thead><tbody><tr><td><strong>Quiet</strong></td><td>du critique seulement</td></tr><tr><td><strong>Normal</strong></td><td>du critique et de l&#x27;important</td></tr><tr><td><strong>Chatty</strong></td><td>de tout</td></tr></tbody></table></div>
+<p>Ce qui passe sous votre seuil est réuni dans <strong>un récap quotidien</strong> (19 h par défaut, <code>DIGEST_HOUR</code>). Les heures calmes (<code>NOTIFY_QUIET</code>, 23 h à 7 h par défaut) ne laissent passer que le critique.</p>
+          </div>
+          <nav class="pager" aria-label="Pages voisines"><a class="pager-prev" href="modeles.html" rel="prev"><span class="pager-dir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Précédent</span><span class="pager-t">Modèles, routage et coûts</span></a><a class="pager-next" href="surveiller.html" rel="next"><span class="pager-dir">Suivant <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="pager-t">Surveiller</span></a></nav>
+          <footer class="doc-foot">
+            <p>Une erreur, un manque ? Cette page vit dans <a href="https://github.com/SoaOaoS/mav/blob/main/docs/content/routines.md" rel="noopener" target="_blank"><code>docs/content/routines.md</code></a> : une pull request suffit.</p>
+            <p>Mav est un logiciel libre, sous licence MIT.</p>
+          </footer>
+        </article>
+      </main>
+      <aside class="toc" aria-label="Sur cette page">
+        <p class="toc-title">Sur cette page</p><div class="toc-rail"><i></i></div><ol><li class="toc-l2"><a href="#creer-une-routine">Créer une routine</a></li><li class="toc-l2"><a href="#les-rythmes">Les rythmes</a></li><li class="toc-l2"><a href="#les-conditions">Les conditions</a></li><li class="toc-l2"><a href="#declencher-par-un-webhook">Déclencher par un webhook</a></li><li class="toc-l2"><a href="#le-briefing-du-matin">Le briefing du matin</a></li><li class="toc-l2"><a href="#la-proactivite">La proactivité</a></li></ol>
+      </aside>
+    </div>
+    <div class="scrim" hidden></div>
+    <dialog class="palette" aria-label="Rechercher">
+      <form method="dialog" class="pal-box">
+        <label class="pal-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input type="search" placeholder="Rechercher : routines, budget, API…" autocomplete="off" spellcheck="false" aria-label="Rechercher" /><kbd>Échap</kbd></label>
+        <div class="pal-results" role="listbox" aria-label="Résultats"></div>
+        <p class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>↵</kbd> ouvrir</span><span class="pal-count"></span></p>
+      </form>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="docs.js" defer></script>
+  </body>
+</html>

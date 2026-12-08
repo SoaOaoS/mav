@@ -14,7 +14,7 @@ Step-by-step changes that come up often. Each one ends with its checks.
    `SESSION_POST` (with the name of the field that holds the chat id) if it
    acts on one chat.
 4. Document it in the routes table of `dashboard/README.md` (and in
-   `docs/docs.html#api` if people would script it).
+   `docs/content/api.md` if people would script it, then `scripts/build-docs.py`).
 5. Test it: a unit test calling the module function, and for a route that a
    member can reach, a case in `tests/test_family.py`.
 
@@ -46,7 +46,7 @@ Step-by-step changes that come up often. Each one ends with its checks.
 
 `desk.js`: add it to `INTENTS` (label, icon, why), teach `detectIntent` its
 pattern (keep the order: the most specific first), handle it in
-`dispatchIntent`. Update the table in `docs/docs.html#aujourdhui` and
+`dispatchIntent`. Update the table in `docs/content/aujourdhui.md` (then `scripts/build-docs.py`) and
 `tests/test_e2e_desk.py`.
 
 ## Add or change a helper

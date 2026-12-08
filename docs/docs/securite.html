@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sécurité et vie privée · Documentation · Mav</title>
+    <meta name="description" content="Ce qui protège votre Mav, ce qui ne sort jamais de votre machine, et les précautions à prendre si vous l&#x27;ouvrez sur Internet." />
+    <meta property="og:title" content="Sécurité et vie privée · Mav" />
+    <meta property="og:description" content="Ce qui protège votre Mav, ce qui ne sort jamais de votre machine, et les précautions à prendre si vous l&#x27;ouvrez sur Internet." />
+    <meta property="og:image" content="https://getmav.dev/assets/screenshots/today.png" />
+    <link rel="canonical" href="https://getmav.dev/docs/securite.html" />
+    <link rel="alternate" type="text/markdown" href="securite.md" title="Cette page en Markdown" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="../assets/fonts/instrument-sans-400.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#100e0b" media="(prefers-color-scheme: dark)" />
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="docs.css" />
+    <script type="speculationrules">{"prerender": [{"where": {"href_matches": "/docs/*.html"}, "eagerness": "moderate"}]}</script>
+  </head>
+  <body class="is-page" data-page="securite">
+    <a class="skip" href="#content">Aller au contenu</a>
+    <div class="progress" aria-hidden="true"><i></i></div>
+    <header class="top">
+      <button class="icon-btn menu-btn" type="button" aria-label="Sommaire" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <a class="brand" href="index.html" aria-label="Documentation de Mav"><svg class="pebble" viewBox="0 0 64 64" aria-hidden="true"><path class="pb-body" d="M55.00 34.00L54.92 36.34L54.70 38.25L54.32 40.02L53.79 41.67L53.11 43.22L52.30 44.67L51.34 46.03L50.24 47.28L49.02 48.43L47.66 49.47L46.18 50.39L44.59 51.21L42.88 51.90L41.05 52.47L39.10 52.92L37.02 53.24L34.76 53.44L32.00 53.50L29.24 53.44L26.98 53.24L24.90 52.92L22.95 52.47L21.12 51.90L19.41 51.21L17.82 50.39L16.34 49.47L14.98 48.43L13.76 47.28L12.66 46.03L11.70 44.67L10.89 43.22L10.21 41.67L9.68 40.02L9.30 38.25L9.08 36.34L9.00 34.00L9.08 31.66L9.30 29.75L9.68 27.98L10.21 26.33L10.89 24.78L11.70 23.33L12.66 21.97L13.76 20.72L14.98 19.57L16.34 18.53L17.82 17.61L19.41 16.79L21.12 16.10L22.95 15.53L24.90 15.08L26.98 14.76L29.24 14.56L32.00 14.50L34.76 14.56L37.02 14.76L39.10 15.08L41.05 15.53L42.88 16.10L44.59 16.79L46.18 17.61L47.66 18.53L49.02 19.57L50.24 20.72L51.34 21.97L52.30 23.33L53.11 24.78L53.79 26.33L54.32 27.98L54.70 29.75L54.92 31.66Z"/><g class="pb-eye"><circle class="pb-seed" cx="41" cy="26.5" r="5.6"/><circle class="pb-pupil" cx="41" cy="26.5" r="2.4"/></g></svg><span class="brand-name">Mav</span><span class="brand-sep">/</span><span class="brand-doc">Documentation</span></a>
+      <button class="search-btn" type="button" aria-label="Rechercher dans la documentation"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Rechercher</span><kbd class="k-mod">⌘</kbd><kbd>K</kbd></button>
+      <nav class="top-links" aria-label="Liens">
+        <a href="../index.html">Site</a>
+        <a href="../demo/">Démo</a>
+        <a href="https://github.com/SoaOaoS/mav" rel="noopener" target="_blank" class="gh" aria-label="Code sur GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+        <button class="icon-btn theme-btn" type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" aria-hidden="true" class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="i-moon"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button>
+      </nav>
+    </header>
+    <div class="shell">
+      <aside class="side" id="side" aria-label="Sommaire">
+        <nav class="nav"><section class="nav-group"><h2 class="nav-ch"><span>01</span>Démarrer</h2><ul><li><a href="index.html"><span class="nav-n">1.1</span><span class="nav-t">Présentation</span></a></li><li><a href="demarrage-rapide.html"><span class="nav-n">1.2</span><span class="nav-t">Démarrage rapide</span></a></li><li><a href="installer.html"><span class="nav-n">1.3</span><span class="nav-t">Installer</span></a></li><li><a href="mettre-a-jour.html"><span class="nav-n">1.4</span><span class="nav-t">Mettre à jour, sauvegarder</span></a></li><li><a href="telephone.html"><span class="nav-n">1.5</span><span class="nav-t">Sur téléphone</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>02</span>Comprendre</h2><ul><li><a href="fonctionnement.html"><span class="nav-n">2.1</span><span class="nav-t">Fonctionnement</span></a></li><li><a href="aujourdhui.html"><span class="nav-n">2.2</span><span class="nav-t">Aujourd&#x27;hui</span></a></li><li><a href="reponses.html"><span class="nav-n">2.3</span><span class="nav-t">Réponses</span></a></li><li><a href="aides.html"><span class="nav-n">2.4</span><span class="nav-t">Aides</span></a></li><li><a href="memoire.html"><span class="nav-n">2.5</span><span class="nav-t">Mémoire</span></a></li><li><a href="modeles.html"><span class="nav-n">2.6</span><span class="nav-t">Modèles et coûts</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>03</span>Utiliser</h2><ul><li><a href="routines.html"><span class="nav-n">3.1</span><span class="nav-t">Routines</span></a></li><li><a href="surveiller.html"><span class="nav-n">3.2</span><span class="nav-t">Surveiller</span></a></li><li><a href="taches.html"><span class="nav-n">3.3</span><span class="nav-t">Tâches et brouillons</span></a></li><li><a href="connexions.html"><span class="nav-n">3.4</span><span class="nav-t">Connexions</span></a></li><li><a href="courriel-agenda.html"><span class="nav-n">3.5</span><span class="nav-t">Courriel, agendas</span></a></li><li><a href="notifications.html"><span class="nav-n">3.6</span><span class="nav-t">Notifications</span></a></li><li><a href="code.html"><span class="nav-n">3.7</span><span class="nav-t">Exécuter du code</span></a></li><li><a href="famille.html"><span class="nav-n">3.8</span><span class="nav-t">Comptes famille</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>04</span>Référence</h2><ul><li><a href="cli.html"><span class="nav-n">4.1</span><span class="nav-t">Commande mav</span></a></li><li><a href="configuration.html"><span class="nav-n">4.2</span><span class="nav-t">Fichiers et variables</span></a></li><li><a href="api.html"><span class="nav-n">4.3</span><span class="nav-t">API HTTP</span></a></li><li><a href="securite.html" aria-current="page"><span class="nav-n">4.4</span><span class="nav-t">Sécurité</span></a></li><li><a href="depannage.html"><span class="nav-n">4.5</span><span class="nav-t">Dépannage</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>05</span>Contribuer</h2><ul><li><a href="contribuer.html"><span class="nav-n">5.1</span><span class="nav-t">Contribuer</span></a></li><li><a href="agents-ia.html"><span class="nav-n">5.2</span><span class="nav-t">Pour les agents IA</span></a></li></ul></section><span class="nav-mark" aria-hidden="true"><svg class="pebble" viewBox="0 0 64 64" aria-hidden="true"><path class="pb-body" d="M55.00 34.00L54.92 36.34L54.70 38.25L54.32 40.02L53.79 41.67L53.11 43.22L52.30 44.67L51.34 46.03L50.24 47.28L49.02 48.43L47.66 49.47L46.18 50.39L44.59 51.21L42.88 51.90L41.05 52.47L39.10 52.92L37.02 53.24L34.76 53.44L32.00 53.50L29.24 53.44L26.98 53.24L24.90 52.92L22.95 52.47L21.12 51.90L19.41 51.21L17.82 50.39L16.34 49.47L14.98 48.43L13.76 47.28L12.66 46.03L11.70 44.67L10.89 43.22L10.21 41.67L9.68 40.02L9.30 38.25L9.08 36.34L9.00 34.00L9.08 31.66L9.30 29.75L9.68 27.98L10.21 26.33L10.89 24.78L11.70 23.33L12.66 21.97L13.76 20.72L14.98 19.57L16.34 18.53L17.82 17.61L19.41 16.79L21.12 16.10L22.95 15.53L24.90 15.08L26.98 14.76L29.24 14.56L32.00 14.50L34.76 14.56L37.02 14.76L39.10 15.08L41.05 15.53L42.88 16.10L44.59 16.79L46.18 17.61L47.66 18.53L49.02 19.57L50.24 20.72L51.34 21.97L52.30 23.33L53.11 24.78L53.79 26.33L54.32 27.98L54.70 29.75L54.92 31.66Z"/><g class="pb-eye"><circle class="pb-seed" cx="41" cy="26.5" r="5.6"/><circle class="pb-pupil" cx="41" cy="26.5" r="2.4"/></g></svg></span></nav>
+        <p class="side-foot"><a href="../llms.txt">llms.txt</a> · <a href="../llms-full.txt">llms-full.txt</a></p>
+      </aside>
+      <main class="main" id="content">
+        <article class="doc">
+          <header class="doc-head">
+            <p class="eyebrow">4.4 · Référence</p>
+            <h1>Sécurité et vie privée</h1>
+            <p class="lead">Ce qui protège votre Mav, ce qui ne sort jamais de votre machine, et les précautions à prendre si vous l&#x27;ouvrez sur Internet.</p>
+            <div class="doc-meta"><span class="read">1 min de lecture</span><div class="page-actions"><button type="button" class="act" data-copy-md="securite.md"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><span>Copier en Markdown</span></button><a class="act" href="securite.md"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Voir le .md</span></a><a class="act" href="https://github.com/SoaOaoS/mav/edit/main/docs/content/securite.md" rel="noopener" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg><span>Modifier</span></a></div></div>
+            
+          </header>
+          <div class="prose">
+<h2 id="la-connexion"><span class="h-num" aria-hidden="true">01</span><a class="h-anchor" href="#la-connexion" aria-label="Lien vers cette section">La connexion</a></h2>
+<p>La première visite demande un mot de passe ; ensuite, chaque appel de l&#x27;API exige la session de l&#x27;application : un cookie <code>HttpOnly</code>, <code>SameSite=Lax</code>, <code>Secure</code> en HTTPS, valable 30 jours. Changer le mot de passe déconnecte tous les autres appareils. Les essais répétés sont ralentis. Le mot de passe est stocké haché (PBKDF2-SHA256).</p>
+<p>Seules routes publiques : <code>/api/auth/*</code>, <code>/api/health</code> et <code>/api/hooks/*</code> (un webhook porte son propre jeton). <code>sudo mav password</code> réinitialise le mot de passe depuis la machine.</p>
+<h2 id="ce-qui-protege-lapplication"><span class="h-num" aria-hidden="true">02</span><a class="h-anchor" href="#ce-qui-protege-lapplication" aria-label="Lien vers cette section">Ce qui protège l&#x27;application</a></h2>
+<ul><li>Une politique de sécurité du contenu stricte : aucun script d&#x27;une autre origine, aucune police ni feuille de style d&#x27;un CDN.</li><li>Les requêtes d&#x27;un autre site sont refusées (en-têtes <code>Sec-Fetch-Site</code> et <code>Origin</code>).</li><li>Le moteur a son propre mot de passe : seuls les services de Mav lui parlent, pas même l&#x27;outil de lecture de pages des aides.</li><li>Les fichiers de secrets restent lisibles par le seul propriétaire, et une sauvegarde les contient : rangez-la comme un mot de passe.</li><li>Avec des <a href="famille.html">comptes famille</a>, chaque appel vérifie à qui appartient la conversation, la routine ou le souvenir qu&#x27;il touche.</li></ul>
+<h2 id="ce-qui-sort-de-votre-machine"><span class="h-num" aria-hidden="true">03</span><a class="h-anchor" href="#ce-qui-sort-de-votre-machine" aria-label="Lien vers cette section">Ce qui sort de votre machine</a></h2>
+<p>Ce que vous envoyez au fournisseur de modèles, et ce que vous branchez vous-même. Détails dans <a href="fonctionnement.html#ce-qui-sort-de-votre-machine">Comment Mav fonctionne</a>.</p>
+<h2 id="sur-internet"><span class="h-num" aria-hidden="true">04</span><a class="h-anchor" href="#sur-internet" aria-label="Lien vers cette section">Sur Internet</a></h2>
+<aside class="callout callout-warning"><p class="callout-label">Préférez un VPN</p><p>Tailscale ou WireGuard gardent Mav invisible depuis Internet. Si vous l&#x27;exposez, mettez-le derrière un proxy HTTPS avec un vrai certificat, gardez la connexion par mot de passe, et n&#x27;activez <a href="code.html">l&#x27;exécution de code</a> que si vous en avez besoin.</p></aside>
+<h2 id="signaler-une-faille"><span class="h-num" aria-hidden="true">05</span><a class="h-anchor" href="#signaler-une-faille" aria-label="Lien vers cette section">Signaler une faille</a></h2>
+<p>Pas d&#x27;issue publique : suivez <a href="https://github.com/SoaOaoS/mav/blob/main/SECURITY.md" rel="noopener" target="_blank" class="ext">SECURITY.md</a>.</p>
+          </div>
+          <nav class="pager" aria-label="Pages voisines"><a class="pager-prev" href="api.html" rel="prev"><span class="pager-dir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Précédent</span><span class="pager-t">API HTTP</span></a><a class="pager-next" href="depannage.html" rel="next"><span class="pager-dir">Suivant <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="pager-t">Dépannage</span></a></nav>
+          <footer class="doc-foot">
+            <p>Une erreur, un manque ? Cette page vit dans <a href="https://github.com/SoaOaoS/mav/blob/main/docs/content/securite.md" rel="noopener" target="_blank"><code>docs/content/securite.md</code></a> : une pull request suffit.</p>
+            <p>Mav est un logiciel libre, sous licence MIT.</p>
+          </footer>
+        </article>
+      </main>
+      <aside class="toc" aria-label="Sur cette page">
+        <p class="toc-title">Sur cette page</p><div class="toc-rail"><i></i></div><ol><li class="toc-l2"><a href="#la-connexion">La connexion</a></li><li class="toc-l2"><a href="#ce-qui-protege-lapplication">Ce qui protège l&#x27;application</a></li><li class="toc-l2"><a href="#ce-qui-sort-de-votre-machine">Ce qui sort de votre machine</a></li><li class="toc-l2"><a href="#sur-internet">Sur Internet</a></li><li class="toc-l2"><a href="#signaler-une-faille">Signaler une faille</a></li></ol>
+      </aside>
+    </div>
+    <div class="scrim" hidden></div>
+    <dialog class="palette" aria-label="Rechercher">
+      <form method="dialog" class="pal-box">
+        <label class="pal-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input type="search" placeholder="Rechercher : routines, budget, API…" autocomplete="off" spellcheck="false" aria-label="Rechercher" /><kbd>Échap</kbd></label>
+        <div class="pal-results" role="listbox" aria-label="Résultats"></div>
+        <p class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>↵</kbd> ouvrir</span><span class="pal-count"></span></p>
+      </form>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="docs.js" defer></script>
+  </body>
+</html>

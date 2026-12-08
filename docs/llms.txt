@@ -1,0 +1,48 @@
+# Mav
+
+> Mav est un assistant personnel libre et auto-hébergé : il répond, travaille en arrière-plan, répète, surveille et retient, avec le modèle de votre choix. Documentation en français.
+
+## Démarrer
+
+- [Documentation](https://getmav.dev/docs/index.md): Mav est un assistant personnel libre que vous installez chez vous, avec le modèle de votre choix. Cette documentation explique comment l'installer, comment il fonctionne et comment s'en servir.
+- [Démarrage rapide](https://getmav.dev/docs/demarrage-rapide.md): Installer Mav avec Docker, le protéger par un mot de passe, connecter un modèle et lui confier une première tâche. Comptez cinq minutes.
+- [Installer](https://getmav.dev/docs/installer.md): Deux façons d'installer Mav, Docker sur n'importe quelle machine ou l'installeur sur Linux avec systemd, ce qu'il faut comme machine, et comment passer de l'une à l'autre.
+- [Mettre à jour et sauvegarder](https://getmav.dev/docs/mettre-a-jour.md): Recevoir les nouvelles versions, revenir en arrière, sauvegarder tout Mav dans un fichier et le restaurer, ailleurs si besoin.
+- [Sur téléphone](https://getmav.dev/docs/telephone.md): Installer Mav comme une application sur Android ou iPhone, recevoir ses notifications, et le joindre hors de chez soi sans l'exposer sur Internet.
+
+## Comprendre
+
+- [Comment Mav fonctionne](https://getmav.dev/docs/fonctionnement.md): Les quatre services de Mav, le trajet d'un message de la barre de saisie jusqu'au modèle et retour, et ce qui sort de votre machine.
+- [Aujourd'hui et la barre d'intention](https://getmav.dev/docs/aujourdhui.md): L'écran d'accueil montre votre journée, pas une conversation vide. La barre de saisie devine ce que vous voulez faire et le fait, sans tout transformer en chat.
+- [Les réponses](https://getmav.dev/docs/reponses.md): Comment une réponse s'ouvre, s'écrit et se retravaille. Le bilan d'ouverture, les étapes visibles, modifier, régénérer, continuer ailleurs, compacter, et ce qui se passe quand le réseau lâche.
+- [Les aides](https://getmav.dev/docs/aides.md): L'Assistant répond et appelle une aide spécialisée quand un gros morceau de travail le demande. Les aides livrées, comment en choisir une, et comment créer la vôtre.
+- [La mémoire](https://getmav.dev/docs/memoire.md): Ce que Mav retient de vous, quand il s'en sert, comment le corriger, et où c'est stocké.
+- [Modèles, routage et coûts](https://getmav.dev/docs/modeles.md): Choisir un fournisseur et un modèle, laisser Mav prendre le modèle rapide pour les questions simples, suivre la dépense et fixer un budget.
+
+## Utiliser
+
+- [Routines et briefing](https://getmav.dev/docs/routines.md): Une routine fait quelque chose seule, à l'heure ou quand un événement arrive, et ne vous dérange que s'il y a quelque chose à dire. Les rythmes possibles, les conditions, le briefing du matin et les niveaux de proactivité.
+- [Surveiller](https://getmav.dev/docs/surveiller.md): Mav garde un œil sur une page, un prix, un flux, les versions d'un dépôt ou un sujet d'actualité, et ne vous écrit que si quelque chose a vraiment changé.
+- [Tâches de fond et brouillons](https://getmav.dev/docs/taches.md): Confier un travail long qui se fait sans vous, et relire les brouillons que Mav prépare avant qu'ils partent.
+- [Connexions](https://getmav.dev/docs/connexions.md): Brancher vos services à Mav par MCP. Plus de soixante connexions prêtes, avec un guide pas à pas, la connexion par compte quand le service le permet, et n'importe quel serveur MCP.
+- [Courriel et agendas](https://getmav.dev/docs/courriel-agenda.md): Donner à Mav votre boîte mail pour qu'il repère ce qui vous attend et prépare des réponses, et vos agendas pour le briefing et les routines avant un rendez-vous.
+- [Notifications](https://getmav.dev/docs/notifications.md): Où Mav vous prévient (le téléphone, le navigateur, ntfy, Gotify, Discord, Slack), et comment il décide de vous déranger ou d'attendre.
+- [Exécuter du code](https://getmav.dev/docs/code.md): Laisser les aides calculer exactement, analyser un tableur ou produire un vrai fichier, en exécutant du code sur votre machine. Désactivé par défaut, et pourquoi.
+- [Comptes famille](https://getmav.dev/docs/famille.md): Plusieurs personnes sur un même Mav, chacune avec ses conversations, sa mémoire et ses routines, et ce que le propriétaire garde pour lui.
+
+## Référence
+
+- [La commande mav](https://getmav.dev/docs/cli.md): La commande installée avec l'installeur pour voir l'état de Mav, le mettre à jour, le redémarrer, lire ses journaux et le sauvegarder.
+- [Fichiers et variables](https://getmav.dev/docs/configuration.md): Où Mav range ses réglages et ses données, et les variables d'environnement qui changent son comportement.
+- [API HTTP](https://getmav.dev/docs/api.md): Tout ce que fait l'application passe par une API JSON que vous pouvez scripter. Se connecter, démarrer une réponse, lire son flux, piloter conversations, routines, surveillances et mémoire.
+- [Sécurité et vie privée](https://getmav.dev/docs/securite.md): Ce qui protège votre Mav, ce qui ne sort jamais de votre machine, et les précautions à prendre si vous l'ouvrez sur Internet.
+- [Dépannage](https://getmav.dev/docs/depannage.md): Les problèmes courants, ce qu'ils veulent dire et comment les régler, en commençant par la commande qui vérifie tout.
+
+## Contribuer
+
+- [Contribuer](https://getmav.dev/docs/contribuer.md): Mav est un projet libre. Préparer une machine de développement, travailler sans modèle grâce au faux moteur, lancer les tests et proposer une modification.
+- [Pour les agents IA](https://getmav.dev/docs/agents-ia.md): Donner Mav à lire à un modèle, et faire modifier son code par un agent sans rien casser.
+
+## Optional
+
+- [Code source](https://github.com/SoaOaoS/mav): le dépôt, avec AGENTS.md pour les agents qui le modifient

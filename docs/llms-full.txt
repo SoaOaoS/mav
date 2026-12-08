@@ -1,0 +1,1177 @@
+# Mav — documentation complète
+
+<!-- https://getmav.dev/docs/index.html -->
+# Documentation
+
+> Mav est un assistant personnel libre que vous installez chez vous, avec le modèle de votre choix. Cette documentation explique comment l'installer, comment il fonctionne et comment s'en servir.
+
+Mav répond à vos questions, mais surtout il **fait les choses à votre place** : il travaille en arrière-plan, recommence chaque semaine, surveille une page ou un prix, retient ce qui compte pour vous, et ne revient vers vous que lorsque c'est utile. Il tourne sur votre machine : vos conversations, votre mémoire et vos clés y restent.
+
+:::paths
+- [Démarrage rapide](demarrage-rapide.md): Installer Mav avec Docker et poser une première question. Cinq minutes.
+- [Comment Mav fonctionne](fonctionnement.md): Les quatre services, le trajet d'un message, ce qui sort de votre machine.
+- [API HTTP](api.md): Scripter Mav : démarrer une réponse, lire le flux, déclencher une routine.
+:::
+
+## Ce que Mav sait faire
+
+Vous écrivez une phrase ; Mav en devine la **forme** et l'affiche avant d'agir.
+
+| Vous écrivez | Mav |
+| --- | --- |
+| « Quelle heure est-il à Lima ? » | répond dans une conversation, chaque étape visible |
+| « Compare les vélos électriques à moins de 2 000 € » | travaille en arrière-plan et vous prévient du résultat |
+| « Chaque vendredi à 18 h, rappelle-moi d'arroser les plantes » | crée une routine |
+| « Préviens-moi quand ce téléviseur passe sous 400 € » | surveille la page |
+| « Retiens que je suis végétarien » | l'enregistre en mémoire |
+
+Chaque réponse commence par **redire simplement ce que vous demandez** avant de chercher quoi que ce soit : vous voyez tout de suite s'il a compris.
+
+## Le sommaire
+
+:::contents
+:::
+
+## Pour les agents IA
+
+Chaque page existe aussi en Markdown (bouton **Voir le .md**, ou l'adresse de la page avec `.md` à la place de `.html`). L'index [`llms.txt`](https://getmav.dev/llms.txt) et la documentation complète en un fichier, [`llms-full.txt`](https://getmav.dev/llms-full.txt), sont faits pour être donnés tels quels à un modèle. Pour modifier le code de Mav, un agent commence par [`AGENTS.md`](https://github.com/SoaOaoS/mav/blob/main/AGENTS.md) : voir [Pour les agents IA](agents-ia.md).
+
+
+<!-- https://getmav.dev/docs/demarrage-rapide.html -->
+# Démarrage rapide
+
+> Installer Mav avec Docker, le protéger par un mot de passe, connecter un modèle et lui confier une première tâche. Comptez cinq minutes.
+
+Il vous faut une machine avec **Docker Compose v2** (un serveur, un NAS, un Raspberry Pi 4 ou 5, un portable) et **une clé d'un fournisseur de modèles**, ou un serveur [Ollama](https://ollama.com) si vous voulez tout garder en local. Sans Docker, voir [l'installeur](installer.md#choisir-sa-methode).
+
+:::steps
+### Récupérer Mav
+
+```bash
+git clone https://github.com/SoaOaoS/mav.git && cd mav
+```
+
+### Régler deux choses (facultatif)
+
+Copiez le modèle de réglages, puis changez au moins le mot de passe de la base et votre fuseau horaire : les heures des routines en dépendent.
+
+```bash
+cp .env.example .env
+```
+
+```env title=".env"
+POSTGRES_PASSWORD=une-phrase-longue-et-unique
+TZ=Europe/Paris
+```
+
+### Lancer
+
+```bash
+docker compose up -d
+```
+
+Quatre conteneurs démarrent : l'application, le moteur, le worker et Postgres. Les images existent pour `amd64` et `arm64`.
+
+### Ouvrir l'application
+
+Ouvrez `http://votre-machine:8787`. La première visite demande de **choisir un mot de passe** : il protège Mav sur tout votre réseau.
+
+### Connecter un modèle
+
+L'accueil propose les fournisseurs : Anthropic, OpenAI, OpenRouter, Ollama (local ou cloud) ou toute API compatible OpenAI. Collez la clé : **Check & list models** la vérifie et remplit la liste des modèles. Mav redémarre son moteur quelques secondes.
+
+> [!TIP] Ollama sur la même machine
+> Depuis Docker, l'adresse d'Ollama est `http://host.docker.internal:11434/v1`.
+
+### Confier une première chose
+
+Écrivez dans la barre du bas, par exemple « Chaque matin à 7 h, dis-moi s'il faut un parapluie ». Mav reconnaît une routine, ouvre le formulaire déjà rempli : vous n'avez qu'à valider.
+:::
+
+## Et ensuite
+
+- Installer Mav comme une application sur votre téléphone, avec les notifications : [Sur téléphone](telephone.md).
+- Comprendre ce que fait chaque forme de la barre : [Aujourd'hui et la barre d'intention](aujourdhui.md).
+- Brancher vos outils (Notion, Todoist, GitHub, Home Assistant…) : [Connexions](connexions.md).
+- Savoir combien ça coûte et fixer un budget : [Modèles, routage et coûts](modeles.md).
+
+
+<!-- https://getmav.dev/docs/installer.html -->
+# Installer
+
+> Deux façons d'installer Mav, Docker sur n'importe quelle machine ou l'installeur sur Linux avec systemd, ce qu'il faut comme machine, et comment passer de l'une à l'autre.
+
+## Prérequis
+
+| | Docker | Installeur |
+| --- | --- | --- |
+| Système | Linux 64 bits, NAS, Raspberry Pi 4/5 | Debian 12+, Ubuntu 22.04+, Arch et dérivés, Fedora |
+| Outils | Docker Compose v2 | systemd et un accès root |
+| Mémoire | environ 400 Mo au repos | environ 400 Mo au repos |
+| Disque | 1,2 Go pour les images | moins de 1 Go |
+
+Au repos, le moteur prend environ 258 Mo, Postgres 43 Mo, l'application 35 Mo et le worker 29 Mo. Il faut aussi une clé d'un fournisseur de modèles, ou un serveur Ollama.
+
+## Choisir sa méthode
+
+:::tabs install
+@tab Docker
+Sur toute machine qui fait tourner Docker Compose. C'est la méthode conseillée : une mise à jour est une seule commande, et tout ce que Mav garde vit dans deux volumes, `mav-data` et `pgdata`.
+
+```bash
+git clone https://github.com/SoaOaoS/mav.git && cd mav
+cp .env.example .env    # facultatif : port, mot de passe Postgres, fuseau, modèle
+docker compose up -d
+```
+
+Le fichier `.env` peut aussi connecter le modèle dès le premier démarrage :
+
+```env title=".env"
+MAV_PROVIDER=ollama             # anthropic · openai · ollama · ollama-cloud-api · openrouter · custom
+MAV_MODEL=llama3.1
+MAV_BASE_URL=http://host.docker.internal:11434/v1    # Ollama, ou une API compatible
+# MAV_PROVIDER_APIKEY=                               # la clé, pour un fournisseur distant
+```
+
+`MAV_BIND=127.0.0.1` limite l'accès à la machine elle-même ; `MAV_PORT` change le port (8787 par défaut).
+@tab Installeur
+Sur Linux avec systemd. Une commande télécharge Mav et lance l'installeur :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash
+```
+
+Il ne demande que l'essentiel : le fournisseur (aux flèches), la clé, vérifiée sur le champ, puis le modèle, choisi dans la liste du fournisseur. Le reste a des valeurs par défaut ; répondez oui à *Advanced settings?* pour changer l'utilisateur, les ports ou les heures calmes. Le détail va dans `/var/log/mav-install.log`.
+
+```bash
+sudo ./install.sh --dry-run    # montrer ce qui serait fait, sans rien changer
+sudo ./install.sh --yes        # sans questions : MAV_PROVIDER, MAV_PROVIDER_APIKEY, MAV_OPENCODE_MODEL
+sudo ./install.sh --uninstall  # retirer les services, garder les données
+```
+
+L'installeur crée trois services, `mav-dashboard`, `mav-server` et `mav-worker`, la commande [`mav`](cli.md), et sert l'application en HTTPS avec un certificat privé pour que les téléphones puissent l'installer.
+:::
+
+## Raspberry Pi {#raspberry-pi}
+
+Mav est testé à chaque modification en `arm64`, et les images de version existent pour cette architecture. Prenez un système 64 bits et, si possible, un SSD plutôt qu'une carte SD : Postgres écrit souvent.
+
+| Machine | Modèle conseillé |
+| --- | --- |
+| Pi 4 ou 5, 4 Go | Un modèle distant (Anthropic, OpenAI, OpenRouter…). Le Pi ne fait tourner que Mav : les réponses vont aussi vite que sur un gros serveur. |
+| Pi 5, 8 à 16 Go | Un modèle distant pour les conversations, ou un petit modèle local via Ollama (1,5 à 3 milliards de paramètres) en acceptant la lenteur ; bon candidat pour le modèle d'arrière-plan. |
+| Pi + un PC avec GPU | Ollama sur le PC, Mav pointé dessus (`http://pc:11434/v1`) : local et rapide. |
+
+## Passer de l'installeur à Docker {#passer-a-docker}
+
+Un script déplace tout : conversations, mémoire, routines, aides, connexions, modèle et clés, mot de passe et clés de notification.
+
+```bash
+sudo ./scripts/migrate-to-docker.sh            # demande avant de changer quoi que ce soit
+sudo ./scripts/migrate-to-docker.sh --dry-run  # seulement montrer ce qui serait déplacé
+```
+
+Il sauvegarde la base dans `/var/backups/mav/`, copie la configuration du moteur et l'historique dans le volume Docker, réutilise la même base Postgres, arrête les services systemd et démarre Docker sur le même port. Rien n'est supprimé, et le script affiche les trois commandes pour revenir en arrière.
+
+> [!WARNING] Base de données
+> La pile Docker attend un utilisateur et une base nommés `mav`, et un mot de passe en lettres et chiffres. Si ce n'est pas le cas, le script s'arrête et l'explique avant de toucher à quoi que ce soit.
+
+## Désinstaller
+
+:::tabs install
+@tab Docker
+```bash
+docker compose down                 # arrêter, garder les données
+docker compose down --volumes       # tout effacer, mémoire comprise
+```
+@tab Installeur
+```bash
+mav uninstall                       # retirer les services, garder les données
+```
+:::
+
+
+<!-- https://getmav.dev/docs/mettre-a-jour.html -->
+# Mettre à jour et sauvegarder
+
+> Recevoir les nouvelles versions, revenir en arrière, sauvegarder tout Mav dans un fichier et le restaurer, ailleurs si besoin.
+
+## Mettre à jour
+
+Quand une version sort, la barre latérale affiche **Update to vX.Y.Z**, avec les nouveautés, et l'installe pour vous. À la main :
+
+:::tabs install
+@tab Docker
+```bash
+docker compose pull && docker compose up -d
+```
+
+`MAV_VERSION` dans `.env` fixe une version précise (`v3.1.0`) au lieu de `latest`.
+@tab Installeur
+```bash
+mav update                 # la dernière version, réglages conservés
+mav update --check         # seulement savoir s'il y en a une
+mav update --to v3.0.0     # une version précise, aussi pour revenir en arrière
+mav update --channel main  # suivre la branche principale plutôt que les versions
+```
+:::
+
+### Les numéros de version
+
+Chaque modification de la branche principale publie une version, numérotée selon le [versionnement sémantique](https://semver.org/lang/fr/) à partir des messages de commit : `feat!` pour une rupture (4.0.0), `feat` pour une fonction (3.2.0), le reste pour un correctif (3.1.1). Les notes de chaque version sont sur la [page des versions](https://github.com/SoaOaoS/mav/releases).
+
+## Sauvegarder
+
+**Réglages → Général → Sauvegarde → Télécharger** met tout dans un seul `.tar.gz` : la mémoire (toutes les tables), les routines, les conversations, les aides, les connexions, les réglages, les clés et le mot de passe. C'est aussi la façon de déplacer Mav vers une autre machine.
+
+```bash
+mav backup ~/mav-$(date +%F).tar.gz    # la même chose, depuis le terminal
+```
+
+> [!DANGER] Une sauvegarde contient vos clés
+> Clés des fournisseurs, des connexions et de notification : rangez le fichier comme un mot de passe.
+
+Pour vos seules conversations, **Exporter toutes les conversations** (menu des conversations) donne un zip de fichiers Markdown.
+
+## Restaurer
+
+**Restaurer…** redemande le mot de passe, vérifie le fichier, garde une copie de l'état actuel (les trois dernières, dans `bot/backups/`), remplace la mémoire en une seule transaction, puis les fichiers, et redémarre le moteur. Un fichier incomplet ou d'une autre forme est refusé sans rien changer.
+
+
+<!-- https://getmav.dev/docs/telephone.html -->
+# Sur téléphone
+
+> Installer Mav comme une application sur Android ou iPhone, recevoir ses notifications, et le joindre hors de chez soi sans l'exposer sur Internet.
+
+Mav est une application web installable (PWA) : une icône sur l'écran d'accueil, plein écran, et des notifications même application fermée. Les navigateurs ne permettent cela qu'en **HTTPS**.
+
+## Installer l'application {#installer-lapplication}
+
+:::tabs install
+@tab Docker
+Placez un proxy HTTPS devant Mav : [Caddy](https://caddyserver.com), Traefik, Nginx Proxy Manager, ou `tailscale serve` qui donne une adresse HTTPS à votre machine sans rien ouvrir sur Internet.
+
+```bash
+tailscale serve --bg 8787    # https://votre-machine.votre-reseau.ts.net
+```
+
+Ouvrez ensuite cette adresse sur le téléphone, puis **Ajouter à l'écran d'accueil**.
+@tab Installeur
+L'installeur sert déjà Mav en HTTPS avec un certificat privé.
+
+1. Sur le téléphone, ouvrez `https://votre-mav/certs/ca.cer` et faites confiance au certificat.
+2. Ouvrez `https://votre-mav/`, puis **Ajouter à l'écran d'accueil**.
+:::
+
+## Les notifications
+
+Touchez la cloche, ou **Réglages → Général → Notifications**, puis **Send a test**. Chaque appareil s'active séparément. Ce qu'une notification vous montre, et quand, se règle dans [Notifications](notifications.md).
+
+> [!NOTE] iPhone
+> Sur iOS, les notifications web ne marchent que depuis l'application installée sur l'écran d'accueil, pas depuis Safari.
+
+## Hors de chez vous
+
+Préférez un VPN comme [Tailscale](https://tailscale.com) ou WireGuard à une ouverture de port : Mav reste invisible depuis Internet, et votre téléphone le joint comme à la maison. Si vous l'exposez quand même, gardez la connexion par mot de passe et un vrai certificat : voir [Sécurité](securite.md).
+
+
+<!-- https://getmav.dev/docs/fonctionnement.html -->
+# Comment Mav fonctionne
+
+> Les quatre services de Mav, le trajet d'un message de la barre de saisie jusqu'au modèle et retour, et ce qui sort de votre machine.
+
+## Les quatre services
+
+```text
+   navigateur / téléphone (PWA)
+            │
+            ▼
+   mav-dashboard ─────────────▶ mav-server
+   application + API             moteur opencode, épinglé
+            │                          ▲
+            ▼                          │
+        Postgres  ◀──────────────  mav-worker
+   mémoire, alertes             routines, surveillance, notifications
+```
+
+| Service | Rôle | Écrit en |
+| --- | --- | --- |
+| **mav-dashboard** | L'application web et son API, la connexion, les réglages. Suit chaque réponse et la renvoie mot à mot au navigateur. | Python, sans framework |
+| **mav-server** | Le moteur [opencode](https://opencode.ai), épinglé à une version testée. Parle au modèle, appelle les outils et les aides. Joignable seulement par Mav (mot de passe partagé). | opencode |
+| **mav-worker** | Exécute les routines et les surveillances à l'heure, envoie les notifications et le récap quotidien. | Python, asyncio |
+| **Postgres** | La mémoire (faits, échanges), les alertes, les brouillons, les centres d'intérêt. | |
+
+## Le trajet d'un message
+
+1. **La barre d'intention** devine la forme de ce que vous écrivez (question, tâche, routine, surveillance, fait à retenir). Une question part vers une conversation ; le reste ne passe pas par le chat : voir [Aujourd'hui](aujourdhui.md).
+2. **L'application** envoie le message à l'API (`POST /api/run/start`), qui démarre une *réponse* côté serveur, détachée du navigateur : fermer l'onglet ne l'arrête pas.
+3. **Le serveur prépare la requête** : le texte et les pièces jointes, l'aide choisie, le modèle (celui de la conversation, ou choisi par le [routage](modeles.md#routage)), la mémoire au début d'une conversation, et le [prompt général](reponses.md#le-bilan-douverture), qui demande à chaque aide de redire la demande avant d'agir.
+4. **Le moteur** appelle le modèle, puis les outils (recherche, page web, mémoire, une autre aide) autant de fois qu'il faut.
+5. **Mav suit le moteur** par son flux d'événements : chaque mot et chaque étape arrivent au navigateur dès qu'ils existent (`GET /api/stream`). Une connexion coupée reprend là où elle en était.
+6. **À la fin**, le coût et la vitesse sont notés, l'échange est rangé en mémoire, et le titre de la conversation ainsi que les faits appris sont produits par un modèle léger, quand le moteur est libre.
+
+## Ce qui sort de votre machine
+
+Seulement ce que vous envoyez au **fournisseur de modèles** que vous avez choisi, et rien du tout avec un Ollama local. S'y ajoutent les services que vous branchez vous-même (une connexion, la recherche web intégrée, un canal de notification), et la vérification des nouvelles versions sur GitHub. Pas de compte, pas de télémétrie, pas même une police chargée depuis un CDN.
+
+## Comment Mav règle le moteur
+
+opencode est d'abord un outil de programmation ; Mav le règle pour un assistant :
+
+- **l'Assistant** devient l'aide par défaut, les aides de programmation sont désactivées ;
+- une aide interne sans outil, `quick`, sert aux titres et aux résumés : quelques centaines d'octets par appel au lieu de 15 Ko ;
+- le lanceur coupe ce qui ne sert pas : lecture de `~/.claude`, téléchargement de serveurs de langage, interface web du moteur, surveillance des fichiers, partage ;
+- ces réglages ne s'appliquent qu'une fois et ne remplacent jamais les vôtres.
+
+
+<!-- https://getmav.dev/docs/aujourdhui.html -->
+# Aujourd'hui et la barre d'intention
+
+> L'écran d'accueil montre votre journée, pas une conversation vide. La barre de saisie devine ce que vous voulez faire et le fait, sans tout transformer en chat.
+
+## L'écran Aujourd'hui
+
+| Section | Ce qu'on y trouve |
+| --- | --- |
+| **À décider** | Les brouillons préparés par Mav, à relire et envoyer. |
+| **En cours** | Les réponses qui s'écrivent et les tâches déléguées, avec un lien vers leur conversation. |
+| **Livré** | Les rapports de routines et les alertes des dernières 24 heures, avec *Tell me more*. |
+| **À venir** | Les prochaines exécutions de vos routines. |
+
+## La barre d'intention
+
+Pendant que vous écrivez, Mav devine la **forme** de votre phrase et l'affiche sous la boîte, avec la raison. Un clic, ou <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>1</kbd>…<kbd>5</kbd>, la corrige ; ce choix tient jusqu'à ce que la boîte soit vidée.
+
+| Forme | Exemple | Ce que fait Mav |
+| --- | --- | --- |
+| **Ask** | « Quelle heure est-il à Lima ? » | Répond dans une conversation. |
+| **Delegate** | « Compare les offres de fibre de mon quartier » | Lance une tâche de fond ; le résultat arrive dans *Livré* et en notification. |
+| **Every…** | « Chaque lundi à 8 h, l'actualité tech » | Ouvre le formulaire de routine, déjà rempli. |
+| **Watch** | « Préviens-moi quand ce prix passe sous 400 € » | Ouvre *Keep an eye on*, lien et seuil remplis. |
+| **Remember** | « Retiens que je suis végétarien » | Enregistre le fait en mémoire, sans conversation. |
+
+La forme est devinée à partir des mots, en français, en anglais et en espagnol : « chaque », « tous les » pour une routine, « préviens-moi », « surveille » pour une surveillance, « retiens que » pour la mémoire, « fais des recherches », « prépare » en début de phrase pour une tâche. La longueur seule ne compte pas : un long texte collé reste une question.
+
+> [!TIP] Le petit Mav
+> Dans une nouvelle conversation, le galet posé sur la barre suit ce que vous écrivez. Quand vous envoyez, il s'envole et devient la réponse.
+
+## Raccourcis
+
+| Touche | Action |
+| --- | --- |
+| <kbd>⌘</kbd> <kbd>K</kbd> | Rechercher et lancer une commande |
+| <kbd>Alt</kbd> <kbd>N</kbd> | Nouvelle conversation |
+| <kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>1</kbd>…<kbd>5</kbd> | Choisir la forme du message |
+| <kbd>Échap</kbd> | Arrêter la réponse en cours |
+| `/` | Commandes : `/new`, `/helper`, `/remember`, `/routine`, `/watch`, `/summary`, `/export` |
+
+
+<!-- https://getmav.dev/docs/reponses.html -->
+# Les réponses
+
+> Comment une réponse s'ouvre, s'écrit et se retravaille. Le bilan d'ouverture, les étapes visibles, modifier, régénérer, continuer ailleurs, compacter, et ce qui se passe quand le réseau lâche.
+
+## Le bilan d'ouverture
+
+Chaque réponse commence par **une ou deux phrases simples qui redisent ce que vous demandez**, et ce que Mav va faire, avant toute recherche ou appel d'outil :
+
+> Vous cherchez un restaurant de ramen près de la gare, ouvert ce soir. Je regarde ce qu'il y a autour et ce qu'en disent les gens.
+
+Vous voyez tout de suite s'il a compris. La règle vaut pour toutes les aides : elle est écrite dans un **prompt général**, `dashboard/server/prompt_general.md`, envoyé avec chaque message de vos conversations. Les appels internes de Mav (titres, mémoire) et les routines ne le reçoivent pas. Le modifier change le comportement de toutes les aides ; un fichier vide le désactive.
+
+## Une réponse qui s'écrit
+
+- Les mots s'affichent **au fil de l'eau**, à un rythme régulier, avec un curseur.
+- Chaque **étape** (une recherche, une page lue, une aide appelée, la mémoire) apparaît à l'endroit du texte où elle a eu lieu. Un clic l'ouvre : l'outil, son entrée, sa sortie, quand et combien de temps.
+- Sous la réponse : copier, télécharger en Markdown, régénérer, continuer ailleurs, lire à voix haute, et le temps mis (premier mot, total, nombre d'étapes, jetons lus et part en cache).
+
+## Retravailler
+
+| Action | Effet |
+| --- | --- |
+| **Modifier** un de vos messages | Il est repris avec ce qui suit, et son texte revient dans la boîte. |
+| **Régénérer** | Reprend la dernière question avant de la reposer : la conversation la garde une seule fois et le modèle ne voit plus l'ancienne réponse. |
+| **Continuer dans une nouvelle conversation** | Copie la conversation jusqu'à cette réponse, pour essayer une autre piste sans perdre celle-ci. |
+| **Compacter** (menu de la conversation) | Mav résume ce qui précède et repart du résumé : les réponses suivantes sont plus rapides et moins chères. |
+| **Modèle pour cette conversation** | Un autre modèle du même fournisseur, pour celle-ci seulement. |
+
+## Quand le réseau lâche
+
+- Un message qui **ne peut pas partir** (moteur qui redémarre, réseau coupé) reste dans la conversation, marqué *Not sent*, avec **Send again** et **Edit** : rien n'est perdu.
+- Si Mav est **injoignable**, un bandeau le dit, l'application réessaie seule, puis se remet à jour dès son retour : conversations, réponses en cours, conversation affichée.
+- Une réponse **survit** à un rechargement de la page, à un téléphone qui s'endort ou à un second onglet : elle continue côté serveur et reprend à l'endroit exact.
+- Au démarrage, une installation réelle n'affiche **jamais la démo** : si Mav répond lentement, l'application s'ouvre avec un bandeau *Connecting* et garde ce que vous tapez.
+
+
+<!-- https://getmav.dev/docs/aides.html -->
+# Les aides
+
+> L'Assistant répond et appelle une aide spécialisée quand un gros morceau de travail le demande. Les aides livrées, comment en choisir une, et comment créer la vôtre.
+
+Vous parlez à **l'Assistant**. Il répond lui-même la plupart du temps, cherche sur le web et lit les pages qu'il lui faut. Pour un vrai morceau de travail, il appelle une aide, lui donne la sous-question précise et le contexte, puis réunit son travail dans une seule réponse. Vous voyez toujours qui répond.
+
+## Les aides livrées {#les-aides-livrees}
+
+| Aide | Pour |
+| --- | --- |
+| **Assistant** | Tout le quotidien : questions, plans rapides, messages, décisions. Il garde la mémoire à jour. |
+| **Researcher** | Des recherches sourcées sur plusieurs sites, des comparaisons sérieuses. |
+| **Writer** | Une lettre, un courriel délicat, un discours. |
+| **Planner** | Un voyage de plusieurs jours, un plan de projet, un planning. |
+| **Money** | Un budget, un achat important à peser. |
+| **Market analyst** | Cours, volume et sentiment autour d'une valeur, tenus séparés. |
+| **Reviewer** | Relire un changement de code avant qu'il parte en production. |
+| **Orchestrator** | Poser une question à plusieurs aides et en tirer une décision. |
+
+Choisir une aide soi-même : le bouton de l'aide sous la barre de saisie, ou `/helper` dans la conversation.
+
+## Créer la vôtre
+
+**Réglages → Helpers** : un nom, ce qu'elle sait faire (une phrase : l'Assistant s'en sert pour décider de l'appeler), ses instructions et ce qu'elle a le droit de faire. Une aide est un fichier Markdown dans `~/.config/opencode/agent/` :
+
+```text title="~/.config/opencode/agent/jardinier.md"
+---
+description: Conseils de jardinage pour un balcon plein sud à Lyon
+mode: all
+permission:
+  "*": deny
+  webfetch: allow
+  websearch: allow
+---
+
+Tu aides à entretenir un balcon plein sud. Tu tiens compte de la saison,
+de la météo de la semaine, et tu proposes au plus trois gestes concrets.
+```
+
+> [!NOTE] Mises à jour
+> Une aide livrée que vous n'avez pas modifiée est mise à jour avec Mav. Une aide modifiée est laissée telle quelle : Mav compare son empreinte à celle qu'il a livrée.
+
+## Instructions pour toutes les aides
+
+**Réglages → Helpers → Custom instructions** écrit le fichier `AGENTS.md` global du moteur : ce que vous y mettez vaut pour toutes les aides (« tutoie-moi », « réponds en espagnol »). Le [bilan d'ouverture](reponses.md#le-bilan-douverture) de chaque réponse vient d'un autre fichier, le prompt général de Mav, que ce réglage ne touche pas.
+
+
+<!-- https://getmav.dev/docs/memoire.html -->
+# La mémoire
+
+> Ce que Mav retient de vous, quand il s'en sert, comment le corriger, et où c'est stocké.
+
+## Ce que Mav retient
+
+- **Des faits durables** : où vous vivez, votre travail, vos contraintes, vos préférences, des dates importantes. Un fait temporaire porte sa date : « à Alès pour son alternance jusqu'au 15 novembre 2026 ».
+- **Des échanges passés** utiles, retrouvés par leurs mots.
+
+L'Assistant les tient à jour **de lui-même**, pendant la conversation : il ajoute ce qu'il apprend, corrige un fait qui change au lieu d'en ajouter un contradictoire, oublie ce qui n'est plus vrai, et le dit en quelques mots (« Noté : j'utiliserai Alès jusqu'au 15 novembre »). Après chaque réponse, un modèle léger relit aussi l'échange pour repérer un fait oublié.
+
+## Quand il s'en sert
+
+Au début de chaque nouvelle conversation, les faits et les échanges utiles sont joints à votre premier message, sans s'afficher. Une réponse qui s'en est servie l'indique (*Used 2 things from memory*). Ensuite, la conversation elle-même sert de contexte.
+
+## La corriger
+
+La page **Memory** montre tout : ajoutez un fait, cherchez, effacez un fait ou un échange. Dans la barre, « Retiens que… » enregistre un fait sans ouvrir de conversation. **Forget** efface tout.
+
+## Où c'est stocké
+
+Dans votre Postgres, nulle part ailleurs. Sans base, la mémoire est simplement coupée et l'application le dit (*Database offline*). Avec des comptes famille, chacun a sa propre mémoire.
+
+
+<!-- https://getmav.dev/docs/modeles.html -->
+# Modèles, routage et coûts
+
+> Choisir un fournisseur et un modèle, laisser Mav prendre le modèle rapide pour les questions simples, suivre la dépense et fixer un budget.
+
+## Choisir un modèle
+
+**Réglages → Model** : un fournisseur, la clé, **Check & list models** qui la vérifie et remplit la liste, puis **Save**. Mav redémarre son moteur quelques secondes.
+
+| Fournisseur | Ce qu'il faut |
+| --- | --- |
+| Anthropic, OpenAI, OpenRouter | Une clé d'API |
+| Ollama local | L'adresse du serveur (`http://localhost:11434/v1`, ou `http://host.docker.internal:11434/v1` depuis Docker) |
+| Ollama cloud | Une clé Ollama |
+| Autre | Toute API compatible OpenAI : une adresse et une clé |
+
+Une conversation peut avoir **son propre modèle** (menu de la conversation → *Model for this chat*), parmi ceux du même fournisseur.
+
+## Le modèle d'arrière-plan
+
+**Réglages → Usage → Model for background work** sert aux titres, à la mémoire et aux résumés. Un petit modèle rapide suffit et coûte peu.
+
+## Le routage {#routage}
+
+Avec un modèle d'arrière-plan, activez **Réglages → Usage → Pick the model for each message** : chaque message part sur le modèle rapide ou sur le principal, selon des règles lisibles.
+
+| Va sur le modèle rapide | Va sur le principal |
+| --- | --- |
+| Une question courte (moins de 220 caractères) | Un plan, une analyse, une comparaison, un texte à écrire |
+| Sans pièce jointe, sans lien | Une pièce jointe, un lien, du code |
+| En début de conversation | Une longue conversation, un message de plus de 600 caractères |
+
+Sous chaque réponse, Mav indique **quel modèle a écrit et pourquoi**. Une conversation qui a son propre modèle, les routines et les appels internes ne sont jamais réorientés.
+
+## Recherche web {#recherche-web}
+
+Les aides lisent toujours les pages que vous leur donnez. **Réglages → Général → Built-in web search** leur permet de chercher elles-mêmes, via le service public d'Exa, gratuit et sans clé. Désactivé par défaut, puisque vos recherches partent alors chez un tiers. Une [connexion](connexions.md) de recherche, avec votre propre clé, reste possible.
+
+## Coûts et budget {#couts-et-budget}
+
+**Réglages → Usage** montre la dépense du mois, les jetons et un graphique sur 30 jours, répartis entre conversations, routines et travail de fond, ainsi que la vitesse habituelle d'une réponse. Fixez un **budget mensuel** : prévenir à 80 % et 100 %, ou refuser les nouvelles réponses une fois atteint. Un modèle local ne coûte rien ici.
+
+
+<!-- https://getmav.dev/docs/routines.html -->
+# Routines et briefing
+
+> Une routine fait quelque chose seule, à l'heure ou quand un événement arrive, et ne vous dérange que s'il y a quelque chose à dire. Les rythmes possibles, les conditions, le briefing du matin et les niveaux de proactivité.
+
+Une routine est **une consigne et un rythme** : « dis-moi s'il faut un parapluie », chaque matin à 7 h. Chaque routine a sa conversation, où arrivent ses rapports et où vous pouvez poursuivre.
+
+## Créer une routine
+
+- Dans la barre, écrivez-la comme vous la diriez : « Chaque vendredi à 18 h, rappelle-moi d'arroser les plantes ». Mav reconnaît la forme **Every…** et ouvre le formulaire rempli. Il comprend le français, l'anglais et l'espagnol.
+- Ou **Routines → New**, ou une idée toute prête de la page **Ideas**.
+- Après une bonne réponse, Mav propose parfois d'en faire une routine.
+
+## Les rythmes
+
+| Rythme | Exemple |
+| --- | --- |
+| Chaque jour, à une heure | tous les jours à 7 h 30 |
+| Certains jours | du lundi au vendredi à 8 h 30 |
+| Chaque mois | le 1er, le 15, ou le dernier jour du mois |
+| Toutes les quelques heures | toutes les 6 heures |
+| Avant un rendez-vous | 15 minutes avant chaque événement de votre [calendrier](courriel-agenda.md#agendas) |
+| À l'arrivée d'un événement | un webhook, voir plus bas |
+
+Une routine manquée (machine éteinte) est rattrapée une seule fois au retour. Une routine peut être mise en pause, ou **reportée** pour une durée.
+
+## Les conditions
+
+Une routine peut ne tourner que si une condition est vraie : « seulement s'il va pleuvoir », un nombre au-dessus d'un seuil, un texte qui contient un mot, un jour de la semaine. Quand la condition est fausse, **rien n'est demandé au modèle** : pas de coût, pas de message.
+
+## Déclencher par un webhook
+
+**Réglages → Général → Webhook** donne une adresse et un jeton. Une routine en mode *événement* tourne quand un service extérieur envoie :
+
+```bash
+curl -X POST https://votre-mav/api/hooks/event \
+  -H 'Content-Type: application/json' \
+  -d '{"token": "…", "kind": "colis", "payload": {"statut": "livré"}}'
+```
+
+Le contenu de `payload` est donné à la routine. Voir l'[API](api.md#post-api-hooks-event).
+
+## Le briefing du matin
+
+**Réglages → Général → Daily briefing** : une heure, et Mav réunit chaque jour la météo de chez vous, ce qui s'est passé depuis la veille, ce qui attend une décision, vos rendez-vous et quelque chose lié à vos centres d'intérêt. **Brief me** le demande à tout moment.
+
+## La proactivité
+
+Chaque alerte est classée : critique, importante, utile, pour info. **Réglages → Général → How proactive is Mav?** décide de ce qui vous dérange :
+
+| Niveau | Vous prévient |
+| --- | --- |
+| **Quiet** | du critique seulement |
+| **Normal** | du critique et de l'important |
+| **Chatty** | de tout |
+
+Ce qui passe sous votre seuil est réuni dans **un récap quotidien** (19 h par défaut, `DIGEST_HOUR`). Les heures calmes (`NOTIFY_QUIET`, 23 h à 7 h par défaut) ne laissent passer que le critique.
+
+
+<!-- https://getmav.dev/docs/surveiller.html -->
+# Surveiller
+
+> Mav garde un œil sur une page, un prix, un flux, les versions d'un dépôt ou un sujet d'actualité, et ne vous écrit que si quelque chose a vraiment changé.
+
+**Routines → Keep an eye on**, ou dans la barre : « Préviens-moi quand ce téléviseur passe sous 400 € ».
+
+## Ce que Mav peut surveiller
+
+| Type | Ce qui déclenche une alerte |
+| --- | --- |
+| **Une page** | son texte change (le menu et la mise en page sont ignorés) |
+| **Un prix** | n'importe quel changement, ou un passage sous un seuil |
+| **Un flux RSS ou Atom** | un nouvel article |
+| **Les versions d'un dépôt GitHub** | une nouvelle version publiée |
+| **Un sujet d'actualité** | un nouvel article, éventuellement s'il contient certains mots |
+
+Le prix est lu là où les boutiques le publient pour les moteurs de recherche (données structurées, balises), puis dans le texte visible, au format européen comme américain.
+
+## Quand Mav vous écrit
+
+Seulement si quelque chose a **vraiment** changé, une fois par changement, en respectant vos [heures calmes et votre niveau de proactivité](routines.md#la-proactivite). Le même titre d'actualité n'est jamais annoncé deux fois. Chaque surveillance a sa fréquence de vérification et peut être retirée d'un clic.
+
+
+<!-- https://getmav.dev/docs/taches.html -->
+# Tâches de fond et brouillons
+
+> Confier un travail long qui se fait sans vous, et relire les brouillons que Mav prépare avant qu'ils partent.
+
+## Déléguer une tâche {#deleguer-une-tache}
+
+Écrivez une phrase qui commence comme un travail (« Fais des recherches sur… », « Prépare… », « Compare tous les… ») : la barre propose **Delegate**. Mav crée une conversation pour la tâche, la lance en arrière-plan et vous rend la main.
+
+- La tâche apparaît dans **En cours** sur [Aujourd'hui](aujourdhui.md), avec un lien vers sa conversation.
+- Une fois finie, elle passe dans **Livré**, avec une notification.
+- Vous pouvez suivre son travail, étape par étape, dans sa conversation, ou l'arrêter.
+
+## Les brouillons
+
+Quand Mav repère un courriel à traiter ou une relance à faire, il prépare un **brouillon** : une réponse, un message, un mot de remerciement. Les brouillons attendent dans **À décider** : copier, modifier, envoyer (si la [messagerie](courriel-agenda.md) est configurée) ou jeter. Rien ne part sans vous.
+
+
+<!-- https://getmav.dev/docs/connexions.html -->
+# Connexions
+
+> Brancher vos services à Mav par MCP. Plus de soixante connexions prêtes, avec un guide pas à pas, la connexion par compte quand le service le permet, et n'importe quel serveur MCP.
+
+Une connexion donne de nouveaux outils aux aides : lire vos tâches Todoist, chercher dans Notion, allumer une lampe de Home Assistant. Mav utilise le protocole ouvert [MCP](https://modelcontextprotocol.io).
+
+## Le catalogue {#le-catalogue}
+
+**Réglages → Connections** propose 64 services prêts, chacun avec un guide pour obtenir la clé et une indication de coût :
+
+| Domaine | Exemples |
+| --- | --- |
+| Web et recherche | lire une page, un navigateur, Brave, DuckDuckGo, Tavily, Exa, Kagi, Perplexity, transcriptions YouTube |
+| Savoir | Wikipédia, arXiv, Zotero, documentations techniques |
+| Quotidien | heure et fuseaux, météo, vos fichiers, traduction |
+| Voyage | Google Maps, vols (Kiwi.com) |
+| Notes et tâches | Notion, Todoist, Linear, monday.com, Airtable, Obsidian, Miro |
+| Travail | Slack, Jira et Confluence, HubSpot, Intercom, Canva |
+| Automatisation | Zapier, Make, n8n |
+| Développement | GitHub, GitLab, Sentry, Vercel, Supabase, Hugging Face… |
+| Données | PostgreSQL, MongoDB, SQLite |
+| Argent | Stripe, PayPal, Shopify, cours de bourse et de crypto |
+| Maison et médias | Home Assistant, voix ElevenLabs |
+
+Remplissez la clé, ou connectez-vous simplement pour les services qui proposent une connexion par compte (OAuth). Mav **vérifie** une connexion avant de l'enregistrer.
+
+## Ajouter n'importe quel serveur MCP
+
+**Custom…** accepte un serveur local (une commande, lancée par Node.js ou `uv`) ou distant (une adresse). Les secrets restent dans la configuration du moteur, masqués dans l'application.
+
+```json title="Une connexion dans opencode.json"
+{
+  "mcp": {
+    "meteo": {
+      "type": "local",
+      "command": ["npx", "-y", "@acme/meteo-mcp"],
+      "environment": { "METEO_KEY": "…" }
+    }
+  }
+}
+```
+
+> [!WARNING] Une connexion qui ne démarre pas
+> Un serveur qui échoue au démarrage peut gêner le moteur. Désactivez-le dans **Réglages → Connections**, puis **Restart assistant**.
+
+
+<!-- https://getmav.dev/docs/courriel-agenda.html -->
+# Courriel et agendas
+
+> Donner à Mav votre boîte mail pour qu'il repère ce qui vous attend et prépare des réponses, et vos agendas pour le briefing et les routines avant un rendez-vous.
+
+## Courriel
+
+**Réglages → Connections → Mail** : l'adresse IMAP pour lire, SMTP pour envoyer, l'identifiant et un mot de passe d'application (Gmail, Outlook, Fastmail et iCloud en demandent un). **Test** vérifie les deux avant d'enregistrer.
+
+Mav lit les nouveaux messages, repère ceux qui demandent quelque chose et prépare un [brouillon](taches.md#les-brouillons) de réponse, rangé dans *À décider*. Une réponse envoyée depuis Mav garde le fil de la conversation (objet, en-têtes de réponse). Rien ne part sans votre accord.
+
+## Agendas {#agendas}
+
+**Réglages → Général → Calendars** accepte :
+
+- un agenda **CalDAV** (Nextcloud, iCloud, Fastmail…), avec identifiant et mot de passe d'application ;
+- un lien **iCal privé** (Google, Outlook), en lecture seule.
+
+Les événements du jour entrent dans le [briefing](routines.md#le-briefing-du-matin), et une routine peut tourner **avant un rendez-vous** (« 15 minutes avant, rappelle-moi ce que je dois apporter »). Les secrets sont masqués dans l'application.
+
+
+<!-- https://getmav.dev/docs/notifications.html -->
+# Notifications
+
+> Où Mav vous prévient (le téléphone, le navigateur, ntfy, Gotify, Discord, Slack), et comment il décide de vous déranger ou d'attendre.
+
+## Les canaux {#les-canaux}
+
+| Canal | Réglage |
+| --- | --- |
+| **Web Push** | Sur chaque appareil, **Réglages → Général → Notifications**, puis **Send a test**. Marche application fermée. |
+| **ntfy** | Un sujet, sur ntfy.sh ou votre serveur. |
+| **Gotify** | L'adresse du serveur et un jeton d'application. |
+| **Discord**, **Slack** | Une adresse de webhook. |
+
+Les canaux autres que Web Push se règlent dans **Réglages → Général → Other channels**, avec un bouton de test. Une routine peut choisir ses propres canaux.
+
+## Être dérangé, ou pas
+
+Mav classe chaque alerte (critique, importante, utile, pour info) et ne vous dérange qu'au-dessus de votre [niveau de proactivité](routines.md#la-proactivite). Le reste attend le **récap quotidien**. Pendant les **heures calmes** (23 h à 7 h par défaut), seul le critique passe. Une même alerte n'est envoyée qu'une fois dans une fenêtre de six heures.
+
+## Ouvrir une notification
+
+Toucher une notification ouvre Mav sur ce qu'elle annonce : le rapport d'une routine ouvre sa conversation, une alerte ouvre son détail.
+
+
+<!-- https://getmav.dev/docs/code.html -->
+# Exécuter du code
+
+> Laisser les aides calculer exactement, analyser un tableur ou produire un vrai fichier, en exécutant du code sur votre machine. Désactivé par défaut, et pourquoi.
+
+## Activer {#activer}
+
+Désactivé par défaut. Le propriétaire l'active dans **Réglages → Général → Run code and commands**. Les aides peuvent alors :
+
+- calculer exactement plutôt qu'à vue d'œil ;
+- analyser un tableur ou un fichier joint ;
+- convertir un fichier, produire un vrai `.xlsx`, `.docx`, `.pdf` ou `.png` ;
+- vous le remettre sous forme de carte de téléchargement dans la conversation.
+
+## Où le code s'exécute
+
+> [!WARNING] Ce n'est pas un bac à sable
+> Le code s'exécute **sur votre machine**, sous l'utilisateur de Mav, dans son dossier de travail (`~/workspace/code`, ou `MAV_CODE_DIR`), sans les clés dans son environnement. Avec Docker, dans le conteneur de Mav. N'activez cette option que si vous faites confiance à ce que vous demandez.
+
+Les outils donnés aux aides : `run_python`, `run_command`, `write_file`, `read_file`, `list_files`, `save_to_chat` (remettre un fichier dans la conversation) et `load_from_chat` (reprendre une pièce jointe).
+
+
+<!-- https://getmav.dev/docs/famille.html -->
+# Comptes famille
+
+> Plusieurs personnes sur un même Mav, chacune avec ses conversations, sa mémoire et ses routines, et ce que le propriétaire garde pour lui.
+
+## Ajouter quelqu'un {#ajouter-quelquun}
+
+**Réglages → Général → Family** : un nom et un mot de passe. La personne se connecte avec son nom. Le propriétaire peut renommer, changer un mot de passe ou retirer quelqu'un.
+
+## Ce qui est à chacun
+
+| À chaque personne | Au propriétaire seulement |
+| --- | --- |
+| Conversations | Le modèle et les coûts |
+| Mémoire | Les connexions et la messagerie |
+| Routines et surveillances | Les aides et les agendas |
+| Notifications et appareils | La sauvegarde et les mises à jour |
+
+Une personne ne voit jamais les conversations, la mémoire ou les routines d'une autre : chaque appel de l'API vérifie à qui appartient ce qu'il touche. **Retirer** une personne la déconnecte et efface ses données. Les fichiers produits par les aides restent dans un dossier de travail commun.
+
+
+<!-- https://getmav.dev/docs/cli.html -->
+# La commande mav
+
+> La commande installée avec l'installeur pour voir l'état de Mav, le mettre à jour, le redémarrer, lire ses journaux et le sauvegarder.
+
+L'installeur installe `mav` dans `/usr/local/bin`. Avec Docker, les mêmes gestes passent par `docker compose` (indiqué à chaque fois).
+
+## Voir l'état
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| `mav status` | Ce qui tourne, l'adresse, le modèle. |
+| `mav doctor` | Tout vérifier (services, moteur, modèle, application, base, disque, permissions, certificat HTTPS, mises à jour), avec une piste pour chaque problème. |
+| `mav version` | La version installée et la dernière disponible. |
+
+## Mettre à jour
+
+```bash
+mav update                 # la dernière version, réglages conservés
+mav update --check         # savoir seulement s'il y en a une
+mav update --to v3.0.0     # une version précise, aussi pour revenir en arrière
+mav update --channel main  # suivre la branche principale
+mav update --local         # réinstaller la copie locale, sans téléchargement
+mav update --force         # réinstaller même si c'est déjà à jour
+```
+
+Avec Docker : `docker compose pull && docker compose up -d`.
+
+## Services et journaux
+
+```bash
+mav restart                # tout : engine, worker et web
+mav restart engine         # seulement le moteur
+mav stop worker            # arrêter un service ; mav start pour le relancer
+mav logs engine            # suivre les journaux (engine, worker, web, install)
+mav logs worker -n 50      # les 50 dernières lignes, puis rendre la main
+```
+
+Avec Docker : `docker compose restart engine`, `docker compose logs -f engine`.
+
+## Sauvegarde et accès
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| `mav backup [fichier]` | Sauvegarder la mémoire, les routines et les réglages dans un fichier. |
+| `mav password` | Choisir ou réinitialiser le mot de passe de l'application. |
+| `mav reconfigure` | Changer le modèle, ou relancer la configuration. |
+| `mav uninstall` | Retirer les services ; vos données restent. |
+
+
+<!-- https://getmav.dev/docs/configuration.html -->
+# Fichiers et variables
+
+> Où Mav range ses réglages et ses données, et les variables d'environnement qui changent son comportement.
+
+## Les fichiers {#les-fichiers}
+
+| Installeur | Docker | Contenu |
+| --- | --- | --- |
+| `/etc/mav-dashboard.env` | `/data/config/mav.env` | Application : adresse, ports, HTTPS, base de données, aide par défaut |
+| `/etc/mav.env` | `/data/config/mav.env` | Worker : heures calmes, heure du récap, base de données |
+| `/etc/mav-server.env` | `/data/config/server.env` | Moteur : clés des fournisseurs, recherche web |
+| `~/.config/opencode/` | `/data/home/.config/opencode/` | Configuration du moteur (`opencode.json`), instructions (`AGENTS.md`), aides (`agent/`) |
+| `~/bot/` | `/data/bot/` | Routines (`jobs.json`), comptes, coûts, médias, clés de notification |
+| `dashboard/server/prompt_general.md` | `/app/dashboard/server/prompt_general.md` | Le [prompt général](reponses.md#le-bilan-douverture) |
+
+Après une modification à la main : `mav restart`, ou `docker compose restart`. Les fichiers qui contiennent des secrets sont gardés en lecture pour le seul propriétaire (`0600`).
+
+## Docker : le fichier .env
+
+| Variable | Par défaut | Rôle |
+| --- | --- | --- |
+| `MAV_VERSION` | `latest` | La version de l'image (`v3.1.0`…) |
+| `MAV_BIND` | `0.0.0.0` | Où l'application écoute ; `127.0.0.1` pour la machine seule |
+| `MAV_PORT` | `8787` | Son port |
+| `POSTGRES_PASSWORD` | à changer | Le mot de passe de la base (lettres et chiffres) |
+| `TZ` | `UTC` | Le fuseau horaire, pour les heures des routines |
+| `MAV_PROVIDER`, `MAV_MODEL`, `MAV_BASE_URL`, `MAV_PROVIDER_APIKEY` | | Connecter un modèle au premier démarrage |
+
+## Variables utiles
+
+| Variable | Par défaut | Rôle |
+| --- | --- | --- |
+| `MAV_API_BIND`, `MAV_API_PORT` | `0.0.0.0`, `8787` | Adresse et port de l'application (installeur) |
+| `MAV_TLS_PORT`, `MAV_TLS_CERT`, `MAV_TLS_KEY` | | HTTPS servi par Mav lui-même ; port vide : pas de HTTPS |
+| `MAV_AUTH` | `on` | `off` coupe la connexion, seulement derrière votre propre proxy authentifiant |
+| `PG_DSN` | | La base Postgres de la mémoire |
+| `NOTIFY_QUIET` | `23-7` | Les heures calmes |
+| `DIGEST_HOUR` | `19` | L'heure du récap quotidien |
+| `MAV_CODE_DIR` | `~/workspace/code` | Le dossier où le code s'exécute |
+| `MAV_GENERAL_PROMPT` | `prompt_general.md` | Un autre fichier de prompt général ; un fichier vide le désactive |
+| `MAV_STREAM_IDLE` | `240` | Secondes sans progrès du moteur avant d'abandonner une réponse |
+| `MAV_MAX_BODY` | `64 Mio` | Taille maximale d'une requête (pièces jointes) |
+| `MAV_STOP_GRACE` | `10` | Docker : secondes laissées au moteur pour s'arrêter avant d'être forcé |
+| `OPENCODE_ENABLE_EXA` | | `1` active la recherche web intégrée (le réglage le fait pour vous) |
+
+
+<!-- https://getmav.dev/docs/api.html -->
+# API HTTP
+
+> Tout ce que fait l'application passe par une API JSON que vous pouvez scripter. Se connecter, démarrer une réponse, lire son flux, piloter conversations, routines, surveillances et mémoire.
+
+## Conventions
+
+- Base : l'adresse de votre Mav, par exemple `http://mav.local:8787`. Toutes les routes commencent par `/api/`.
+- Corps et réponses en **JSON**. Une erreur que vous pouvez corriger répond `400` avec `{"ok": false, "error": "…"}`.
+- Chaque route demande la **session** de l'application, sauf `/api/auth/*`, `/api/health` et `/api/hooks/*`.
+- Chaque route est marquée **propriétaire**, **membres** (aussi accessible aux comptes famille, chacun sur ses propres données) ou **public**.
+- Les requêtes venues d'un autre site, d'après `Sec-Fetch-Site` et `Origin`, sont refusées. Un script en ligne de commande n'envoie pas ces en-têtes et passe.
+
+## Se connecter depuis un script
+
+```bash
+MAV=http://mav.local:8787
+curl -s -c mav.cookies -X POST "$MAV/api/auth/login" \
+  -H 'Content-Type: application/json' -d '{"password": "votre-mot-de-passe"}'
+curl -s -b mav.cookies "$MAV/api/status"
+```
+
+Le cookie `mav_session` vaut 30 jours. Avec des comptes famille, ajoutez `"name"` à la connexion.
+
+## Une réponse, de bout en bout
+
+```bash
+SID=$(curl -s -b mav.cookies -X POST "$MAV/api/session/new" -d '{}' | jq -r .id)
+curl -s -b mav.cookies -X POST "$MAV/api/run/start" \
+  -d "{\"session\": \"$SID\", \"prompt\": \"Quel temps fait-il à Lyon ?\"}"
+curl -sN -b mav.cookies "$MAV/api/stream?session=$SID&from=0"
+```
+
+:::endpoint POST /api/run/start member
+Démarre une réponse dans la conversation `session`. Le message voyage dans le corps : un long texte collé passe. La réponse tourne côté serveur, détachée du client.
+
+| Champ | Type | |
+| --- | --- | --- |
+| `session` | texte | l'identifiant de la conversation |
+| `prompt` | texte | le message |
+| `agent` | texte, facultatif | l'aide qui répond (`assistant`, `researcher`…) |
+| `files` | liste, facultatif | pièces jointes déjà envoyées par `/api/upload` : `{url, mime, filename}` |
+
+`409` si cette conversation a déjà une réponse en cours.
+:::
+
+:::endpoint GET /api/stream?session={id}&from={n} member
+Le flux de la réponse, en *Server-Sent Events*. `from` est le nombre d'événements déjà reçus : une connexion coupée reprend exactement où elle en était. Une ligne `: ping` toutes les 20 secondes garde la connexion ouverte.
+
+```sse
+event: start
+data: {"session": "ses_4e86b5", "agent": "assistant", "recalled": 1}
+
+event: delta
+data: {"delta": "Vous voulez savoir quel temps il fait à Lyon. Je regarde"}
+
+event: tool
+data: {"id": "call_1", "name": "webfetch", "status": "completed", "detail": "wttr.in", "at": 54}
+
+event: done
+data: {"session": "ses_4e86b5", "text": "…", "interrupted": false}
+```
+
+| Événement | Contenu |
+| --- | --- |
+| `start` | l'aide, le nombre de souvenirs joints, le modèle choisi par le routage |
+| `delta` | la suite du texte |
+| `reset` | le texte entier, quand il a été réécrit (rare) |
+| `tool` | une étape : nom, état, entrée, sortie, début, fin, et `at`, sa place dans le texte |
+| `metrics` | délai du premier mot, durée totale, étapes, jetons lus et en cache |
+| `done` | le texte final, et les identifiants des messages côté moteur |
+| `error` | `message`, compréhensible tel quel |
+:::
+
+:::endpoint POST /api/run/stop member
+Arrête la réponse en cours de la conversation `{"id": "…"}`. Le texte déjà écrit est gardé.
+:::
+
+:::endpoint GET /api/runs member
+Les réponses en cours, toutes conversations confondues.
+:::
+
+## Conversations
+
+:::endpoint GET /api/sessions member
+Vos conversations, les plus récentes d'abord : titre, aide, épinglée, routine.
+:::
+
+:::endpoint GET /api/session?id={id} member
+Les messages d'une conversation, un par tour, avec leurs étapes. `running` vaut `true` pendant une réponse.
+:::
+
+:::endpoint POST /api/session/new member
+Crée une conversation. Corps facultatif : `{"agent": "researcher"}`.
+:::
+
+:::endpoint POST /api/session/revert member
+Reprend une question et ce qui suit (`{"id", "message"}`) ; renvoie son texte. C'est ce que font *Modifier* et *Régénérer*.
+:::
+
+:::endpoint POST /api/session/fork member
+Une nouvelle conversation copiée de celle-ci, jusqu'à la réponse `message` si donnée.
+:::
+
+Autres actions sur une conversation, toutes `POST` avec `{"id": "…"}` : `rename` (`title`), `delete`, `pin`, `summary`, `compact`, `model` (`model`). `GET /api/session/export?id=` donne une conversation en Markdown, `GET /api/sessions/export` toutes, dans un zip.
+
+## Tâches, routines, webhooks
+
+:::endpoint POST /api/actions/start owner
+Délègue une tâche de fond : `{"prompt", "name", "agent"}`. Elle a sa conversation, apparaît dans *En cours* et prévient à la fin.
+:::
+
+:::endpoint GET /api/jobs member
+Vos routines, avec leur prochaine exécution. `POST /api/job/save` crée ou modifie, `job/run` lance maintenant, `job/toggle` met en pause, `job/delete` supprime.
+:::
+
+:::endpoint POST /api/hooks/event public
+Déclenche les routines en mode *événement* dont le type correspond. Le jeton vient de **Réglages → Général → Webhook**.
+
+```json
+{"token": "…", "kind": "colis", "payload": {"statut": "livré"}}
+```
+:::
+
+## Mémoire et surveillance
+
+:::endpoint GET /api/memory member
+Les faits et les échanges retenus. `POST /api/memory/fact/add` (`{"fact"}`), `fact/delete`, `exchange/delete`, `forget` (tout).
+:::
+
+:::endpoint GET /api/watch member
+Vos surveillances. `POST /api/watch/add` (`{"kind": "web" | "price" | "news" | "rss" | "github", "target", …}`), `watch/remove`.
+:::
+
+## Système
+
+:::endpoint GET /api/health public
+`{"ok": true}` dès que l'application répond. Sert aux sondes de santé.
+:::
+
+:::endpoint GET /api/status member
+L'état du moteur (`agent_online`), le modèle, le fournisseur, les compteurs.
+:::
+
+:::endpoint GET /api/metrics owner
+Le format Prometheus : moteur et base joignables, réponses en cours, routines, coût du mois.
+:::
+
+La liste complète des routes, réglages compris, est tenue à jour dans [`dashboard/README.md`](https://github.com/SoaOaoS/mav/blob/main/dashboard/README.md#server-server).
+
+
+<!-- https://getmav.dev/docs/securite.html -->
+# Sécurité et vie privée
+
+> Ce qui protège votre Mav, ce qui ne sort jamais de votre machine, et les précautions à prendre si vous l'ouvrez sur Internet.
+
+## La connexion
+
+La première visite demande un mot de passe ; ensuite, chaque appel de l'API exige la session de l'application : un cookie `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, valable 30 jours. Changer le mot de passe déconnecte tous les autres appareils. Les essais répétés sont ralentis. Le mot de passe est stocké haché (PBKDF2-SHA256).
+
+Seules routes publiques : `/api/auth/*`, `/api/health` et `/api/hooks/*` (un webhook porte son propre jeton). `sudo mav password` réinitialise le mot de passe depuis la machine.
+
+## Ce qui protège l'application
+
+- Une politique de sécurité du contenu stricte : aucun script d'une autre origine, aucune police ni feuille de style d'un CDN.
+- Les requêtes d'un autre site sont refusées (en-têtes `Sec-Fetch-Site` et `Origin`).
+- Le moteur a son propre mot de passe : seuls les services de Mav lui parlent, pas même l'outil de lecture de pages des aides.
+- Les fichiers de secrets restent lisibles par le seul propriétaire, et une sauvegarde les contient : rangez-la comme un mot de passe.
+- Avec des [comptes famille](famille.md), chaque appel vérifie à qui appartient la conversation, la routine ou le souvenir qu'il touche.
+
+## Ce qui sort de votre machine
+
+Ce que vous envoyez au fournisseur de modèles, et ce que vous branchez vous-même. Détails dans [Comment Mav fonctionne](fonctionnement.md#ce-qui-sort-de-votre-machine).
+
+## Sur Internet
+
+> [!WARNING] Préférez un VPN
+> Tailscale ou WireGuard gardent Mav invisible depuis Internet. Si vous l'exposez, mettez-le derrière un proxy HTTPS avec un vrai certificat, gardez la connexion par mot de passe, et n'activez [l'exécution de code](code.md) que si vous en avez besoin.
+
+## Signaler une faille
+
+Pas d'issue publique : suivez [SECURITY.md](https://github.com/SoaOaoS/mav/blob/main/SECURITY.md).
+
+
+<!-- https://getmav.dev/docs/depannage.html -->
+# Dépannage
+
+> Les problèmes courants, ce qu'ils veulent dire et comment les régler, en commençant par la commande qui vérifie tout.
+
+## Tout vérifier d'un coup {#tout-verifier}
+
+```bash
+mav doctor
+```
+
+Services, moteur, modèle, application, base, disque, permissions, certificat HTTPS et mises à jour, avec une piste pour chaque problème. Avec Docker : `docker compose ps` puis `docker compose logs`.
+
+## « Assistant offline »
+
+```bash
+mav status
+mav logs engine -n 50          # Docker : docker compose logs engine
+```
+
+Le plus souvent, la clé ou l'adresse du modèle est fausse : **Check & list models** dans **Réglages → Model** dit ce qui ne va pas.
+
+## « Can't reach Mav »
+
+Le bandeau dit que l'application ne joint plus le serveur : réseau coupé, Mav qui redémarre, proxy en panne. L'application réessaie seule et se remet à jour au retour ; un message tapé entre-temps reste là, avec **Send again**.
+
+## `status=203/EXEC`
+
+Le binaire du moteur manque. Installez-le puis redémarrez :
+
+```bash
+curl -fsSL https://opencode.ai/install | bash
+sudo systemctl restart mav-server
+```
+
+## Une connexion bloque l'assistant
+
+Mav vérifie une connexion avant de l'enregistrer, mais un serveur qui échoue au démarrage peut encore gêner le moteur. Désactivez-la dans **Réglages → Connections**, puis **Restart assistant**.
+
+## Les routines ou les alertes n'arrivent pas
+
+```bash
+mav logs worker -n 50          # Docker : docker compose logs worker
+```
+
+Vérifiez que les notifications sont actives sur cet appareil (**Réglages → Général → Notifications → Send a test**), que vous n'êtes pas dans vos heures calmes, et le [niveau de proactivité](routines.md#la-proactivite).
+
+## Repartir de zéro
+
+:::tabs install
+@tab Docker
+```bash
+docker compose down --volumes    # efface aussi la mémoire
+```
+@tab Installeur
+```bash
+mav uninstall
+```
+:::
+
+
+<!-- https://getmav.dev/docs/contribuer.html -->
+# Contribuer
+
+> Mav est un projet libre. Préparer une machine de développement, travailler sans modèle grâce au faux moteur, lancer les tests et proposer une modification.
+
+Python sans framework côté serveur, JavaScript sans outil de construction côté navigateur, un faux moteur pour travailler sans modèle, des tests pour chaque fonction. La liste des idées en attente est dans [`docs/FEATURES.md`](https://github.com/SoaOaoS/mav/blob/main/docs/FEATURES.md) : prenez-en une, et dites-le dans une issue.
+
+## Préparer la machine
+
+```bash
+git clone https://github.com/SoaOaoS/mav.git && cd mav
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r bot/requirements.txt playwright ruff shellcheck-py
+```
+
+## Lancer l'application sans modèle
+
+Le faux moteur, `dashboard/tools/fake_engine.py`, imite les routes d'opencode dont Mav se sert, avec des réponses toutes faites et un vrai flux d'événements.
+
+```bash
+python3 dashboard/tools/fake_engine.py --port 4096 &
+cd dashboard/server && OPENCODE_URL=http://127.0.0.1:4096 MAV_STATIC="$PWD/.." \
+  BOT_DIR=/tmp/mav MAV_API_PORT=8787 MAV_API_BIND=127.0.0.1 python3 mav_api.py
+```
+
+Ouvrez `http://127.0.0.1:8787`. Un message contenant « research » répond en plusieurs étapes, avec des outils ; `--word-delay` règle la vitesse.
+
+## Les vérifications
+
+La CI lance les mêmes ; lancez-les avant d'ouvrir une pull request :
+
+```bash
+ruff check --select F bot dashboard tests
+for f in dashboard/assets/js/*.js dashboard/sw.js docs/site.js docs/docs/docs.js; do node --check "$f"; done
+python3 -m unittest discover -s tests          # dont les tests navigateur (Playwright)
+scripts/build-docs.py --check                  # la documentation est à jour
+```
+
+- Une modification dans `dashboard/` ? `scripts/build-demo.sh`, et commitez `docs/demo/`.
+- Une aide modifiée dans `agents/` ? Commitez, lancez `scripts/agent-hashes.sh`, commitez `agents/shipped.sha256`.
+- Une page de documentation ? Éditez `docs/content/*.md`, lancez `scripts/build-docs.py`, commitez `docs/`.
+
+## Les messages de commit
+
+Chaque modification de la branche principale publie une version calculée à partir des messages, au format [Conventional Commits](https://www.conventionalcommits.org/fr/) :
+
+```text
+feat(routines): routines hebdomadaires aux jours choisis   → version mineure
+fix(memory): ne pas retenir deux fois le même fait          → correctif
+feat!: changer le format des sauvegardes                    → version majeure
+```
+
+`scripts/next-version.sh --explain` montre la prochaine version.
+
+
+<!-- https://getmav.dev/docs/agents-ia.html -->
+# Pour les agents IA
+
+> Donner Mav à lire à un modèle, et faire modifier son code par un agent sans rien casser.
+
+## Lire la documentation
+
+| Fichier | Pour |
+| --- | --- |
+| [`/llms.txt`](https://getmav.dev/llms.txt) | L'index de la documentation, au format [llms.txt](https://llmstxt.org) : une ligne par page, avec son lien Markdown. |
+| [`/llms-full.txt`](https://getmav.dev/llms-full.txt) | Toute la documentation en un seul fichier Markdown. |
+| `/docs/<page>.md` | Une page en Markdown : remplacez `.html` par `.md` dans l'adresse. |
+
+Chaque page a aussi un bouton **Copier en Markdown**, prêt à coller dans une conversation.
+
+## Modifier le code
+
+Un agent qui travaille sur le dépôt commence par [`AGENTS.md`](https://github.com/SoaOaoS/mav/blob/main/AGENTS.md) : la carte du code, les règles qu'il suit et les vérifications à lancer. Le détail est dans [`docs/agents/`](https://github.com/SoaOaoS/mav/tree/main/docs/agents) : l'architecture, les recettes (ajouter une route, un réglage, un écran, une aide, une connexion) et les tests.
+
+> [!NOTE] Les cinq oublis les plus fréquents
+> Écrire un fichier partagé autrement que par `write_json` ; ajouter une route sans décider qui peut l'appeler ; oublier `scripts/build-demo.sh` après un changement dans `dashboard/` ; oublier `scripts/agent-hashes.sh` après un changement d'aide ; renommer un identifiant dont dépendent les tests.
+
