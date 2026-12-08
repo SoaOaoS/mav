@@ -75,7 +75,7 @@ class NextE2E(unittest.TestCase):
         page = self.page()
         m = page.request.get(self.stack.url + "manifest.webmanifest").json()
         self.assertEqual(m["share_target"]["action"], "./share-target")
-        self.assertEqual([s["short_name"] for s in m["shortcuts"]], ["New chat", "Remember", "Routines"])
+        self.assertEqual([s["short_name"] for s in m["shortcuts"]], ["New chat", "Talk", "Remember", "Routines"])
 
     # ------------------------------------------------------------ the little Mav
     def test_the_little_mav_sleeps_while_mav_is_out_of_reach(self):

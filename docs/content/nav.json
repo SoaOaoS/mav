@@ -1,7 +1,7 @@
 [
   {"chapter": "Démarrer", "pages": ["index", "demarrage-rapide", "installer", "mettre-a-jour", "telephone"]},
   {"chapter": "Comprendre", "pages": ["fonctionnement", "aujourdhui", "reponses", "aides", "memoire", "modeles"]},
-  {"chapter": "Utiliser", "pages": ["routines", "surveiller", "taches", "projets", "connexions", "courriel-agenda", "notifications", "code", "famille"]},
+  {"chapter": "Utiliser", "pages": ["voix", "routines", "surveiller", "taches", "projets", "connexions", "courriel-agenda", "notifications", "code", "famille"]},
   {"chapter": "Référence", "pages": ["cli", "configuration", "api", "securite", "depannage"]},
   {"chapter": "Contribuer", "pages": ["contribuer", "agents-ia"]}
 ]

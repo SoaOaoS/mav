@@ -21,6 +21,7 @@
 
 ## Utiliser
 
+- [Parler à Mav](https://getmav.dev/docs/voix.md): Une conversation à voix haute. Vous parlez, Mav écoute, réfléchit et vous répond avec sa voix, une voix d'homme par défaut, pendant que le petit Mav s'anime. Sans rien installer, ou avec un serveur de voix pour un meilleur son.
 - [Routines et briefing](https://getmav.dev/docs/routines.md): Une routine fait quelque chose seule, à l'heure ou quand un événement arrive, et ne vous dérange que s'il y a quelque chose à dire. Les rythmes, les rappels ponctuels, les objectifs suivis, les conditions, le briefing du matin et les niveaux de proactivité.
 - [Surveiller](https://getmav.dev/docs/surveiller.md): Mav garde un œil sur une page, un prix, un flux, les versions d'un dépôt ou un sujet d'actualité, et ne vous écrit que si quelque chose a vraiment changé.
 - [Tâches de fond et brouillons](https://getmav.dev/docs/taches.md): Confier un travail long qui se fait sans vous, et relire les brouillons que Mav prépare avant qu'ils partent.

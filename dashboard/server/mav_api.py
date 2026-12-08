@@ -10,6 +10,7 @@ public routes listed there.
 
 from __future__ import annotations
 
+import base64
 import gzip
 import json
 import os
@@ -32,6 +33,7 @@ import mav_store
 import mav_chat
 import mav_stream
 import mav_projects
+import mav_voice
 import mav_media
 
 # The server is split by area (mav_core, mav_engine, mav_routines, mav_store,
@@ -40,7 +42,7 @@ import mav_media
 # `mav_api.<name>` still reaches it, for reading and assigning alike (tests
 # and tools set mav_api.JOBS_FILE, mav_api.send_push…), so the split changes
 # no behaviour.
-_PARTS = (mav_core, mav_engine, mav_routines, mav_store, mav_chat, mav_stream, mav_media, mav_projects)
+_PARTS = (mav_core, mav_engine, mav_routines, mav_store, mav_chat, mav_stream, mav_media, mav_projects, mav_voice)
 _OWNER = {name: part for part in _PARTS for name in part.__all__}
 
 
@@ -95,7 +97,7 @@ MEMBER_GET = frozenset({
     "/api/sessions", "/api/session", "/api/session/export", "/api/search", "/api/runs",
     "/api/stream", "/api/push/key", "/api/asset", "/api/chart", "/api/download", "/api/media",
     "/api/media/find", "/api/media/get", "/api/media/by-name", "/api/channels", "/api/calendar",
-    "/api/models", "/api/sessions/export", "/api/projects",
+    "/api/models", "/api/sessions/export", "/api/projects", "/api/voice",
 })
 MEMBER_POST = frozenset({
     "/api/onboarding", "/api/onboarding/profile", "/api/onboarding/routines", "/api/briefing",
@@ -107,6 +109,7 @@ MEMBER_POST = frozenset({
     "/api/push/unsubscribe", "/api/push/test", "/api/push/ack",
     "/api/session/revert", "/api/session/fork", "/api/session/compact", "/api/session/model",
     "/api/run/start", "/api/projects/save", "/api/projects/delete", "/api/session/project",
+    "/api/voice/speech", "/api/voice/transcribe",
 })
 MEMBER_POST_PREFIXES = ("/api/auth/", "/api/memory/")
 
@@ -396,6 +399,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, mav_core.AUTH.state(self.headers.get("Cookie", "")))
             if path == "/api/projects":
                 return self._send(200, mav_projects.list_projects())
+            if path == "/api/voice":
+                # The owner sets the voice server up; everyone may use it.
+                return self._send(200, mav_voice.get_settings() if mav_core.is_owner() else mav_voice.status())
             if path == "/api/health":
                 return self._send(200, {"ok": True, "ts": int(time.time())})
             if path == "/api/briefing":
@@ -629,7 +635,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(409, {"ok": False, "error": "already running", "session": sid})
         files = [mav_media._guess_file(x if isinstance(x, dict) else {"url": x})
                  for x in payload.get("files") or [] if isinstance(x, (dict, str))]
-        mav_stream.start_run(prompt, sid, str(payload.get("agent") or ""), files)
+        mav_stream.start_run(prompt, sid, str(payload.get("agent") or ""), files,
+                             voice=bool(payload.get("voice")))
         return self._send(200, {"ok": True, "session": sid})
 
     def _stream(self, p: dict):
@@ -752,6 +759,21 @@ class Handler(BaseHTTPRequestHandler):
                     mav_projects.set_chat_project(res["id"], str(payload["project"]))
                     res["project"] = str(payload["project"])
                 return self._send(200, res)
+            if path == "/api/voice/save":
+                res = mav_voice.save_settings(payload)
+                return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/voice/speech":
+                res = mav_voice.speech(str(payload.get("text") or ""))
+                if isinstance(res, dict):
+                    return self._send(400, {"ok": False, **res})
+                return self._send(200, res[0], ctype=res[1])
+            if path == "/api/voice/transcribe":
+                try:
+                    audio = base64.b64decode(str(payload.get("audio") or ""), validate=True)
+                except (ValueError, TypeError):
+                    return self._send(400, {"ok": False, "error": "That recording could not be read."})
+                res = mav_voice.transcribe(audio, str(payload.get("mime") or ""), str(payload.get("lang") or ""))
+                return self._send(400 if res.get("error") else 200, {"ok": not res.get("error"), **res})
             if path == "/api/projects/save":
                 res = mav_projects.save_project(payload)
                 return self._send(200 if res.get("ok") else 400, res)

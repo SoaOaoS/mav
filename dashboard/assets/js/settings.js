@@ -37,6 +37,7 @@ function openSettingsTab(tab) {
         if (!isOwner()) return;
         loadCode();
         loadWebSearch();
+        loadVoiceServer();
         loadAdvanced();
         checkVersion();
         loadFamily();

@@ -27,6 +27,8 @@ Vous écrivez une phrase ; Mav en devine la **forme** et l'affiche avant d'agir.
 
 Chaque réponse commence par **redire simplement ce que vous demandez** avant de chercher quoi que ce soit : vous voyez tout de suite s'il a compris.
 
+Et vous pouvez lui **parler** : le bouton d'ondes ouvre une [conversation à voix haute](voix.md), où un grand Mav animé vous écoute et vous répond avec sa voix.
+
 ## Le sommaire
 
 :::contents
@@ -280,7 +282,7 @@ Une fois installé sur Android, Mav apparaît dans le menu **Partager** des autr
 
 ## Les raccourcis
 
-Un appui long sur l'icône propose trois raccourcis : **New chat**, **Remember** (la boîte s'ouvre sur la forme *Remember*) et **Routines**.
+Un appui long sur l'icône propose quatre raccourcis : **New chat**, **Talk** (une [conversation à voix haute](voix.md), qui attend que vous touchiez Mav), **Remember** (la boîte s'ouvre sur la forme *Remember*) et **Routines**.
 
 ## Les notifications
 
@@ -566,6 +568,86 @@ Les aides lisent toujours les pages que vous leur donnez. **Réglages → Géné
 ## Coûts et budget {#couts-et-budget}
 
 **Réglages → Usage** montre la dépense du mois, les jetons et un graphique sur 30 jours, répartis entre conversations, routines et travail de fond, ainsi que la vitesse habituelle d'une réponse. Fixez un **budget mensuel** : prévenir à 80 % et 100 %, ou refuser les nouvelles réponses une fois atteint. Un modèle local ne coûte rien ici. Avec un [modèle de secours](#le-modele-de-secours), le budget atteint fait basculer sur lui plutôt que de refuser.
+
+
+<!-- https://getmav.dev/docs/voix.html -->
+# Parler à Mav
+
+> Une conversation à voix haute. Vous parlez, Mav écoute, réfléchit et vous répond avec sa voix, une voix d'homme par défaut, pendant que le petit Mav s'anime. Sans rien installer, ou avec un serveur de voix pour un meilleur son.
+
+Le bouton en forme d'ondes, à côté du micro dans la boîte de saisie, ouvre une **conversation à voix haute**. Vous parlez, Mav vous répond de vive voix, et le grand Mav au centre de l'écran vit la conversation avec vous :
+
+| Ce qu'il fait | Ce que vous voyez |
+| --- | --- |
+| **Il écoute** | Des cercles partent de lui au rythme de votre voix, son œil vous regarde, ce que vous dites s'écrit dessous. |
+| **Il réfléchit** | Il lève les yeux, des bulles apparaissent, et l'écran dit ce qu'il fait (*Searching the web…*). |
+| **Il parle** | Sa bouche suit la voix, il rebondit et se balance un peu, la phrase en cours s'affiche en grand. |
+
+La conversation est **une conversation ordinaire** : celle qui est ouverte, ou une nouvelle. Tout y reste, à relire ensuite.
+
+## Une conversation, de bout en bout
+
+:::steps
+### Parler
+Ouvrez l'écran (le bouton d'ondes, `/voice`, ou le raccourci **Talk** de l'application sur téléphone). Mav dit bonjour, puis écoute. Parlez naturellement : il comprend la fin de votre phrase tout seul.
+
+### L'écouter
+Il commence par redire ce que vous voulez, en une phrase, puis travaille, et répond **phrase par phrase** pendant que la réponse s'écrit : pas besoin d'attendre la fin pour entendre le début.
+
+### Enchaîner
+Quand il a fini, il écoute de nouveau (le mode **Hands-free**) : la conversation continue sans toucher à rien. Dites « au revoir » ou « c'est tout » pour terminer, ou touchez la croix.
+:::
+
+| Geste | Effet |
+| --- | --- |
+| Toucher Mav, ou le grand bouton, pendant qu'il parle ou réfléchit | Il **s'arrête** et vous écoute. |
+| Toucher pendant qu'il écoute | Vous avez fini de parler : il envoie ce qu'il a entendu. |
+| <kbd>Espace</kbd> | Comme toucher Mav. |
+| <kbd>Échap</kbd> | Fermer l'écran ; la réponse en cours continue dans la conversation. |
+| Le clavier, en bas à gauche | Écrire au lieu de parler : Mav répond toujours à voix haute. |
+
+## Des réponses faites pour être entendues
+
+Une réponse demandée à voix haute reçoit, en plus du [prompt général](reponses.md#le-bilan-douverture), un **prompt de voix** (`dashboard/server/prompt_voice.md`) : phrases courtes, aucun Markdown, ni liste ni tableau ni lien, les nombres et les dates dits comme on les dit, une seule question à la fois. Une adresse ou du code restent dans la conversation, pas dans la voix. Par sécurité, l'application retire de toute façon ce qui ne se lit pas : le code, les tableaux, les liens, les émojis, les suites proposées.
+
+## La voix
+
+Par défaut, Mav parle avec **la voix du navigateur**, et choisit **une voix d'homme** dans votre langue, de la meilleure qualité disponible :
+
+| Appareil | Voix choisie, en français |
+| --- | --- |
+| Mac, iPhone, iPad | Thomas |
+| Windows, Edge | Paul sous Windows ; Henri ou Rémy dans Edge (ses voix *Natural* sont les meilleures) |
+| Chrome sur ordinateur | la voix d'homme du système si elle existe, sinon celle de Google |
+| Android | une voix d'homme de Google si elle est installée |
+
+Le bouton de réglages, en bas à droite de l'écran, change la **voix** et la **vitesse** pour cet appareil, et propose **Hear it** pour l'essayer. Le même choix sert à **Read answers aloud** (Réglages → Général), qui lit chaque réponse de la conversation.
+
+> [!NOTE] La reconnaissance de la parole
+> Chrome et Edge envoient le son à leur service de reconnaissance (Google, Microsoft) ; Safari passe par Apple. Firefox ne sait pas écouter : écrivez, ou installez un serveur de transcription (plus bas). Le micro n'est ouvert que pendant que Mav écoute.
+
+## Un serveur de voix {#serveur-de-voix}
+
+Pour une voix plus naturelle, **une bouche qui suit vraiment le son**, et une écoute dans tous les navigateurs, donnez à Mav un serveur de voix : **Réglages → Général → Voice server** (le propriétaire seulement ; chacun s'en sert ensuite). Tout serveur qui parle l'API audio d'OpenAI convient :
+
+:::tabs voice
+@tab OpenAI
+Choisissez **OpenAI** : l'adresse, le modèle de voix (`gpt-4o-mini-tts`), la voix **onyx**, grave et masculine, et la transcription (`gpt-4o-mini-transcribe`) se remplissent. Si votre modèle principal est chez OpenAI, sa clé sert aussi ici ; sinon, donnez-en une. Autres voix d'homme : *ash*, *echo*, *ballad*. OpenAI facture la voix à l'usage.
+@tab Kokoro, chez vous
+[Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) tourne sur votre machine, sans clé ni coût, et parle très bien anglais :
+
+```bash
+docker run -d --name kokoro -p 8880:8880 ghcr.io/remsky/kokoro-fastapi-cpu
+```
+
+Choisissez **Kokoro** : `http://localhost:8880/v1`, la voix *am_michael* (homme, américain) ou *bm_george* (homme, britannique). En français, Kokoro n'a qu'une voix de femme (*ff_siwis*) : préférez Piper pour une voix d'homme française.
+@tab Piper, en français
+[openedai-speech](https://github.com/matatonic/openedai-speech) sert les voix [Piper](https://github.com/rhasspy/piper) avec l'API d'OpenAI, sur votre machine. La voix française d'homme *fr_FR-tom-medium* s'y associe à un nom de voix (par exemple *onyx*) dans son fichier `voice_to_speaker.yaml`. Dans Mav : son adresse (`http://localhost:8000/v1`), le modèle `tts-1`, ce nom de voix.
+:::
+
+Pour la transcription sur votre machine, [Speaches](https://github.com/speaches-ai/speaches) (faster-whisper) parle la même API : son adresse et un modèle Whisper dans **Transcription model**. Sans modèle de transcription, Mav écoute avec le navigateur et parle avec le serveur.
+
+**Hear it** enregistre et fait parler le serveur. S'il ne répond plus pendant une conversation, Mav le dit une fois et continue avec la voix du navigateur. La clé est rangée avec celles des fournisseurs, dans le fichier d'environnement du moteur (`MAV_VOICE_API_KEY`), et n'est jamais renvoyée à l'application.
 
 
 <!-- https://getmav.dev/docs/routines.html -->
@@ -921,10 +1003,12 @@ Avec Docker : `docker compose restart engine`, `docker compose logs -f engine`.
 | --- | --- | --- |
 | `/etc/mav-dashboard.env` | `/data/config/mav.env` | Application : adresse, ports, HTTPS, base de données, aide par défaut |
 | `/etc/mav.env` | `/data/config/mav.env` | Worker : heures calmes, heure du récap, base de données |
-| `/etc/mav-server.env` | `/data/config/server.env` | Moteur : clés des fournisseurs, recherche web |
+| `/etc/mav-server.env` | `/data/config/server.env` | Moteur : clés des fournisseurs et du serveur de voix, recherche web |
 | `~/.config/opencode/` | `/data/home/.config/opencode/` | Configuration du moteur (`opencode.json`), instructions (`AGENTS.md`), aides (`agent/`) |
 | `~/bot/` | `/data/bot/` | Routines (`jobs.json`), comptes, coûts, médias, clés de notification |
 | `dashboard/server/prompt_general.md` | `/app/dashboard/server/prompt_general.md` | Le [prompt général](reponses.md#le-bilan-douverture) |
+| `dashboard/server/prompt_voice.md` | `/app/dashboard/server/prompt_voice.md` | Le prompt des [réponses à voix haute](voix.md#des-reponses-faites-pour-etre-entendues) |
+| `~/bot/voice.json` | `/data/bot/voice.json` | Le [serveur de voix](voix.md#serveur-de-voix) (sa clé est dans le fichier du moteur) |
 
 Après une modification à la main : `mav restart`, ou `docker compose restart`. Les fichiers qui contiennent des secrets sont gardés en lecture pour le seul propriétaire (`0600`).
 
@@ -951,6 +1035,8 @@ Après une modification à la main : `mav restart`, ou `docker compose restart`.
 | `DIGEST_HOUR` | `19` | L'heure du récap quotidien |
 | `MAV_CODE_DIR` | `~/workspace/code` | Le dossier où le code s'exécute |
 | `MAV_GENERAL_PROMPT` | `prompt_general.md` | Un autre fichier de prompt général ; un fichier vide le désactive |
+| `MAV_VOICE_PROMPT` | `prompt_voice.md` | Un autre fichier de prompt de voix |
+| `MAV_VOICE_API_KEY` | | La clé du serveur de voix (le réglage l'écrit pour vous) |
 | `MAV_STREAM_IDLE` | `240` | Secondes sans progrès du moteur avant d'abandonner une réponse |
 | `MAV_MAX_BODY` | `64 Mio` | Taille maximale d'une requête (pièces jointes) |
 | `MAV_STOP_GRACE` | `10` | Docker : secondes laissées au moteur pour s'arrêter avant d'être forcé |
@@ -999,6 +1085,7 @@ Démarre une réponse dans la conversation `session`. Le message voyage dans le 
 | `prompt` | texte | le message |
 | `agent` | texte, facultatif | l'aide qui répond (`assistant`, `researcher`…) |
 | `files` | liste, facultatif | pièces jointes déjà envoyées par `/api/upload` : `{url, mime, filename}` |
+| `voice` | booléen, facultatif | la question est posée [à voix haute](voix.md) : la réponse est écrite pour être entendue |
 
 `409` si cette conversation a déjà une réponse en cours.
 :::
@@ -1095,6 +1182,22 @@ Déclenche les routines en mode *événement* dont le type correspond. Le jeton 
 {"token": "…", "kind": "colis", "payload": {"statut": "livré"}}
 ```
 :::
+
+## Voix
+
+:::endpoint GET /api/voice member
+Pour le propriétaire, les réglages du [serveur de voix](voix.md#serveur-de-voix) (sans la clé) et les modèles prêts à l'emploi. Pour les autres : `{"speaks", "listens", "voice"}`, ce que le serveur sait faire.
+:::
+
+:::endpoint POST /api/voice/speech member
+`{"text": "…"}` (1 200 caractères au plus) : l'audio de ce texte, dit par le serveur de voix, en `audio/mpeg` le plus souvent. `400` avec `error` si aucun serveur n'est réglé ou s'il refuse.
+:::
+
+:::endpoint POST /api/voice/transcribe member
+`{"audio": "<base64>", "mime": "audio/webm", "lang": "fr-FR"}` : `{"text": "…"}`, ce qui a été dit, écrit par le serveur de transcription.
+:::
+
+`POST /api/voice/save` (propriétaire) : `{"base_url", "api_key", "speech_model", "voice", "speed", "transcribe_model"}` ; `api_key` absent garde la clé, vide l'efface.
 
 ## Mémoire et surveillance
 

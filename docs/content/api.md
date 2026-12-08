@@ -42,6 +42,7 @@ Démarre une réponse dans la conversation `session`. Le message voyage dans le 
 | `prompt` | texte | le message |
 | `agent` | texte, facultatif | l'aide qui répond (`assistant`, `researcher`…) |
 | `files` | liste, facultatif | pièces jointes déjà envoyées par `/api/upload` : `{url, mime, filename}` |
+| `voice` | booléen, facultatif | la question est posée [à voix haute](voix.md) : la réponse est écrite pour être entendue |
 
 `409` si cette conversation a déjà une réponse en cours.
 :::
@@ -138,6 +139,22 @@ Déclenche les routines en mode *événement* dont le type correspond. Le jeton 
 {"token": "…", "kind": "colis", "payload": {"statut": "livré"}}
 ```
 :::
+
+## Voix
+
+:::endpoint GET /api/voice member
+Pour le propriétaire, les réglages du [serveur de voix](voix.md#serveur-de-voix) (sans la clé) et les modèles prêts à l'emploi. Pour les autres : `{"speaks", "listens", "voice"}`, ce que le serveur sait faire.
+:::
+
+:::endpoint POST /api/voice/speech member
+`{"text": "…"}` (1 200 caractères au plus) : l'audio de ce texte, dit par le serveur de voix, en `audio/mpeg` le plus souvent. `400` avec `error` si aucun serveur n'est réglé ou s'il refuse.
+:::
+
+:::endpoint POST /api/voice/transcribe member
+`{"audio": "<base64>", "mime": "audio/webm", "lang": "fr-FR"}` : `{"text": "…"}`, ce qui a été dit, écrit par le serveur de transcription.
+:::
+
+`POST /api/voice/save` (propriétaire) : `{"base_url", "api_key", "speech_model", "voice", "speed", "transcribe_model"}` ; `api_key` absent garde la clé, vide l'efface.
 
 ## Mémoire et surveillance
 

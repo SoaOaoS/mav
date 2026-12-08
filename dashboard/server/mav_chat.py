@@ -784,19 +784,31 @@ def _ts(ms) -> str:
 # or to an empty file to turn it off.
 GENERAL_PROMPT_FILE = Path(os.environ.get("MAV_GENERAL_PROMPT")
                            or Path(__file__).with_name("prompt_general.md"))
-_general_cache: dict = {"key": None, "text": ""}
+# Added after it when the person talks out loud (the app's voice mode).
+VOICE_PROMPT_FILE = Path(os.environ.get("MAV_VOICE_PROMPT")
+                         or Path(__file__).with_name("prompt_voice.md"))
+_prompt_cache: dict = {}
+
+
+def _prompt_text(path: Path) -> str:
+    """A prompt file's text (read again only when the file changes)."""
+    try:
+        st = path.stat()
+        key = (st.st_mtime_ns, st.st_size)
+        hit = _prompt_cache.get(str(path))
+        if not hit or hit[0] != key:
+            hit = _prompt_cache[str(path)] = (key, path.read_text(encoding="utf-8").strip())
+        return hit[1]
+    except OSError:
+        return ""
 
 
 def general_prompt() -> str:
-    """The general prompt's text (read again only when the file changes)."""
-    try:
-        st = GENERAL_PROMPT_FILE.stat()
-        key = (str(GENERAL_PROMPT_FILE), st.st_mtime_ns, st.st_size)
-        if _general_cache["key"] != key:
-            _general_cache.update(key=key, text=GENERAL_PROMPT_FILE.read_text(encoding="utf-8").strip())
-        return _general_cache["text"]
-    except OSError:
-        return ""
+    return _prompt_text(GENERAL_PROMPT_FILE)
+
+
+def voice_prompt() -> str:
+    return _prompt_text(VOICE_PROMPT_FILE)
 
 
 def _model_body(small: bool = False, ref: str = "") -> dict:
@@ -908,4 +920,4 @@ def save_upload(name: str, data_b64: str, mime: str = "") -> dict:
 INTERRUPTED: set[str] = set()
 
 
-__all__ = ['QUICK_AGENT', 'check_figures', 'reading_outputs', 'general_prompt', 'GENERAL_PROMPT_FILE', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']
+__all__ = ['QUICK_AGENT', 'check_figures', 'reading_outputs', 'general_prompt', 'GENERAL_PROMPT_FILE', 'voice_prompt', 'VOICE_PROMPT_FILE', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']

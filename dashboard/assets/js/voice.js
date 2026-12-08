@@ -1,0 +1,1106 @@
+/* Mav web app — talking with Mav, out loud.
+
+   A full-screen conversation. You speak: the big Mav listens, its rings
+   following your voice. It thinks: it looks up while its tools run, and
+   says what it is doing. It answers out loud, a sentence at a time as the
+   answer is written, its mouth moving with the voice. Tap it to interrupt;
+   when it is done it listens again (hands-free), so a conversation flows
+   without touching anything.
+
+   Hearing: the browser's speech recognition, or a transcription server
+   when the owner set one up (Settings → Voice). Speaking: the voice server,
+   or the browser's own voice, a man's voice by preference.
+
+   The conversation is an ordinary chat (the one on screen, or a new one),
+   so all of it is there afterwards. Its answers are asked for with
+   `voice: true`: Mav writes them to be heard (server/prompt_voice.md).
+   One of the classic scripts index.html loads in order (before app.js);
+   they share one global scope. */
+
+const VOICE = {
+  open: false,
+  phase: "idle", // idle | listening | thinking | speaking
+  turn: 0, // one per thing said: late events of an older turn are ignored
+  rec: null, // the browser's SpeechRecognition, while it listens
+  recorder: null, // or a recording for the transcription server
+  mic: null, // the microphone stream (transcription server only)
+  micAnalyser: null,
+  ctx: null, // AudioContext: the server's voice, and the mouth that follows it
+  analyser: null,
+  source: null, // the audio playing now
+  talking: false, // the browser's voice is speaking
+  queue: [], // sentences waiting to be said
+  playing: null,
+  raw: "", // the answer as written so far
+  said: 0, // how much of it was handed to the voice
+  done: true, // the answer is complete
+  noSpeech: 0,
+  server: { speaks: false, listens: false, voice: "" },
+  serverVoiceDown: false,
+  serverEarsDown: false,
+  greeted: false,
+  lastFocus: null,
+  dog: 0, // the answer watchdog
+  // the face
+  raf: 0,
+  mouth: 0,
+  kick: 0,
+  level: 0,
+  lvl: 0,
+  look: { x: 0, y: 0 },
+  lookTo: { x: 0, y: 0 },
+  lookAt: 0,
+  blinkAt: 0,
+  blinkStart: -1e9,
+};
+
+const voicePref = {
+  get voice() {
+    return store.get("mav-voice-name") || "";
+  },
+  get rate() {
+    return Math.min(1.6, Math.max(0.7, Number(store.get("mav-voice-rate")) || 1));
+  },
+  get hands() {
+    return store.get("mav-voice-hands") !== "0";
+  },
+};
+function voiceLang() {
+  return navigator.language || document.documentElement.lang || "en-US";
+}
+function voiceWords(key) {
+  const fr = /^fr/i.test(voiceLang());
+  const es = /^es/i.test(voiceLang());
+  const W = {
+    hello: fr ? "Oui ? Je t'écoute." : es ? "¿Sí? Te escucho." : "Hi! I'm listening.",
+    test: fr ? "Salut, c'est Mav. Voilà ma voix." : es ? "Hola, soy Mav. Esta es mi voz." : "Hi, I'm Mav. This is my voice.",
+    oops: fr ? "Désolé, ça n'a pas marché." : es ? "Lo siento, no ha funcionado." : "Sorry, that didn't work.",
+    bye: fr ? "À plus tard !" : es ? "¡Hasta luego!" : "Talk soon!",
+  };
+  return W[key];
+}
+const VOICE_BYE_RE = /^(?:ok(?:ay)?,?\s*)?(?:bye|goodbye|good night|that's all|stop listening|au revoir|bonne nuit|c'est tout|à plus|a plus|salut|adi[oó]s|hasta luego|eso es todo)[.!]*$/i;
+
+/* ---------------------------------------------------------- the browser's voice */
+// The Web Speech API does not say whether a voice is a man's or a woman's:
+// the names of the common voices do (Windows, Edge, macOS, iOS, Chrome).
+const MALE_VOICE_RE =
+  /\b(male|homme|hombre|thomas|daniel|henri|guy|paul|claude|jean|jacques|antoine|nicolas|arthur|aaron|fred|alex|tom|ryan|christopher|eric|andrew|brian|roger|davis|jason|tony|r[ée]my|gilles|jorge|diego|juan|pablo|[áa]lvaro|carlos|ra[úu]l|liam|george|oliver|rishi|luca|bruce|gordon|mathieu|olivier|vincent|julien|alain|xavier|yves|f[ée]lix|lucas|enrique|mateo|stefan|steffan|william|james|matthew|joey|justin|kevin|russell|sean|connor|mitchell|david|mark|thierry|fabrice|g[ée]rard|lorenzo|giorgio|hans|markus|conrad|killian|jonas|florian)\b/i;
+const FEMALE_VOICE_RE =
+  /\b(female|femme|mujer|am[ée]lie|audrey|aur[ée]lie|marie|denise|julie|hortense|vivienne|[ée]lo[iï]se|samantha|karen|moira|tessa|victoria|zira|aria|jenny|sonia|libby|natasha|m[óo]nica|paulina|elvira|helena|laura|sabina|hazel|susan|joanna|kendra|kimberly|salli|ivy|c[ée]line|l[ée]a|chantal|sylvie|ava|allison|emma|serena|fiona|kate|kathy|alice|anna|sara|catherine|clara|in[èe]s|jacqueline|jos[ée]phine|charline|coralie|yvette|brigitte|ariane|caroline|nathalie|michelle|emily|olivia|sophie|isabelle|elsa|luc[íi]a|dalia|elena|paloma|camila|jimena|renata|ximena|neerja|heera|ana|eva|princess)\b/i;
+// Android's Google voices only have codes; these are men's.
+const ANDROID_MALE_RE = /-x-(?:frb|frd|iom|iol|tpd)-/i;
+// Novelty and old robotic voices of macOS: never picked on their own.
+const NOVELTY_VOICE_RE =
+  /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|pipe organ)\b/i;
+const OLD_VOICE_RE = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|junior|ralph|fred|kathy)\b/i;
+
+function voiceGender(v) {
+  const n = `${v.name} ${v.voiceURI}`;
+  if (ANDROID_MALE_RE.test(n) || MALE_VOICE_RE.test(n)) return "man";
+  if (FEMALE_VOICE_RE.test(n)) return "woman";
+  return "";
+}
+function voiceScore(v, lang) {
+  const vl = String(v.lang || "").replace("_", "-").toLowerCase();
+  const l = lang.toLowerCase();
+  let s = vl === l ? 100 : vl.split("-")[0] === l.split("-")[0] ? 80 : -1000;
+  const g = voiceGender(v);
+  s += g === "man" ? 40 : g === "woman" ? -25 : 0;
+  if (/natural|neural|online|premium|enhanced|wavenet|journey|studio|multilingual/i.test(v.name)) s += 25;
+  if (NOVELTY_VOICE_RE.test(v.name)) s -= 150;
+  else if (OLD_VOICE_RE.test(v.name)) s -= 30;
+  if (v.default) s += 2;
+  return s;
+}
+function browserVoices() {
+  try {
+    return "speechSynthesis" in window ? speechSynthesis.getVoices() : [];
+  } catch (_) {
+    return [];
+  }
+}
+/* The voice to speak with: the one chosen on this device, else the best
+   man's voice in the person's language. */
+function chooseVoice() {
+  const all = browserVoices();
+  const want = voicePref.voice;
+  if (want && want !== "server") {
+    const v = all.find((x) => x.voiceURI === want || x.name === want);
+    if (v) return v;
+  }
+  const lang = voiceLang();
+  let best = null;
+  let bs = -Infinity;
+  for (const v of all) {
+    const s = voiceScore(v, lang);
+    if (s > bs) {
+      bs = s;
+      best = v;
+    }
+  }
+  return bs > -500 ? best : null;
+}
+function useServerVoice() {
+  return LIVE && VOICE.server.speaks && !VOICE.serverVoiceDown && voicePref.voice !== "browser" &&
+    (voicePref.voice === "server" || !voicePref.voice || !browserVoices().some((v) => v.voiceURI === voicePref.voice));
+}
+function useServerEars() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  return LIVE && VOICE.server.listens && !VOICE.serverEarsDown && (!SR || VOICE.preferServerEars);
+}
+
+/* What can be said of a Markdown answer: no code, tables, links or emoji;
+   a heading or a list item ends as a sentence. */
+function spokenText(md) {
+  let t = typeof withoutNext === "function" ? withoutNext(String(md || "")) : String(md || "");
+  t = t
+    .replace(/\[\[next:[^\]]*$/i, "")
+    .replace(/```[\s\S]*?(?:```|$)/g, "\n")
+    .replace(/^\s*\|.*\|\s*$/gm, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\bhttps?:\/\/\S+/g, "")
+    .replace(/^\s{0,3}#{1,6}\s+(.*)$/gm, (m, h) => (/[.!?:]$/.test(h.trim()) ? h : `${h.trim()}.`))
+    .replace(/^\s*(?:[-*+•]|\d+[.)])\s+(.*)$/gm, (m, li) => (/[.!?:;,]$/.test(li.trim()) ? li : `${li.trim()}.`))
+    .replace(/^>\s?/gm, "")
+    .replace(/\*\*|__|~~|`/g, "")
+    .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,!?;:]|$)/g, "$1$2")
+    .replace(/\p{Extended_Pictographic}\uFE0F?/gu, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,])/g, "$1")
+    .trim();
+  return t;
+}
+
+/* The whole sentences of the answer not said yet, cut as it streams in.
+   `final`: the answer is complete, the rest goes too. */
+const SENTENCE_END = /([.!?…。！？]+["»”')\]]*)(\s+)|\n\s*\n|\n(?=\s*(?:[-*+•]|\d+[.)])\s)/g;
+const ABBREV_RE = /(?:^|\s)(?:M|Mme|Mlle|Mr|Mrs|Ms|Dr|St|Sr|Jr|etc|e\.g|i\.e|vs|cf|p\.ex|n°|No)\.$/i;
+function takeSentences(final) {
+  let rest = VOICE.raw.slice(VOICE.said);
+  if (!final) {
+    // Never inside a code block or a follow-up line still being written.
+    const fence = rest.lastIndexOf("```");
+    if ((rest.match(/```/g) || []).length % 2) rest = rest.slice(0, fence);
+    const nx = rest.indexOf("[[");
+    if (nx >= 0) rest = rest.slice(0, nx);
+  }
+  let cut = 0;
+  let from = 0;
+  const out = [];
+  SENTENCE_END.lastIndex = 0;
+  let m;
+  while ((m = SENTENCE_END.exec(rest))) {
+    const end = m.index + m[0].length;
+    const piece = rest.slice(from, end);
+    if (ABBREV_RE.test(rest.slice(0, m.index + (m[1] || "").length).trimEnd())) continue;
+    // Very short sentences ride with the next one ("Sure. …").
+    if (piece.trim().length < 18 && end < rest.length) continue;
+    out.push(piece);
+    from = end;
+    cut = end;
+  }
+  let tail = rest.slice(cut);
+  if (final) {
+    if (tail.trim()) out.push(tail);
+    cut = rest.length;
+  } else if (tail.length > 260) {
+    // A long sentence: say it up to a comma rather than wait.
+    const c = tail.lastIndexOf(", ", 240);
+    if (c > 80) {
+      out.push(tail.slice(0, c + 2));
+      cut += c + 2;
+    }
+  }
+  VOICE.said += cut;
+  if (final) VOICE.said = VOICE.raw.length;
+  out.forEach((s) => enqueueSpeech(s));
+}
+
+/* ---------------------------------------------------------- saying it */
+function enqueueSpeech(md) {
+  const text = spokenText(md);
+  if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
+  const item = { text, turn: VOICE.turn };
+  if (useServerVoice()) item.audio = fetchSpeech(text);
+  VOICE.queue.push(item);
+  pumpSpeech();
+}
+async function pumpSpeech() {
+  if (VOICE.playing) return;
+  const item = VOICE.queue.shift();
+  if (!item) {
+    if (VOICE.done) answerSaid();
+    else if (VOICE.phase === "speaking") setVoicePhase("thinking", VOICE.note);
+    return;
+  }
+  if (item.turn !== VOICE.turn) return pumpSpeech();
+  VOICE.playing = item;
+  setVoicePhase("speaking");
+  showSaying(item.text);
+  try {
+    const buf = item.audio ? await item.audio : null;
+    if (item.turn === VOICE.turn && VOICE.open) {
+      if (buf) await playBuffer(buf, item);
+      else await sayWithBrowser(item);
+    }
+  } catch (_) {}
+  if (VOICE.playing === item) VOICE.playing = null;
+  if (item.turn === VOICE.turn && VOICE.open) pumpSpeech();
+}
+
+function sayWithBrowser(item) {
+  return new Promise((resolve) => {
+    if (!("speechSynthesis" in window)) return resolve();
+    const u = new SpeechSynthesisUtterance(item.text);
+    const v = chooseVoice();
+    if (v) {
+      u.voice = v;
+      u.lang = v.lang;
+    } else u.lang = voiceLang();
+    u.rate = voicePref.rate;
+    let over = false;
+    const finish = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(dog);
+      VOICE.talking = false;
+      resolve();
+    };
+    u.onstart = () => (VOICE.talking = true);
+    u.onboundary = () => (VOICE.kick = 1);
+    u.onend = finish;
+    u.onerror = finish;
+    // Some browsers never say it ended, or never start: go on anyway.
+    const dog = setTimeout(finish, (2000 + (item.text.length * 90) / u.rate) * 2 + 3000);
+    item.u = u; // kept, or Chrome may drop it (and its "end") halfway
+    item.stop = () => {
+      try {
+        speechSynthesis.cancel();
+      } catch (_) {}
+      finish();
+    };
+    // Without onstart (some voices), the face still talks.
+    VOICE.talking = true;
+    speechSynthesis.speak(u);
+  });
+}
+
+function voiceAudio() {
+  if (VOICE.ctx) return VOICE.ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try {
+    VOICE.ctx = new AC();
+    VOICE.analyser = VOICE.ctx.createAnalyser();
+    VOICE.analyser.fftSize = 512;
+    VOICE.analyser.connect(VOICE.ctx.destination);
+  } catch (_) {
+    VOICE.ctx = null;
+  }
+  return VOICE.ctx;
+}
+async function fetchSpeech(text) {
+  try {
+    const r = await fetch("/api/voice/speech", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+      cache: "no-store",
+    });
+    if (!r.ok) {
+      let why = "";
+      try {
+        why = (await r.json()).error || "";
+      } catch (_) {}
+      throw new Error(why || `voice server ${r.status}`);
+    }
+    const data = await r.arrayBuffer();
+    const ctx = voiceAudio();
+    if (!ctx) return null;
+    return await new Promise((ok, ko) => ctx.decodeAudioData(data, ok, ko));
+  } catch (e) {
+    if (!VOICE.serverVoiceDown) {
+      VOICE.serverVoiceDown = true; // the browser's voice for the rest of this talk
+      toast(`${(e && e.message) || "The voice server does not answer"}. Mav uses the browser's voice for now.`, { error: true });
+    }
+    return null;
+  }
+}
+function playBuffer(buf, item) {
+  return new Promise((resolve) => {
+    const ctx = voiceAudio();
+    if (!ctx) return resolve();
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(VOICE.analyser);
+    let over = false;
+    const finish = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(dog);
+      if (VOICE.source === src) VOICE.source = null;
+      resolve();
+    };
+    src.onended = finish;
+    const dog = setTimeout(finish, buf.duration * 1000 + 3000);
+    item.stop = () => {
+      try {
+        src.stop();
+      } catch (_) {}
+      finish();
+    };
+    VOICE.source = src;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    src.start();
+  });
+}
+function stopSpeaking() {
+  VOICE.queue = [];
+  const p = VOICE.playing;
+  VOICE.playing = null;
+  if (p && p.stop) p.stop();
+  try {
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+  } catch (_) {}
+  VOICE.talking = false;
+}
+/* One sentence, said now, out of any answer (a hello, an error). */
+function sayLine(text) {
+  VOICE.done = true;
+  enqueueSpeech(text);
+}
+
+/* ---------------------------------------------------------- listening */
+function startListening() {
+  if (!VOICE.open) return;
+  stopSpeaking();
+  clearTimeout(VOICE.dog);
+  VOICE.turn += 1;
+  showHeard("", false);
+  showSaying("");
+  if (useServerEars()) return recordUtterance(VOICE.turn);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setVoicePhase("idle", "This browser can't listen. Type instead: Mav answers out loud.");
+    return openVoiceTyping();
+  }
+  let rec;
+  try {
+    rec = new SR();
+  } catch (_) {
+    setVoicePhase("idle", "Speech recognition could not start here. Type instead.");
+    return openVoiceTyping();
+  }
+  rec.lang = voiceLang();
+  rec.interimResults = true;
+  rec.continuous = false;
+  rec.maxAlternatives = 1;
+  const turn = VOICE.turn;
+  let final = "";
+  let interim = "";
+  let error = "";
+  rec.onresult = (e) => {
+    interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) final += r[0].transcript;
+      else interim += r[0].transcript;
+    }
+    VOICE.level = 1;
+    showHeard(`${final} ${interim}`.trim(), !interim);
+  };
+  rec.onspeechstart = () => (VOICE.level = 0.8);
+  rec.onerror = (e) => (error = e.error || "error");
+  rec.onend = () => {
+    if (VOICE.rec === rec) VOICE.rec = null;
+    if (turn !== VOICE.turn || !VOICE.open) return;
+    const text = (final || interim).trim();
+    if (text) return heardThis(text);
+    notHeard(error);
+  };
+  VOICE.rec = rec;
+  setVoicePhase("listening");
+  try {
+    rec.start();
+  } catch (_) {
+    VOICE.rec = null;
+    notHeard("busy");
+  }
+}
+function stopListening() {
+  if (VOICE.rec) {
+    try {
+      VOICE.rec.stop(); // what was heard so far is kept
+    } catch (_) {}
+  }
+  if (VOICE.recorder && VOICE.recorder.state === "recording") VOICE.recorder.stop();
+}
+function abortListening() {
+  VOICE.turn += 1;
+  if (VOICE.rec) {
+    try {
+      VOICE.rec.abort();
+    } catch (_) {}
+    VOICE.rec = null;
+  }
+  if (VOICE.recorder && VOICE.recorder.state === "recording") {
+    VOICE.recorder.onstop = null;
+    VOICE.recorder.stop();
+  }
+  VOICE.recorder = null;
+}
+function notHeard(error) {
+  if (error === "not-allowed" || error === "service-not-allowed")
+    return setVoicePhase("idle", "Mav needs the microphone: allow it for this site, then tap Mav.");
+  if (error === "audio-capture") return setVoicePhase("idle", "No microphone found. Type instead, or plug one in.");
+  if (error === "network") {
+    if (VOICE.server.listens && !VOICE.serverEarsDown) {
+      VOICE.preferServerEars = true;
+      return startListening();
+    }
+    return setVoicePhase("idle", "This browser needs the internet to understand speech. Type instead, or try again.");
+  }
+  if (error === "aborted") return;
+  // Nothing said: listen once more, then wait for a tap.
+  VOICE.noSpeech += 1;
+  if (VOICE.noSpeech < 2 && voicePref.hands) return startListening();
+  setVoicePhase("idle");
+}
+
+/* A recording cut where you stop talking (the level stays low for a
+   moment), written down by the transcription server. */
+async function recordUtterance(turn) {
+  let stream;
+  try {
+    stream = VOICE.mic && VOICE.mic.active ? VOICE.mic : await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+  } catch (e) {
+    return notHeard(e && e.name === "NotFoundError" ? "audio-capture" : "not-allowed");
+  }
+  if (turn !== VOICE.turn || !VOICE.open) return;
+  VOICE.mic = stream;
+  const ctx = voiceAudio();
+  if (ctx && !VOICE.micAnalyser) {
+    try {
+      VOICE.micAnalyser = ctx.createAnalyser();
+      VOICE.micAnalyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(VOICE.micAnalyser);
+    } catch (_) {
+      VOICE.micAnalyser = null;
+    }
+  }
+  const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"].find(
+    (t) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+  let rec;
+  try {
+    rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+  } catch (_) {
+    VOICE.serverEarsDown = true;
+    return startListening();
+  }
+  const chunks = [];
+  rec.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+  VOICE.recorder = rec;
+  setVoicePhase("listening");
+  const t0 = performance.now();
+  let spoke = 0;
+  let quietSince = 0;
+  let floor = 0.01;
+  const watch = setInterval(() => {
+    if (turn !== VOICE.turn || rec.state !== "recording") return clearInterval(watch);
+    const lvl = micLevel();
+    const now = performance.now();
+    if (now - t0 < 400) floor = Math.max(floor, lvl * 1.2); // the room's own noise
+    if (lvl > Math.max(0.03, floor * 2.5)) {
+      spoke = spoke || now;
+      quietSince = 0;
+    } else if (spoke && !quietSince) quietSince = now;
+    if ((spoke && quietSince && now - quietSince > 1100) || now - t0 > 30000 || (!spoke && now - t0 > 8000))
+      rec.stop();
+  }, 80);
+  rec.onstop = async () => {
+    clearInterval(watch);
+    if (VOICE.recorder === rec) VOICE.recorder = null;
+    if (turn !== VOICE.turn || !VOICE.open) return;
+    if (!spoke || !chunks.length) return notHeard("no-speech");
+    setVoicePhase("thinking", "Writing down what you said…");
+    try {
+      const blob = new Blob(chunks, { type: rec.mimeType || type || "audio/webm" });
+      const b64 = await new Promise((ok, ko) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(String(fr.result).split(",")[1] || "");
+        fr.onerror = ko;
+        fr.readAsDataURL(blob);
+      });
+      const r = await api.post("voice/transcribe", { audio: b64, mime: blob.type, lang: voiceLang() }, { timeout: 60000 });
+      if (turn !== VOICE.turn) return;
+      if ((r.text || "").trim()) return heardThis(r.text.trim());
+      notHeard("no-speech");
+    } catch (e) {
+      VOICE.serverEarsDown = true;
+      toast(`${e.message || "Transcription failed"}. Mav listens with the browser instead.`, { error: true });
+      startListening();
+    }
+  };
+  rec.start(250);
+}
+function micLevel() {
+  const a = VOICE.micAnalyser;
+  if (!a) return 0;
+  const buf = new Uint8Array(a.fftSize);
+  a.getByteTimeDomainData(buf);
+  let sum = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const v = (buf[i] - 128) / 128;
+    sum += v * v;
+  }
+  return Math.sqrt(sum / buf.length);
+}
+
+/* ---------------------------------------------------------- one turn */
+async function heardThis(text) {
+  VOICE.noSpeech = 0;
+  showHeard(text, true);
+  if (VOICE_BYE_RE.test(text.trim())) {
+    sayLine(voiceWords("bye"));
+    VOICE.closing = true;
+    return;
+  }
+  VOICE.turn += 1;
+  const turn = VOICE.turn;
+  VOICE.raw = "";
+  VOICE.said = 0;
+  VOICE.done = false;
+  VOICE.note = "";
+  setVoicePhase("thinking");
+  // An answer still running in this chat is stopped first: you spoke over it.
+  const sid = state.chat.id;
+  if (LIVE && sid && typeof isStreaming === "function" && isStreaming(sid)) {
+    await api.post("run/stop", { id: sid }).catch(() => {});
+    for (let i = 0; i < 40 && isStreaming(sid); i++) await sleep(150);
+  }
+  if (turn !== VOICE.turn) return;
+  armVoiceWatchdog(turn);
+  send(text, { voice: turn });
+}
+/* Nothing at all from the answer for a long while: say so, listen again. */
+function armVoiceWatchdog(turn) {
+  clearTimeout(VOICE.dog);
+  VOICE.dog = setTimeout(() => {
+    if (turn !== VOICE.turn || VOICE.done || !VOICE.open) return;
+    const sid = state.chat.id;
+    if (sid && typeof isStreaming === "function" && isStreaming(sid)) return armVoiceWatchdog(turn);
+    voiceHeard({ voice: turn }, "error", { message: "Mav does not answer." });
+  }, 90000);
+}
+
+/* What stream.js (and the demo) tells the voice about an answer. */
+function voiceHeard(st, ev, d = {}) {
+  if (!VOICE.open || !st || !st.voice || st.voice !== VOICE.turn) return;
+  armVoiceWatchdog(VOICE.turn);
+  if (ev === "delta" || ev === "reset") {
+    const text = (st.reply && st.reply.text) || "";
+    if (text.length < VOICE.said) VOICE.said = 0; // rewritten: start over
+    VOICE.raw = text;
+    takeSentences(false);
+  } else if (ev === "tool") {
+    // What it is doing, shown while it thinks (it says nothing meanwhile).
+    if ((d.status || "running") !== "running") return;
+    VOICE.note = `${toolLabel(d.name, d.detail)}…`;
+    if (VOICE.phase !== "speaking") setVoicePhase("thinking", VOICE.note);
+  } else if (ev === "done" || ev === "settled") {
+    if (VOICE.done) return;
+    VOICE.raw = (st.reply && st.reply.text) || d.text || VOICE.raw;
+    VOICE.done = true;
+    clearTimeout(VOICE.dog);
+    takeSentences(true);
+    if (!VOICE.playing && !VOICE.queue.length) answerSaid();
+  } else if (ev === "error") {
+    if (VOICE.done) return;
+    VOICE.done = true;
+    clearTimeout(VOICE.dog);
+    if (typeof pebbleOops === "function") pebbleOops();
+    voiceFace("oops");
+    setVoiceStatus(d.message || "Something went wrong.");
+    sayLine(voiceWords("oops"));
+  }
+}
+/* The answer is said: listen again (hands-free), or wait for a tap. */
+function answerSaid() {
+  if (!VOICE.open) return;
+  if (VOICE.closing) return closeVoice();
+  if (VOICE.phase === "listening") return;
+  if (voicePref.hands) setTimeout(() => VOICE.open && !VOICE.playing && VOICE.done && startListening(), 350);
+  else setVoicePhase("idle");
+}
+/* Tap while Mav thinks or speaks: it stops, and listens. */
+function interruptVoice() {
+  const sid = state.chat.id;
+  stopSpeaking();
+  if (LIVE && sid && !VOICE.done && typeof isStreaming === "function" && isStreaming(sid))
+    api.post("run/stop", { id: sid }).catch(() => {});
+  VOICE.done = true;
+  startListening();
+}
+
+/* ---------------------------------------------------------- the screen */
+function voiceMarkup() {
+  return `<svg class="vm" id="voiceMav" viewBox="-14 -10 92 84" aria-hidden="true" focusable="false">
+    <defs><clipPath id="vmMouthClip"><path id="vmMouthClipPath" d=""/></clipPath></defs>
+    <g class="vm-rings"><circle class="vm-ring" cx="32" cy="34" r="27"/><circle class="vm-ring" cx="32" cy="34" r="27"/><circle class="vm-ring" cx="32" cy="34" r="27"/></g>
+    <ellipse class="vm-shadow" cx="32" cy="61" rx="19" ry="2.4"/>
+    <g class="vm-body" id="vmBody">
+      <path class="pebble-body" d="${PEBBLE_PATH}"/>
+      <ellipse class="vm-cheek" cx="24.5" cy="41.5" rx="3.4" ry="2"/>
+      <g id="vmEye"><g id="vmLid"><circle class="pebble-seed" cx="41" cy="26.5" r="5.6"/>
+        <circle class="pebble-pupil" id="vmPupil" cx="41" cy="26.5" r="2.4"/>
+        <circle class="vm-glint" cx="42.6" cy="25" r="0.9"/></g></g>
+      <path class="vm-mouth" id="vmMouth" d=""/>
+      <ellipse class="vm-tongue" id="vmTongue" cx="38" cy="47" rx="3.4" ry="1.8" clip-path="url(#vmMouthClip)"/>
+      <g class="vm-dots"><circle cx="14" cy="10" r="1.6"/><circle cx="9" cy="5" r="1.2"/><circle cx="5" cy="1" r="0.8"/></g>
+    </g>
+  </svg>`;
+}
+function voiceEl() {
+  return $("#voice");
+}
+function setVoicePhase(phase, status = "") {
+  VOICE.phase = phase;
+  const el = voiceEl();
+  if (!el) return;
+  el.dataset.phase = phase;
+  const btn = $("#voiceMic");
+  const labels = {
+    idle: ["Tap Mav to talk", "Talk", "mic"],
+    listening: ["Listening…", "Done talking", "square"],
+    thinking: ["Thinking…", "Stop", "square"],
+    speaking: ["Tap to interrupt", "Interrupt", "square"],
+  };
+  const [st, label, ico] = labels[phase] || labels.idle;
+  setVoiceStatus(status || st);
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
+  if (btn.dataset.ico !== ico) {
+    btn.dataset.ico = ico;
+    btn.innerHTML = phase === "listening" ? `<span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : I(ico);
+  }
+  $("#voiceStage").setAttribute("aria-label", label);
+}
+function setVoiceStatus(text) {
+  const s = $("#voiceStatus");
+  if (s && s.textContent !== text) s.textContent = text;
+}
+function voiceFace(mood) {
+  const el = voiceEl();
+  if (!el) return;
+  el.dataset.mood = mood;
+  clearTimeout(VOICE.moodTimer);
+  VOICE.moodTimer = setTimeout(() => (el.dataset.mood = ""), 1600);
+}
+function showHeard(text, final) {
+  const p = $("#voiceYou");
+  if (!p) return;
+  p.textContent = text;
+  p.classList.toggle("is-interim", !final);
+  p.hidden = !text;
+}
+function showSaying(text) {
+  const p = $("#voiceSaid");
+  if (!p) return;
+  if (!text) {
+    p.textContent = "";
+    return;
+  }
+  p.classList.remove("is-new");
+  void p.offsetWidth; // restart the fade for each sentence
+  p.textContent = text;
+  p.classList.add("is-new");
+}
+
+/* Sound needs a tap to start on phones (and in Chrome): each tap counts. */
+function unlockVoiceAudio() {
+  const ctx = voiceAudio();
+  if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+  if (VOICE.unlocked) return;
+  try {
+    if ("speechSynthesis" in window) {
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      speechSynthesis.speak(u);
+      VOICE.unlocked = true;
+    }
+  } catch (_) {}
+}
+
+/* `tap: false`: opened without a tap (the app's shortcut), so Mav waits
+   for one before it speaks or listens. */
+async function openVoice({ tap = true } = {}) {
+  if (VOICE.open) return;
+  const el = voiceEl();
+  if (!el) return;
+  VOICE.open = true;
+  VOICE.closing = false;
+  VOICE.lastFocus = document.activeElement;
+  VOICE.serverVoiceDown = false;
+  VOICE.serverEarsDown = false;
+  VOICE.preferServerEars = false;
+  VOICE.noSpeech = 0;
+  if (!$("#voiceMav")) $("#voiceStage").innerHTML = voiceMarkup();
+  el.hidden = false;
+  el.classList.remove("is-leaving");
+  document.body.classList.add("is-voice");
+  $("#voiceChat").textContent = state.chat.id ? (state.chat.title || "This chat") : "A new chat";
+  setVoicePhase("idle");
+  if (tap) unlockVoiceAudio();
+  startVoiceFace();
+  $("#voiceStage").focus({ preventScroll: true });
+  // Does the server speak, or listen? Asked before the first word.
+  if (LIVE) {
+    try {
+      const s = await api.get("voice", { retries: 0, timeout: 4000 });
+      VOICE.server = { speaks: !!s.speaks, listens: !!s.listens, voice: s.voice || "" };
+    } catch (_) {}
+  }
+  if (!tap || !VOICE.open) return;
+  if (!VOICE.greeted) {
+    VOICE.greeted = true;
+    VOICE.turn += 1;
+    sayLine(voiceWords("hello"));
+  } else startListening();
+}
+function closeVoice() {
+  if (!VOICE.open) return;
+  VOICE.open = false;
+  abortListening();
+  stopSpeaking();
+  clearTimeout(VOICE.dog);
+  if (VOICE.mic) {
+    VOICE.mic.getTracks().forEach((t) => t.stop());
+    VOICE.mic = null;
+    VOICE.micAnalyser = null;
+  }
+  const el = voiceEl();
+  document.body.classList.remove("is-voice");
+  $("#voiceForm").hidden = true;
+  $("#voicePanel").hidden = true;
+  const done = () => {
+    el.hidden = true;
+    el.classList.remove("is-leaving");
+    cancelAnimationFrame(VOICE.raf);
+    VOICE.raf = 0;
+  };
+  if (REDUCED_MOTION.matches) done();
+  else {
+    el.classList.add("is-leaving");
+    setTimeout(done, 260);
+  }
+  const back = VOICE.lastFocus && document.contains(VOICE.lastFocus) ? VOICE.lastFocus : $("#chatInput");
+  if (back && back.focus) back.focus({ preventScroll: true });
+}
+function openVoiceTyping() {
+  const f = $("#voiceForm");
+  f.hidden = false;
+  $("#voiceInput").focus();
+}
+
+/* ---------------------------------------------------------- the face, alive */
+function mouthPath(o) {
+  const x0 = 32.6;
+  const x1 = 43.4;
+  const y = 41.2;
+  const cx = (x0 + x1) / 2;
+  const top = y - 0.6 - o * 1.6; // the upper lip lifts a little
+  const bot = y + 1.8 + o * 7.4; // the jaw drops
+  const w = o * 0.9; // and the corners draw in
+  return `M${(x0 + w).toFixed(2)} ${y}Q${cx} ${top.toFixed(2)} ${(x1 - w).toFixed(2)} ${y}Q${cx} ${bot.toFixed(2)} ${(x0 + w).toFixed(2)} ${y}Z`;
+}
+function startVoiceFace() {
+  if (VOICE.raf) return;
+  const body = $("#vmBody");
+  const eye = $("#vmEye");
+  const lid = $("#vmLid");
+  const pupil = $("#vmPupil");
+  const mouth = $("#vmMouth");
+  const clip = $("#vmMouthClipPath");
+  const tongue = $("#vmTongue");
+  const el = voiceEl();
+  const td = new Uint8Array(VOICE.analyser ? VOICE.analyser.fftSize : 512);
+  const frame = (now) => {
+    VOICE.raf = requestAnimationFrame(frame);
+    const t = now / 1000;
+    const reduce = REDUCED_MOTION.matches;
+    const phase = VOICE.phase;
+    // The mouth: the voice's own loudness when the server speaks; a lively
+    // syllable rhythm, kicked at each word, with the browser's voice.
+    let open = 0;
+    if (VOICE.source && VOICE.analyser) {
+      VOICE.analyser.getByteTimeDomainData(td);
+      let sum = 0;
+      for (let i = 0; i < td.length; i++) {
+        const v = (td[i] - 128) / 128;
+        sum += v * v;
+      }
+      open = Math.min(1, Math.sqrt(sum / td.length) * 5.5);
+    } else if (VOICE.talking) {
+      const syl = Math.abs(Math.sin(t * Math.PI * 2 * 3.6)) * (0.55 + 0.45 * Math.sin(t * Math.PI * 2 * 0.9 + 1));
+      open = Math.min(1, 0.18 + syl * 0.62 + VOICE.kick * 0.35);
+    }
+    VOICE.kick *= 0.86;
+    VOICE.mouth += (open - VOICE.mouth) * (open > VOICE.mouth ? 0.55 : 0.22);
+    // What it hears.
+    let lvl = VOICE.micAnalyser && phase === "listening" ? Math.min(1, micLevel() * 6) : 0;
+    if (phase === "listening" && !VOICE.micAnalyser) lvl = VOICE.level * (0.6 + 0.4 * Math.abs(Math.sin(t * 6)));
+    VOICE.level *= 0.93;
+    VOICE.lvl += (lvl - VOICE.lvl) * 0.25;
+    // Where it looks.
+    if (now > VOICE.lookAt) {
+      VOICE.lookAt = now + 900 + Math.random() * 2200;
+      const r = () => Math.random() * 2 - 1;
+      VOICE.lookTo =
+        phase === "thinking" ? { x: -0.55 + r() * 0.25, y: -0.75 + r() * 0.15 }
+          : phase === "listening" ? { x: r() * 0.12, y: 0.25 + r() * 0.08 }
+            : phase === "speaking" ? { x: -0.15 + r() * 0.3, y: 0.1 + r() * 0.15 }
+              : { x: r() * 0.6, y: r() * 0.4 };
+    }
+    VOICE.look.x += (VOICE.lookTo.x - VOICE.look.x) * 0.1;
+    VOICE.look.y += (VOICE.lookTo.y - VOICE.look.y) * 0.1;
+    // Blinks, now and then twice.
+    if (now > VOICE.blinkAt) {
+      VOICE.blinkStart = now;
+      VOICE.blinkAt = now + (Math.random() < 0.2 ? 280 : 2200 + Math.random() * 3600);
+    }
+    const bt = (now - VOICE.blinkStart) / 160;
+    let l = bt >= 0 && bt < 1 ? 1 - Math.sin(bt * Math.PI) * 0.94 : 1;
+    if (phase === "listening") l *= 1.06;
+    if (el.dataset.mood === "oops") l *= 0.55;
+    // The body: breathes; leans in to listen; bounces and sways as it talks.
+    const breathe = reduce ? 0 : Math.sin(t * 1.7) * 0.014;
+    const m = VOICE.mouth;
+    const bob = reduce ? 0 : phase === "speaking" ? -m * 2.4 : phase === "listening" ? -VOICE.lvl * 1.4 : Math.sin(t * 1.7) * 0.5;
+    const rot = reduce ? 0 : phase === "speaking" ? Math.sin(t * 2.3) * 2.4 : phase === "thinking" ? Math.sin(t * 0.8) * 4 : Math.sin(t * 0.6) * 0.8;
+    const sx = 1 + breathe + m * 0.035 + (phase === "listening" ? VOICE.lvl * 0.025 : 0);
+    const sy = 1 - breathe * 0.6 - m * 0.022 + (phase === "listening" ? VOICE.lvl * 0.03 : 0);
+    body.setAttribute("transform",
+      `translate(0 ${bob.toFixed(2)}) rotate(${rot.toFixed(2)} 32 54) translate(32 54) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(-32 -54)`);
+    eye.setAttribute("transform", `translate(${(VOICE.look.x * 5.5).toFixed(2)} ${(VOICE.look.y * 4.5).toFixed(2)})`);
+    lid.setAttribute("transform", `translate(41 26.5) scale(1 ${l.toFixed(3)}) translate(-41 -26.5)`);
+    pupil.setAttribute("transform", `translate(${(VOICE.look.x * 1.7).toFixed(2)} ${(VOICE.look.y * 1.5).toFixed(2)})`);
+    const d = mouthPath(m);
+    mouth.setAttribute("d", d);
+    clip.setAttribute("d", d);
+    tongue.setAttribute("cy", (41.2 + 1.8 + m * 7.4 - 1.2).toFixed(2));
+    tongue.style.opacity = m > 0.3 ? "1" : "0";
+    el.style.setProperty("--lvl", VOICE.lvl.toFixed(3));
+    el.style.setProperty("--talk", m.toFixed(3));
+  };
+  VOICE.raf = requestAnimationFrame(frame);
+}
+
+/* ---------------------------------------------------------- the voice picker */
+function renderVoicePanel() {
+  const sel = $("#voiceChoice");
+  const lang = voiceLang().split("-")[0].toLowerCase();
+  const all = browserVoices()
+    .filter((v) => String(v.lang || "").toLowerCase().startsWith(lang))
+    .sort((a, b) => voiceScore(b, voiceLang()) - voiceScore(a, voiceLang()));
+  const auto = chooseVoice();
+  const opts = [];
+  if (VOICE.server.speaks)
+    opts.push(`<option value="server">Mav's voice (${esc(VOICE.server.voice || "voice server")})</option>`);
+  opts.push(`<option value="">Automatic${auto && !VOICE.server.speaks ? `: ${esc(auto.name)}` : ""}</option>`);
+  all.forEach((v) => {
+    const g = voiceGender(v);
+    opts.push(`<option value="${esc(v.voiceURI)}">${esc(v.name)}${g ? ` · ${g === "man" ? "man's voice" : "woman's voice"}` : ""}</option>`);
+  });
+  if (VOICE.server.speaks) opts.push(`<option value="browser">This browser's voice, automatic</option>`);
+  sel.innerHTML = opts.join("");
+  sel.value = voicePref.voice;
+  if (sel.value !== voicePref.voice) sel.value = "";
+  $("#voiceRate").value = String(voicePref.rate);
+  $("#voiceRateOut").textContent = `${voicePref.rate.toFixed(2)}×`;
+  setSwitch($("#voiceHandsSwitch"), voicePref.hands);
+  $("#voiceNone").hidden = !!(all.length || VOICE.server.speaks);
+}
+
+/* ---------------------------------------------------------- Settings → Voice server (the owner's) */
+const voiceServer = { presets: {}, keySet: false };
+async function loadVoiceServer() {
+  if (!LIVE) return;
+  let v;
+  try {
+    v = await api.get("voice");
+  } catch (_) {
+    return;
+  }
+  if (!v.presets) return; // a member: the owner sets it up
+  voiceServer.presets = v.presets;
+  voiceServer.keySet = !!v.has_key;
+  $("#voiceServerRow").hidden = false;
+  $("#voiceBase").value = v.base_url || "";
+  $("#voiceModel").value = v.speech_model || "";
+  $("#voiceName").value = v.voice || "";
+  $("#voiceEars").value = v.transcribe_model || "";
+  $("#voiceKey").value = "";
+  $("#voiceKey").placeholder = v.has_key ? "Saved (leave empty to keep it)"
+    : v.uses_provider_key ? "Uses your OpenAI key" : "Key, if the server needs one";
+  voiceNamesFor(v.base_url);
+  VOICE.server = { speaks: !!v.speaks, listens: !!v.listens, voice: v.voice || "" };
+  $("#voiceServerText").textContent = v.speaks || v.listens
+    ? `On: ${[v.speaks && `Mav speaks with “${v.voice}”`, v.listens && "it understands every browser"].filter(Boolean).join(", and ")}.`
+    : "Optional: a better voice than the browser's, a mouth that follows it, and speech recognition in every browser. OpenAI, or a server on this machine (Kokoro, Piper, Speaches). Empty: the browser's voice.";
+}
+function voiceNamesFor(base) {
+  const p = Object.values(voiceServer.presets).find((x) => x.base_url === base) || voiceServer.presets.openai;
+  $("#voiceNames").innerHTML = ((p && p.voices) || []).map((n) => `<option value="${esc(n)}"></option>`).join("");
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-voice-preset]");
+  if (!b) return;
+  const p = voiceServer.presets[b.dataset.voicePreset];
+  $("#voiceBase").value = p ? p.base_url : "";
+  $("#voiceModel").value = p ? p.speech_model : "";
+  $("#voiceName").value = p ? p.voice : "";
+  $("#voiceEars").value = p ? p.transcribe_model : "";
+  voiceNamesFor($("#voiceBase").value);
+});
+async function saveVoiceServer() {
+  const body = {
+    base_url: $("#voiceBase").value.trim(),
+    speech_model: $("#voiceModel").value.trim(),
+    voice: $("#voiceName").value.trim(),
+    transcribe_model: $("#voiceEars").value.trim(),
+  };
+  const key = $("#voiceKey").value.trim();
+  if (key) body.api_key = key;
+  if (!body.base_url) body.api_key = ""; // no server: no key kept for it
+  const r = await api.post("voice/save", body);
+  toast(r.speaks || r.listens ? "Voice server saved." : "No voice server: Mav uses the browser's voice.");
+  loadVoiceServer();
+  return r;
+}
+$("#voiceServerSave").addEventListener("click", async () => {
+  if (!needLive()) return;
+  try {
+    await saveVoiceServer();
+  } catch (e) {
+    toast(e.message, { error: true });
+  }
+});
+$("#voiceServerTest").addEventListener("click", async () => {
+  if (!needLive()) return;
+  try {
+    const r = await saveVoiceServer();
+    if (!r.speaks) return toast("Give a voice model and a voice first.");
+    const audio = await fetchSpeech(voiceWords("test"));
+    if (!audio) return;
+    VOICE.serverVoiceDown = false;
+    playBuffer(audio, {});
+  } catch (e) {
+    toast(e.message, { error: true });
+  }
+});
+$("#voiceFromSettings").addEventListener("click", () => {
+  go("chat");
+  openVoice();
+});
+
+/* ---------------------------------------------------------- wiring */
+(() => {
+  const el = voiceEl();
+  if (!el) return;
+  $("#chatVoice").addEventListener("click", () => openVoice());
+  $("#voiceClose").addEventListener("click", () => closeVoice());
+  const act = () => {
+    unlockVoiceAudio();
+    if (VOICE.phase === "listening") stopListening();
+    else if (VOICE.phase === "thinking" || VOICE.phase === "speaking") interruptVoice();
+    else startListening();
+  };
+  $("#voiceStage").addEventListener("click", act);
+  $("#voiceMic").addEventListener("click", act);
+  $("#voiceType").addEventListener("click", () => {
+    const f = $("#voiceForm");
+    if (f.hidden) {
+      abortListening();
+      setVoicePhase("idle", "Type, and Mav answers out loud.");
+      openVoiceTyping();
+    } else f.hidden = true;
+  });
+  $("#voiceForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const t = $("#voiceInput").value.trim();
+    if (!t) return;
+    $("#voiceInput").value = "";
+    stopSpeaking();
+    abortListening();
+    heardThis(t);
+  });
+  $("#voiceTune").addEventListener("click", () => {
+    const p = $("#voicePanel");
+    p.hidden = !p.hidden;
+    if (!p.hidden) renderVoicePanel();
+  });
+  $("#voiceChoice").addEventListener("change", (e) => {
+    store.set("mav-voice-name", e.target.value || null);
+    VOICE.serverVoiceDown = false;
+  });
+  $("#voiceRate").addEventListener("input", (e) => {
+    store.set("mav-voice-rate", e.target.value === "1" ? null : e.target.value);
+    $("#voiceRateOut").textContent = `${Number(e.target.value).toFixed(2)}×`;
+  });
+  $("#voiceHandsSwitch").addEventListener("click", () => {
+    store.set("mav-voice-hands", voicePref.hands ? "0" : null);
+    setSwitch($("#voiceHandsSwitch"), voicePref.hands);
+  });
+  $("#voiceTest").addEventListener("click", () => {
+    abortListening();
+    stopSpeaking();
+    VOICE.turn += 1;
+    VOICE.closing = false;
+    VOICE.raw = "";
+    sayLine(voiceWords("test"));
+  });
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (!$("#voicePanel").hidden) $("#voicePanel").hidden = true;
+      else closeVoice();
+    } else if (e.key === " " && !e.target.closest("input, select, textarea, button")) {
+      e.preventDefault();
+      act();
+    } else if (e.key === "Tab") {
+      // Keep the focus inside the voice screen.
+      const f = [...el.querySelectorAll("button, input, select, [tabindex]")].filter((x) => !x.disabled && x.offsetParent);
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) {
+        e.preventDefault();
+        f[f.length - 1].focus();
+      } else if (!e.shiftKey && i === f.length - 1) {
+        e.preventDefault();
+        f[0].focus();
+      }
+    }
+  });
+  // The phone locked, the tab hidden: stop listening; listen again on return.
+  document.addEventListener("visibilitychange", () => {
+    if (!VOICE.open) return;
+    if (document.hidden) {
+      if (VOICE.phase === "listening") {
+        abortListening();
+        setVoicePhase("idle");
+      }
+    } else if (VOICE.phase === "idle" && voicePref.hands) startListening();
+  });
+  if ("speechSynthesis" in window) {
+    try {
+      speechSynthesis.addEventListener("voiceschanged", () => {
+        if (!$("#voicePanel").hidden) renderVoicePanel();
+      });
+    } catch (_) {}
+  }
+})();

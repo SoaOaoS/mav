@@ -881,6 +881,7 @@ const SLASH = [
     desc: "Download this chat",
     run: () => $("#exportBtn").click(),
   },
+  { cmd: "/voice", desc: "Talk with Mav, out loud", run: () => openVoice() },
   { cmd: "/help", desc: "Shortcuts and commands", run: () => showHelp() },
 ];
 let slashFocus = 0;

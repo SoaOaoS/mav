@@ -132,6 +132,14 @@ Every row and file that belongs to a person carries their id (`chat_id`,
 - **The little Mav** (`pebble.js`): the pebble on the message box of a new
   chat; on send it flies into the reply's avatar (`pebbleLaunch` /
   `pebbleLand`). Mav's own avatar is the same pebble (`agentAvatar`).
+- **Talking out loud** (`voice.js`): a full-screen conversation. It hears
+  with the browser's SpeechRecognition (or records for the voice server's
+  transcription), sends with `send(text, {voice: turn})` so the run gets
+  `voice: true` and `prompt_voice.md`, and speaks the answer a sentence at a
+  time as `applyEvent` hands it over (`voiceHeard`), with the browser's voice
+  (a man's by preference, `chooseVoice`) or the voice server's audio, whose
+  loudness drives the mouth. `turn` numbers make late events harmless.
+  Browser tests simulate both sides with `tests/voice_stub.js`.
 - **Fonts** are bundled (`assets/fonts`, OFL): no request to a font CDN.
 
 ## The web app's server

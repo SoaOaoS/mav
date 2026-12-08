@@ -31,7 +31,7 @@ Une fois installé sur Android, Mav apparaît dans le menu **Partager** des autr
 
 ## Les raccourcis
 
-Un appui long sur l'icône propose trois raccourcis : **New chat**, **Remember** (la boîte s'ouvre sur la forme *Remember*) et **Routines**.
+Un appui long sur l'icône propose quatre raccourcis : **New chat**, **Talk** (une [conversation à voix haute](voix.md), qui attend que vous touchiez Mav), **Remember** (la boîte s'ouvre sur la forme *Remember*) et **Routines**.
 
 ## Les notifications
 

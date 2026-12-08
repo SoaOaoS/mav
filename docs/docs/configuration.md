@@ -11,10 +11,12 @@ replaces: fichiers>les-fichiers
 | --- | --- | --- |
 | `/etc/mav-dashboard.env` | `/data/config/mav.env` | Application : adresse, ports, HTTPS, base de données, aide par défaut |
 | `/etc/mav.env` | `/data/config/mav.env` | Worker : heures calmes, heure du récap, base de données |
-| `/etc/mav-server.env` | `/data/config/server.env` | Moteur : clés des fournisseurs, recherche web |
+| `/etc/mav-server.env` | `/data/config/server.env` | Moteur : clés des fournisseurs et du serveur de voix, recherche web |
 | `~/.config/opencode/` | `/data/home/.config/opencode/` | Configuration du moteur (`opencode.json`), instructions (`AGENTS.md`), aides (`agent/`) |
 | `~/bot/` | `/data/bot/` | Routines (`jobs.json`), comptes, coûts, médias, clés de notification |
 | `dashboard/server/prompt_general.md` | `/app/dashboard/server/prompt_general.md` | Le [prompt général](reponses.md#le-bilan-douverture) |
+| `dashboard/server/prompt_voice.md` | `/app/dashboard/server/prompt_voice.md` | Le prompt des [réponses à voix haute](voix.md#des-reponses-faites-pour-etre-entendues) |
+| `~/bot/voice.json` | `/data/bot/voice.json` | Le [serveur de voix](voix.md#serveur-de-voix) (sa clé est dans le fichier du moteur) |
 
 Après une modification à la main : `mav restart`, ou `docker compose restart`. Les fichiers qui contiennent des secrets sont gardés en lecture pour le seul propriétaire (`0600`).
 
@@ -41,6 +43,8 @@ Après une modification à la main : `mav restart`, ou `docker compose restart`.
 | `DIGEST_HOUR` | `19` | L'heure du récap quotidien |
 | `MAV_CODE_DIR` | `~/workspace/code` | Le dossier où le code s'exécute |
 | `MAV_GENERAL_PROMPT` | `prompt_general.md` | Un autre fichier de prompt général ; un fichier vide le désactive |
+| `MAV_VOICE_PROMPT` | `prompt_voice.md` | Un autre fichier de prompt de voix |
+| `MAV_VOICE_API_KEY` | | La clé du serveur de voix (le réglage l'écrit pour vous) |
 | `MAV_STREAM_IDLE` | `240` | Secondes sans progrès du moteur avant d'abandonner une réponse |
 | `MAV_MAX_BODY` | `64 Mio` | Taille maximale d'une requête (pièces jointes) |
 | `MAV_STOP_GRACE` | `10` | Docker : secondes laissées au moteur pour s'arrêter avant d'être forcé |

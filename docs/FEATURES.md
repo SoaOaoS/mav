@@ -52,7 +52,7 @@ Effort : **S** quelques jours · **M** une à deux semaines · **L** un vrai cha
 | --- | --- | --- | --- | --- |
 | P1 | **Interface en français et en espagnol** (les routines comprennent déjà les deux). | Mav parle déjà ces langues ; son interface non. | M | les chaînes de `index.html` et `assets/js/*.js` vers un dictionnaire ; adapter les tests |
 | P2 | **Recherche dans le contenu de toutes les conversations**, pas seulement les titres. | Retrouver « le restaurant de Lyon ». | M | un index Postgres alimenté à chaque réponse (`mav_chat.remember_exchange`), `search.js` |
-| P3 | **Messages vocaux** transcrits sur la machine (Whisper). | Dicter en marchant. | M | `mav_media.py`, `chat.js` (bouton micro) |
+| P3 | **Voix intégrée** : Piper et Whisper fournis avec Mav, sans serveur à part (la conversation à voix haute existe, avec un serveur de voix optionnel). | Une voix d'homme française, privée, sans rien installer. | M | `mav_voice.py`, `Dockerfile`, `voice.js` |
 | P4 | **Relire hors ligne** les conversations récentes (PWA). | Dans le métro. | S | `dashboard/sw.js` |
 | P5 | **Glisser-déposer un dossier** pour le donner au Researcher (index RAG). | Interroger ses propres documents. | M | `ocrag.py`, `/api/upload` |
 
@@ -76,4 +76,5 @@ atomiques des fichiers partagés · nouvelle identité · bilan d'ouverture et
 pages lues · rappels ponctuels et routines « une seule fois » · objectifs
 suivis chaque semaine · projets · modèle de secours (panne ou budget) ·
 relecture de la mémoire de la semaine · partage et raccourcis sur téléphone
-· retour arrière automatique d'une mise à jour qui ne répond pas.
+· retour arrière automatique d'une mise à jour qui ne répond pas · conversation
+à voix haute avec un Mav animé, voix d'homme, serveur de voix optionnel.
