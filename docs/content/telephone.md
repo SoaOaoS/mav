@@ -1,7 +1,7 @@
 ---
 title: Sur téléphone
 nav: Sur téléphone
-description: Installer Mav comme une application sur Android ou iPhone, recevoir ses notifications, et le joindre hors de chez soi sans l'exposer sur Internet.
+description: Installer Mav comme une application sur Android ou iPhone, lui partager un lien ou une photo, recevoir ses notifications, et le joindre hors de chez soi sans l'exposer sur Internet.
 replaces: telephone>installer-lapplication
 ---
 
@@ -24,6 +24,14 @@ L'installeur sert déjà Mav en HTTPS avec un certificat privé.
 1. Sur le téléphone, ouvrez `https://votre-mav/certs/ca.cer` et faites confiance au certificat.
 2. Ouvrez `https://votre-mav/`, puis **Ajouter à l'écran d'accueil**.
 :::
+
+## Partager vers Mav {#partager}
+
+Une fois installé sur Android, Mav apparaît dans le menu **Partager** des autres applications. Un lien, un texte, une photo ou un PDF partagé arrive dans la boîte de saisie, fichiers joints, pour ajouter un mot avant d'envoyer. Rien ne part sans vous. (iOS ne permet pas encore aux applications web de recevoir un partage.)
+
+## Les raccourcis
+
+Un appui long sur l'icône propose trois raccourcis : **New chat**, **Remember** (la boîte s'ouvre sur la forme *Remember*) et **Routines**.
 
 ## Les notifications
 

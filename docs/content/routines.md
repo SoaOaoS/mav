@@ -1,7 +1,7 @@
 ---
 title: Routines et briefing
 nav: Routines
-description: Une routine fait quelque chose seule, à l'heure ou quand un événement arrive, et ne vous dérange que s'il y a quelque chose à dire. Les rythmes possibles, les conditions, le briefing du matin et les niveaux de proactivité.
+description: Une routine fait quelque chose seule, à l'heure ou quand un événement arrive, et ne vous dérange que s'il y a quelque chose à dire. Les rythmes, les rappels ponctuels, les objectifs suivis, les conditions, le briefing du matin et les niveaux de proactivité.
 replaces: routines>les-rythmes
 ---
 
@@ -21,10 +21,31 @@ Une routine est **une consigne et un rythme** : « dis-moi s'il faut un paraplui
 | Certains jours | du lundi au vendredi à 8 h 30 |
 | Chaque mois | le 1er, le 15, ou le dernier jour du mois |
 | Toutes les quelques heures | toutes les 6 heures |
+| Une seule fois | le 12 mars à 9 h, voir [les rappels](#rappels) |
 | Avant un rendez-vous | 15 minutes avant chaque événement de votre [calendrier](courriel-agenda.md#agendas) |
 | À l'arrivée d'un événement | un webhook, voir plus bas |
 
 Une routine manquée (machine éteinte) est rattrapée une seule fois au retour. Une routine peut être mise en pause, ou **reportée** pour une durée.
+
+## Les rappels {#rappels}
+
+« Rappelle-moi demain à 9 h d'envoyer la facture » : la barre reconnaît la forme **Remind** et **crée le rappel aussitôt**, sans formulaire. Un message confirme l'heure comprise, avec **Change** pour la corriger.
+
+| Ce que vous écrivez | Ce que Mav comprend |
+| --- | --- |
+| dans 20 minutes, in 2 hours | à partir de maintenant |
+| demain, après-demain, tonight, mañana | le jour, à 9 h si aucune heure n'est donnée (19 h pour *ce soir*) |
+| vendredi, on monday, el lunes | le prochain jour de ce nom |
+| le 12, le 12 mars | ce jour-là, le mois suivant si la date est passée |
+| à 18 h, at 6pm, a las 7 | l'heure ; demain si elle est déjà passée aujourd'hui |
+
+Un **rappel** ne demande rien au modèle : à l'heure dite, il arrive tel quel en notification (⏰), même pendant les heures calmes, puis il disparaît de la liste. Dans le formulaire d'une routine, le rythme **Once** fait la même chose pour une consigne complète (« le 1er mars, vérifie les horaires du déménageur »), qui est alors confiée au modèle une fois, à la date choisie. Une date que Mav ne sait pas lire ouvre le formulaire.
+
+## Les objectifs {#objectifs}
+
+« Mon objectif est de lire 12 livres d'ici décembre » : la forme **Goal** ouvre un formulaire avec l'objectif et sa date limite (*By*). Un objectif est une routine qui **fait le point chaque semaine** (le dimanche à 18 h par défaut) : où vous en êtes d'après vos conversations et votre mémoire, ce qui reste, une suggestion pour la semaine. Le point arrive en notification (🎯).
+
+Sur [Aujourd'hui](aujourdhui.md#lecran-aujourdhui), chaque objectif a sa barre : le temps écoulé depuis qu'il a été fixé, jusqu'à sa date limite, et le prochain point.
 
 ## Les conditions
 

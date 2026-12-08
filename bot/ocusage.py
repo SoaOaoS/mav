@@ -201,6 +201,7 @@ class Usage:
             "blocked": self.blocked(),
             "small_model": data.get("small_model", ""),
             "routing": "auto" if data.get("routing") == "auto" else "off",
+            "fallback_model": str(data.get("fallback_model") or ""),
             "models": data.get("models", {}),
         }
 
@@ -238,6 +239,21 @@ class Usage:
         with self._locked():
             data = self._read()
             data["routing"] = mode
+            self._write(data)
+
+    # The model that takes over when the main one fails (its provider is
+    # down, the key is refused) or the monthly budget is used up: typically
+    # a local Ollama model, so Mav keeps answering.
+    def fallback_model(self) -> str:
+        return str(self._read().get("fallback_model") or "")
+
+    def set_fallback_model(self, ref: str) -> None:
+        ref = (ref or "").strip()
+        if ref and "/" not in ref:
+            raise ValueError("a fallback model is provider/model, e.g. ollama/llama3.1")
+        with self._locked():
+            data = self._read()
+            data["fallback_model"] = ref
             self._write(data)
 
     def blocked(self) -> bool:

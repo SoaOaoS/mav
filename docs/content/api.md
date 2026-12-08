@@ -65,11 +65,12 @@ data: {"session": "ses_4e86b5", "text": "…", "interrupted": false}
 
 | Événement | Contenu |
 | --- | --- |
-| `start` | l'aide, le nombre de souvenirs joints, le modèle choisi par le routage |
+| `start` | l'aide, le nombre de souvenirs joints, et `route` : le modèle choisi par le routage, ou `{"kind": "fallback", "why", "model"}` quand le [modèle de secours](modeles.md#le-modele-de-secours) répond |
 | `delta` | la suite du texte |
 | `reset` | le texte entier, quand il a été réécrit (rare) |
 | `tool` | une étape : nom, état, entrée, sortie, début, fin, et `at`, sa place dans le texte |
 | `metrics` | délai du premier mot, durée totale, étapes, jetons lus et en cache |
+| `check` | les [chiffres vérifiés](reponses.md#les-chiffres-verifies) : `checked`, `found`, `missing` ; seulement quand la réponse a lu des pages |
 | `done` | le texte final, et les identifiants des messages côté moteur |
 | `error` | `message`, compréhensible tel quel |
 :::
@@ -93,7 +94,7 @@ Les messages d'une conversation, un par tour, avec leurs étapes. `running` vaut
 :::
 
 :::endpoint POST /api/session/new member
-Crée une conversation. Corps facultatif : `{"agent": "researcher"}`.
+Crée une conversation. Corps facultatif : `{"agent": "researcher", "project": "prj_…"}`.
 :::
 
 :::endpoint POST /api/session/revert member
@@ -104,7 +105,19 @@ Reprend une question et ce qui suit (`{"id", "message"}`) ; renvoie son texte. C
 Une nouvelle conversation copiée de celle-ci, jusqu'à la réponse `message` si donnée.
 :::
 
-Autres actions sur une conversation, toutes `POST` avec `{"id": "…"}` : `rename` (`title`), `delete`, `pin`, `summary`, `compact`, `model` (`model`). `GET /api/session/export?id=` donne une conversation en Markdown, `GET /api/sessions/export` toutes, dans un zip.
+Autres actions sur une conversation, toutes `POST` avec `{"id": "…"}` : `rename` (`title`), `delete`, `pin`, `summary`, `compact`, `model` (`model`), `project` (`project`, vide pour la sortir de son projet). `GET /api/session/export?id=` donne une conversation en Markdown, `GET /api/sessions/export` toutes, dans un zip.
+
+## Projets
+
+:::endpoint GET /api/projects member
+Vos [projets](projets.md) : `id`, `name`, `context`, et `chats`, le nombre de conversations qu'il réunit.
+:::
+
+:::endpoint POST /api/projects/save member
+Crée un projet (`{"name", "context"}`) ou le modifie (avec `id`). Le contexte, 4 000 caractères au plus, accompagne chaque message des conversations du projet.
+:::
+
+`POST /api/projects/delete` (`{"id"}`) supprime un projet ; ses conversations restent, hors projet.
 
 ## Tâches, routines, webhooks
 
@@ -114,6 +127,8 @@ Délègue une tâche de fond : `{"prompt", "name", "agent"}`. Elle a sa conversa
 
 :::endpoint GET /api/jobs member
 Vos routines, avec leur prochaine exécution. `POST /api/job/save` crée ou modifie, `job/run` lance maintenant, `job/toggle` met en pause, `job/delete` supprime.
+
+Une routine **ponctuelle** a `"mode": "once"` et `"at": "2026-03-12 09:00"` ; avec `"kind": "reminder"`, c'est un [rappel](routines.md#rappels) remis tel quel, sans modèle. Un [objectif](routines.md#objectifs) a `"kind": "goal"` et `"goal_by": "2026-12-31"`.
 :::
 
 :::endpoint POST /api/hooks/event public
@@ -127,7 +142,7 @@ Déclenche les routines en mode *événement* dont le type correspond. Le jeton 
 ## Mémoire et surveillance
 
 :::endpoint GET /api/memory member
-Les faits et les échanges retenus. `POST /api/memory/fact/add` (`{"fact"}`), `fact/delete`, `exchange/delete`, `forget` (tout).
+Les faits et les échanges retenus, et `reviewed_until`, la date de la dernière [relecture](memoire.md#la-relecture-de-la-semaine). `POST /api/memory/fact/add` (`{"fact"}`), `fact/update` (`{"id", "fact"}`), `fact/delete`, `exchange/delete`, `review` (tout ce qui précède est relu), `forget` (tout).
 :::
 
 :::endpoint GET /api/watch member
@@ -142,6 +157,10 @@ Vos surveillances. `POST /api/watch/add` (`{"kind": "web" | "price" | "news" | "
 
 :::endpoint GET /api/status member
 L'état du moteur (`agent_online`), le modèle, le fournisseur, les compteurs.
+:::
+
+:::endpoint POST /api/usage/fallback owner
+Le [modèle de secours](modeles.md#le-modele-de-secours) : `{"model": "ollama/llama3.1", "ollama_url": "http://localhost:11434"}`, l'adresse étant facultative. Un `model` vide le retire. `restart` vaut `true` quand le moteur doit redémarrer pour la nouvelle connexion Ollama.
 :::
 
 :::endpoint GET /api/metrics owner

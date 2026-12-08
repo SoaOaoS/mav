@@ -57,6 +57,22 @@ function chartBlock(spec) {
   </figure>`;
 }
 
+function nextChips(raw) {
+  const items = String(raw)
+    .split("|")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  if (!items.length) return "";
+  return `<div class="md-next" role="group" aria-label="Next steps">${items
+    .map((t) => `<button type="button" class="next-chip" data-next="${esc(t)}">${I("arrow")}<span>${esc(t)}</span></button>`)
+    .join("")}</div>`;
+}
+/* The text of an answer without its follow-up line (copy, download, voice). */
+function withoutNext(text) {
+  return String(text || "").replace(/^\s*\[\[next:.*\]\]\s*$/gim, "").trim();
+}
+
 function fileCardHtml(raw) {
   const name = String(raw).trim();
   const base = name.split(/[\\/]/).pop() || name;
@@ -218,6 +234,19 @@ function mdToHtml(src) {
       if (m) {
         flush();
         out += chartBlock(m[1]);
+        i++;
+        continue;
+      }
+      // [[next: a | b | c]]: what to do next, as buttons (prompt_general.md).
+      // Half-written while the answer streams: nothing until it is whole.
+      m = line.match(/^\[\[next:\s*(.+?)\]\]$/i);
+      if (m) {
+        flush();
+        out += nextChips(m[1]);
+        i++;
+        continue;
+      }
+      if (/^\[\[next:/i.test(line)) {
         i++;
         continue;
       }

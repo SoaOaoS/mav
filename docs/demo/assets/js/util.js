@@ -51,6 +51,8 @@ const ICON_PATHS = {
     '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/>',
+  folder: '<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
@@ -299,6 +301,37 @@ $("#modal").addEventListener("mousedown", (e) => {
   if (e.target.id === "modal") modal.close();
 });
 
+/* Ask for one line of text, prefilled: resolves to it, or null. */
+function promptDialog(title, value = "", okLabel = "Save") {
+  return new Promise((resolve) => {
+    let done = false;
+    const input = document.createElement("textarea");
+    input.className = "prompt-input";
+    input.rows = 3;
+    input.value = value;
+    const finish = (v) => {
+      done = true;
+      resolve(v);
+    };
+    modal.open({
+      title,
+      size: "small",
+      body: input,
+      actions: [
+        { label: "Cancel", run: () => finish(null) },
+        { label: okLabel, kind: "btn-primary", run: () => finish(input.value.trim() || null) },
+      ],
+      onClose: () => {
+        if (!done) resolve(null);
+      },
+    });
+    setTimeout(() => {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }, 30);
+  });
+}
+
 function confirmDialog(title, text, okLabel = "Confirm", danger = true) {
   return new Promise((resolve) => {
     let done = false;
@@ -468,6 +501,7 @@ function renderNetBanner() {
   const b = document.getElementById("netBanner");
   if (!b) return;
   b.hidden = !net.down;
+  if (typeof pebbleState === "function") pebbleState(net.down ? "asleep" : "");
   if (net.down)
     b.querySelector("span").textContent = navigator.onLine === false
       ? "You're offline. Mav will catch up as soon as you're back."

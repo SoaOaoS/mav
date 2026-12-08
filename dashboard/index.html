@@ -156,6 +156,17 @@
             <kbd class="kbd-hint">⌥N</kbd>
           </button>
 
+          <section class="projects" aria-label="Projects">
+            <header class="projects-head"><span>Projects</span>
+              <button type="button" class="icon-btn sm" id="projectNew" title="New project" aria-label="New project"><i data-i="plus"></i></button></header>
+            <div class="project-list" id="projectList"></div>
+            <div class="project-bar" id="projectBar" hidden>
+              <span class="project-bar-name"></span>
+              <button type="button" class="link" id="projectEdit">Edit</button>
+              <button type="button" class="link" id="projectLeave">All chats</button>
+            </div>
+          </section>
+
           <div class="recents">
             <div class="recents-head">
               <input type="search" id="convFilter" placeholder="Filter chats" aria-label="Filter chats" />
@@ -216,6 +227,7 @@
                   <button role="menuitem" id="pinBtn"><i data-i="pin"></i><span>Pin</span></button>
                   <button role="menuitem" id="summaryBtn"><i data-i="sparkle"></i><span>Summarise</span></button>
                   <button role="menuitem" id="modelBtn"><i data-i="cpu"></i><span>Model for this chat</span></button>
+                  <button role="menuitem" id="projectChatBtn"><i data-i="folder"></i><span>Project…</span></button>
                   <button role="menuitem" id="forkBtn"><i data-i="branch"></i><span>Copy to a new chat</span></button>
                   <button role="menuitem" id="compactBtn"><i data-i="compress"></i><span>Compact</span></button>
                   <button role="menuitem" id="exportBtn"><i data-i="download"></i><span>Download</span></button>
@@ -336,6 +348,16 @@
                     <button class="link" data-goto="routines">Routines</button></header>
                   <p class="inbox-sum" id="inboxSum" hidden></p>
                   <ul class="inbox-list" id="inbox"></ul>
+                </section>
+                <section class="desk-sec" id="deskGoals" hidden>
+                  <header class="desk-head"><h2>Goals</h2>
+                    <button class="link" data-goto="routines">All routines</button></header>
+                  <ul class="desk-list"></ul>
+                </section>
+                <section class="desk-sec" id="deskLearned" hidden>
+                  <header class="desk-head"><h2>Learned this week</h2>
+                    <button class="link" id="learnedOk" type="button">Looks right</button></header>
+                  <ul class="desk-list learned-list"></ul>
                 </section>
                 <section class="desk-sec" id="deskNext" hidden>
                   <header class="desk-head"><h2>Coming up</h2>
@@ -843,6 +865,17 @@
                 </div>
                 <div class="setting-row">
                   <div>
+                    <strong>If the model fails, answer with…</strong>
+                    <span>Your provider is down, the key is refused, or the monthly budget is used up: Mav answers with this model instead, and says so under the answer. A local Ollama costs nothing and works offline. Empty = no fallback.</span>
+                  </div>
+                  <div class="row wrap">
+                    <input type="text" id="fallbackModel" class="num-input wide" placeholder="ollama/llama3.1" list="smallModelList" aria-label="Fallback model" />
+                    <input type="text" id="fallbackOllama" class="num-input wide" placeholder="Ollama address (optional)" aria-label="Ollama address" />
+                    <button class="btn btn-ghost btn-sm" id="fallbackSave">Save</button>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div>
                     <strong>Pick the model for each message</strong>
                     <span>Short questions go to the model above — faster and cheaper; real work (a plan, an analysis, a file, a long letter) to your main model. Each answer says which one wrote it, and why.</span>
                   </div>
@@ -1245,6 +1278,7 @@
     <script src="assets/js/ideas.js"></script>
     <script src="assets/js/desk.js"></script>
     <script src="assets/js/pebble.js"></script>
+    <script src="assets/js/projects.js"></script>
     <script src="assets/js/app.js"></script>
   </body>
 </html>

@@ -25,7 +25,7 @@ mav update --local         # réinstaller la copie locale, sans téléchargement
 mav update --force         # réinstaller même si c'est déjà à jour
 ```
 
-Avec Docker : `docker compose pull && docker compose up -d`.
+Après l'installation, `mav update` vérifie que Mav répond, et revient à la version d'avant sinon : voir [Mettre à jour](mettre-a-jour.md#retour-arriere). Avec Docker : `docker compose pull && docker compose up -d`.
 
 ## Services et journaux
 

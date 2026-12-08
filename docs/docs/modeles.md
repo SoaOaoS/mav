@@ -1,7 +1,7 @@
 ---
 title: Modèles, routage et coûts
 nav: Modèles et coûts
-description: Choisir un fournisseur et un modèle, laisser Mav prendre le modèle rapide pour les questions simples, suivre la dépense et fixer un budget.
+description: Choisir un fournisseur et un modèle, laisser Mav prendre le modèle rapide pour les questions simples, prévoir un modèle de secours, suivre la dépense et fixer un budget.
 replaces: modele>choisir-un-modele recherche>recherche-web usage>couts-et-budget
 ---
 
@@ -34,10 +34,19 @@ Avec un modèle d'arrière-plan, activez **Réglages → Usage → Pick the mode
 
 Sous chaque réponse, Mav indique **quel modèle a écrit et pourquoi**. Une conversation qui a son propre modèle, les routines et les appels internes ne sont jamais réorientés.
 
+## Le modèle de secours {#le-modele-de-secours}
+
+**Réglages → Usage → Fallback model** : un second modèle, qui reprend la question quand le principal ne répond pas.
+
+- Le fournisseur principal **renvoie une erreur** avant le premier mot (panne, clé refusée, modèle retiré) : Mav retire la question ratée et la repose au modèle de secours, une seule fois.
+- Le **budget du mois** est épuisé avec l'action *refuser* : au lieu de refuser, les réponses passent sur le modèle de secours.
+
+Sous la réponse, la ligne du modèle le dit : *fallback, the main model failed* ou *fallback, the monthly budget is used up*. Un modèle **Ollama** local est le choix naturel : il ne coûte rien et ne dépend pas d'internet. Donnez son nom (`ollama/llama3.1`) et, s'il n'est pas encore connecté, l'adresse du serveur Ollama : Mav l'ajoute à la configuration du moteur, qui redémarre une fois. Un champ vide supprime le secours : une panne est alors affichée telle quelle.
+
 ## Recherche web {#recherche-web}
 
 Les aides lisent toujours les pages que vous leur donnez. **Réglages → Général → Built-in web search** leur permet de chercher elles-mêmes, via le service public d'Exa, gratuit et sans clé. Désactivé par défaut, puisque vos recherches partent alors chez un tiers. Une [connexion](connexions.md) de recherche, avec votre propre clé, reste possible.
 
 ## Coûts et budget {#couts-et-budget}
 
-**Réglages → Usage** montre la dépense du mois, les jetons et un graphique sur 30 jours, répartis entre conversations, routines et travail de fond, ainsi que la vitesse habituelle d'une réponse. Fixez un **budget mensuel** : prévenir à 80 % et 100 %, ou refuser les nouvelles réponses une fois atteint. Un modèle local ne coûte rien ici.
+**Réglages → Usage** montre la dépense du mois, les jetons et un graphique sur 30 jours, répartis entre conversations, routines et travail de fond, ainsi que la vitesse habituelle d'une réponse. Fixez un **budget mensuel** : prévenir à 80 % et 100 %, ou refuser les nouvelles réponses une fois atteint. Un modèle local ne coûte rien ici. Avec un [modèle de secours](#le-modele-de-secours), le budget atteint fait basculer sur lui plutôt que de refuser.

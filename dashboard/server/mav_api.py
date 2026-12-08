@@ -31,6 +31,7 @@ import mav_routines
 import mav_store
 import mav_chat
 import mav_stream
+import mav_projects
 import mav_media
 
 # The server is split by area (mav_core, mav_engine, mav_routines, mav_store,
@@ -39,7 +40,7 @@ import mav_media
 # `mav_api.<name>` still reaches it, for reading and assigning alike (tests
 # and tools set mav_api.JOBS_FILE, mav_api.send_push…), so the split changes
 # no behaviour.
-_PARTS = (mav_core, mav_engine, mav_routines, mav_store, mav_chat, mav_stream, mav_media)
+_PARTS = (mav_core, mav_engine, mav_routines, mav_store, mav_chat, mav_stream, mav_media, mav_projects)
 _OWNER = {name: part for part in _PARTS for name in part.__all__}
 
 
@@ -94,7 +95,7 @@ MEMBER_GET = frozenset({
     "/api/sessions", "/api/session", "/api/session/export", "/api/search", "/api/runs",
     "/api/stream", "/api/push/key", "/api/asset", "/api/chart", "/api/download", "/api/media",
     "/api/media/find", "/api/media/get", "/api/media/by-name", "/api/channels", "/api/calendar",
-    "/api/models", "/api/sessions/export",
+    "/api/models", "/api/sessions/export", "/api/projects",
 })
 MEMBER_POST = frozenset({
     "/api/onboarding", "/api/onboarding/profile", "/api/onboarding/routines", "/api/briefing",
@@ -105,7 +106,7 @@ MEMBER_POST = frozenset({
     "/api/proactivity", "/api/watch/add", "/api/watch/remove", "/api/upload", "/api/push/subscribe",
     "/api/push/unsubscribe", "/api/push/test", "/api/push/ack",
     "/api/session/revert", "/api/session/fork", "/api/session/compact", "/api/session/model",
-    "/api/run/start",
+    "/api/run/start", "/api/projects/save", "/api/projects/delete", "/api/session/project",
 })
 MEMBER_POST_PREFIXES = ("/api/auth/", "/api/memory/")
 
@@ -117,7 +118,7 @@ SESSION_POST = {"/api/session/rename": "id", "/api/session/agent": "id", "/api/s
                 "/api/run/stop": "id", "/api/ask": "session",
                 "/api/session/revert": "id", "/api/session/fork": "id",
                 "/api/session/compact": "id", "/api/session/model": "id",
-                "/api/run/start": "session"}
+                "/api/run/start": "session", "/api/session/project": "id"}
 
 
 # The largest request body read into memory (JSON with base64 uploads); a
@@ -393,6 +394,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/auth/state":
                 return self._send(200, mav_core.AUTH.state(self.headers.get("Cookie", "")))
+            if path == "/api/projects":
+                return self._send(200, mav_projects.list_projects())
             if path == "/api/health":
                 return self._send(200, {"ok": True, "ts": int(time.time())})
             if path == "/api/briefing":
@@ -727,6 +730,9 @@ class Handler(BaseHTTPRequestHandler):
                 except (TypeError, ValueError) as exc:
                     return self._send(400, {"error": str(exc)})
                 return self._send(200, {"ok": True, "budget": b})
+            if path == "/api/usage/fallback":
+                res = mav_engine.fallback_set(payload)
+                return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/usage/small-model":
                 if mav_core.USAGE is None:
                     return self._send(400, {"error": "Usage tracking unavailable."})
@@ -741,7 +747,20 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "missing prompt"})
                 return self._send(200, {"answer": mav_stream.ask(prompt, payload.get("agent", ""), payload.get("session", ""), payload.get("files"))})
             if path == "/api/session/new":
-                return self._send(200, mav_chat.create_session(payload.get("title", ""), payload.get("agent", "")))
+                res = mav_chat.create_session(payload.get("title", ""), payload.get("agent", ""))
+                if payload.get("project"):
+                    mav_projects.set_chat_project(res["id"], str(payload["project"]))
+                    res["project"] = str(payload["project"])
+                return self._send(200, res)
+            if path == "/api/projects/save":
+                res = mav_projects.save_project(payload)
+                return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/projects/delete":
+                res = mav_projects.delete_project(str(payload.get("id") or ""))
+                return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/session/project":
+                res = mav_projects.set_chat_project(str(payload.get("id") or ""), str(payload.get("project") or ""))
+                return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/session/rename":
                 ok = mav_chat.rename_session(payload.get("id", ""), payload.get("title", ""))
                 if ok:  # a title chosen by the user is never auto-replaced

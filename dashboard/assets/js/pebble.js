@@ -208,6 +208,25 @@ function initPebble() {
   scheduleBlink();
 }
 
+/* ---------- The little Mav says how things are ----------
+   Asleep while Mav cannot be reached (the banner says why), a wince when
+   something went wrong, a knock on the glass when something waits for you
+   on Today. */
+function pebbleState(s) {
+  if (!pebble.el) return;
+  if (s) pebble.el.dataset.state = s;
+  else delete pebble.el.dataset.state;
+}
+function pebbleOops() {
+  if (!pebble.el || REDUCED_MOTION.matches) return;
+  pebbleMood("oops", 900);
+}
+function pebbleKnock(n) {
+  if (!pebble.el) return;
+  pebble.el.classList.toggle("is-knock", n > 0);
+  pebble.el.title = n > 0 ? `${n} thing${n > 1 ? "s" : ""} to look at on Today` : "";
+}
+
 /* ---------- From the box to the answer (new chats only) ----------
    On send, a copy of the pebble takes its place on screen (the box itself
    empties and the chat is no longer new) and waits, thinking, until the

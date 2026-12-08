@@ -132,6 +132,21 @@ def _matches_day(job: dict, now: datetime) -> bool:
     return in_month
 
 
+AT_FORMAT = "%Y-%m-%d %H:%M"
+
+
+def once_at(job: dict) -> datetime | None:
+    """When a one-time job runs (`at`: "YYYY-MM-DD HH:MM", local time), or
+    None for a repeating one."""
+    raw = str(job.get("at") or "").strip()
+    if not raw:
+        return None
+    try:
+        return datetime.strptime(raw, AT_FORMAT)
+    except ValueError:
+        return None
+
+
 def on_event(job: dict) -> bool:
     """An event-triggered job has no time: it runs when the event arrives
     (a webhook event, or N minutes before a calendar event)."""
@@ -143,7 +158,10 @@ def validate(job: dict) -> bool:
     if not job.get("name"):
         log.error("job without a name")
         return False
-    if not interval(job) and not on_event(job) and not TIME_RE.match(str(job.get("time", ""))):
+    if job.get("at") and not once_at(job):
+        log.error("job %s: invalid 'at' (expected YYYY-MM-DD HH:MM)", name)
+        return False
+    if not job.get("at") and not interval(job) and not on_event(job) and not TIME_RE.match(str(job.get("time", ""))):
         log.error("job %s: invalid 'time' (expected HH:MM)", name)
         return False
     if not job.get("prompt"):
@@ -180,6 +198,11 @@ def due(job: dict, now: datetime, last_run: str | None) -> bool:
         return False  # event jobs are fired by the events loop, never by the clock
     if snoozed(job, now):
         return False
+    at = once_at(job)
+    if at is not None:
+        # Once, at its time, or as soon as the worker is back if it was off
+        # then (a reminder late is better than a reminder lost).
+        return not last_run and at <= now
     if not _matches_day(job, now):
         return False
     every = interval(job)
@@ -200,6 +223,9 @@ def due(job: dict, now: datetime, last_run: str | None) -> bool:
 def run_slot(job: dict, now: datetime) -> datetime:
     """The moment this run belongs to: today at the job's time for a timed
     routine (also when it starts a little late), now for an interval one."""
+    at = once_at(job)
+    if at is not None:
+        return at
     if interval(job) or not job.get("time"):
         return now.replace(second=0, microsecond=0)
     hh, mm = (int(x) for x in str(job["time"]).split(":", 1))

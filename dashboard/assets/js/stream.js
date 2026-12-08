@@ -151,6 +151,7 @@ function speedHtml(mt) {
   // Which model answered, when Mav picked it (Settings → Usage).
   if (mt.route === "fast") parts.push(`fast model${mt.route_why ? ` (${mt.route_why})` : ""}`);
   else if (mt.route === "main") parts.push(`main model${mt.route_why ? ` (${mt.route_why})` : ""}`);
+  else if (mt.route === "fallback") parts.push(`fallback model ${mt.model || ""}${mt.route_why ? ` (${mt.route_why})` : ""}`);
   if (mt.ttft_ms != null) parts.push(`${fmtSeconds(mt.ttft_ms)} to first word`);
   parts.push(`${fmtSeconds(mt.total_ms)} in all`);
   if (mt.steps > 1) parts.push(`${mt.steps} steps`);
@@ -372,7 +373,7 @@ async function send(raw, opts = {}) {
       userEl.classList.remove("is-pending");
     };
     try {
-      const s = await api.post("session/new", { agent }, { timeout: 30000 });
+      const s = await api.post("session/new", { agent, project: state.project || "" }, { timeout: 30000 });
       settle();
       state.chat.id = s.id;
       state.chat.agent = agent;
@@ -414,6 +415,48 @@ async function send(raw, opts = {}) {
   attachStream(st, start, { wasNew, prompt: text, routineDraft, retry: { text, files } });
 }
 
+/* "Not quite": the recap Mav opens with says what it understood. While it
+   works, a wrong recap can be corrected at once: the answer stops before
+   more tools run, the question is taken back, and it returns to the box
+   to be put differently. Nothing is kept of the wrong turn. */
+function offerNotQuite(st, bubble) {
+  const recap = bubble.querySelector(".md-part.is-recap");
+  if (!LIVE || st.done || !recap || recap.querySelector(".recap-fix")) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "recap-fix";
+  b.innerHTML = `${I("edit")}<span>Not quite</span>`;
+  b.title = "Stop here and say it differently";
+  b.addEventListener("click", () => notQuite(st.sid, b));
+  recap.appendChild(b);
+  hydrateIcons(recap);
+}
+
+async function notQuite(sid, button) {
+  const st = streamOf(sid);
+  const question = (st && st.userMsg && st.userMsg.text) || "";
+  if (button) button.disabled = true;
+  await api.post("run/stop", { id: sid }).catch(() => {});
+  // The stop settles the answer: wait for it (a few seconds at most).
+  for (let i = 0; i < 40 && isStreaming(sid); i++) await sleep(150);
+  try {
+    await api.post("session/revert", { id: sid });
+  } catch (e) {
+    return toast(e.message || "Could not take it back.", { error: true });
+  }
+  if (state.chat.id !== sid) return;
+  const msgs = state.chat.messages;
+  const i = msgs.map((m) => m.role).lastIndexOf("me");
+  state.chat.messages = i >= 0 ? msgs.slice(0, i) : [];
+  renderThread();
+  const box = $("#chatInput");
+  box.value = question.replace(/\n📎 .*$/, "");
+  box.dispatchEvent(new Event("input"));
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+  toast("Taken back. Say it differently, then send.");
+}
+
 /* Why a message did not go out, in words a person can act on. */
 function unsentReason(e) {
   if (e && e.network && !e.timeout) return "Mav can't be reached right now.";
@@ -427,6 +470,7 @@ function unsentReason(e) {
 function markUnsent(msg, el, err, { text = msg.text, files = [] } = {}) {
   msg.unsent = true;
   if (typeof pebbleAbort === "function") pebbleAbort();
+  if (typeof pebbleOops === "function") pebbleOops();
   if (!el || !document.body.contains(el)) {
     toast(`Not sent: ${unsentReason(err)}`, { error: true });
     return;
@@ -538,6 +582,7 @@ function paintStream(st) {
       if (waiting) paintWaiting(st, bubble);
       else bubble.querySelectorAll(".is-wait").forEach((w) => w.remove());
       hydrateCharts(st.el);
+      offerNotQuite(st, bubble);
       if (stick) scrollToBottom(true);
       if (st.shown < full.length) paintStream(st);
     }
@@ -575,6 +620,8 @@ function applyEvent(st, ev, d) {
     else st.tools.push(entry);
     st.reply.tools = st.tools; // kept on the message once the answer ends
     paintStream(st);
+  } else if (ev === "check") {
+    st.reply.check = d; // the figures, looked up in the pages read
   } else if (ev === "metrics") {
     st.reply.metrics = d;
     const acts = st.el && st.el.querySelector(".msg-actions");
@@ -945,6 +992,7 @@ function sendQueued(sid, item) {
 }
 
 function addError(msg) {
+  if (typeof pebbleOops === "function") pebbleOops();
   appendMessage(
     { role: "mav", text: msg, agent: currentAgent(), error: true },
     { last: true },

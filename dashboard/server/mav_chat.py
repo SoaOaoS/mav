@@ -147,6 +147,7 @@ def list_sessions() -> list[dict]:
             "updated": t.get("updated") or t.get("created"),
             "agent": agent,
             "model": m.get("model", ""),
+            "project": m.get("project", ""),
             "pinned": bool(m.get("pinned")),
             "routine": routine,
             "running": s["id"] in active,
@@ -489,13 +490,88 @@ def session_messages(sid: str, entries: list | None = None, revert_from: str = "
             prev["agent"] = prev.get("agent") or agent
             if tools:
                 prev.setdefault("tools", []).extend(tools)
+            prev.setdefault("_read", []).extend(reading_outputs(parts))
             continue
         text, tools = flow("", parts)
-        msg = {"role": "mav", "text": text, "ts": ts, "agent": agent, "id": info.get("id") or ""}
+        msg = {"role": "mav", "text": text, "ts": ts, "agent": agent, "id": info.get("id") or "",
+               "_read": reading_outputs(parts)}
         if tools:
             msg["tools"] = tools
         msgs.append(msg)
+    for m in msgs:
+        read = m.pop("_read", None)
+        if read:
+            check = check_figures(m["text"], read)
+            if check:
+                m["check"] = check
     return msgs
+
+
+# ---------------------------------------------------------------- figures
+# The prices, times, dates and percentages an answer gives are looked up in
+# the pages it actually read (the outputs of its reading tools). No model:
+# a figure is found when its number is in what was read. The answer then
+# says "4 figures found in the pages read", or which ones were not.
+READING_TOOLS = re.compile(r"(?:^|_)(?:webfetch|websearch|fetch|search|browse|read_page|scrape|crawl)(?:$|_)", re.I)
+FIGURE = re.compile(
+    r"(?<![\w.,])(?:"
+    r"[€$£]\s?\d(?:[\d\s.,]*\d)?"                         # €24,50 · $ 1,299
+    r"|\d(?:[\d\s.,]*\d)?\s?(?:€|\$|£|%|°\s?[cf]?)"       # 24,50 € · 3,2 % · 19 °C
+    r"|\d(?:[\d.,]*\d)?\s?(?:eur|usd|km/h|km|kg|mph|ml|cl|min)\b"
+    r"|\d{1,2}[:h]\d{2}(?!\d)"                            # 14:30 · 14h30
+    r"|\d{1,2}\s?(?:am|pm)\b"
+    r")",
+    re.I)
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _numbers(figure: str) -> list[str]:
+    """The number(s) a figure stands on, written as plain digits: "74,94 €" →
+    "74.94", "1 299 €" → "1299", "14h30" → "14:30"."""
+    f = figure.replace("\u00a0", " ").replace("\u202f", " ")
+    if re.fullmatch(r"\s*\d{1,2}[:h]\d{2}\s*", f):
+        return [re.sub(r"h", ":", f.strip())]
+    out = []
+    for n in NUMBER.findall(re.sub(r"(?<=\d)\s(?=\d{3}\b)", "", f)):
+        if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", n):  # 1,299 / 1.299: thousands
+            n = re.sub(r"[.,]", "", n)
+        out.append(n.replace(",", "."))
+    return out
+
+
+def check_figures(text: str, sources: list[str]) -> dict | None:
+    """{"checked", "found", "missing"} for the figures of `text` against the
+    `sources` it read; None when there is nothing to check."""
+    figures = []
+    for m in FIGURE.finditer(text or ""):
+        fig = m.group(0).strip()
+        if fig not in figures:
+            figures.append(fig)
+    pages = " ".join(s for s in sources if s)
+    if not figures or not pages:
+        return None
+    hay = re.sub(r"(?<=\d)[\s\u00a0\u202f](?=\d{3}\b)", "", pages.replace("\u00a0", " "))
+    hay = re.sub(r"(?<=\d),(?=\d)", ".", hay)
+    hay = re.sub(r"(?<=\d)h(?=\d{2})", ":", hay)
+    missing = []
+    for fig in figures[:24]:
+        nums = _numbers(fig)
+        ok = nums and all(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d]|\.\d)", hay) for n in nums)
+        if not ok:
+            missing.append(fig)
+    checked = min(len(figures), 24)
+    return {"checked": checked, "found": checked - len(missing), "missing": missing[:5]}
+
+
+def reading_outputs(parts: list) -> list[str]:
+    """What the reading tools of these parts brought back (whole, not cut)."""
+    out = []
+    for p in parts or []:
+        if p.get("type") == "tool" and READING_TOOLS.search(str(p.get("tool") or "")):
+            o = (p.get("state") or {}).get("output")
+            if isinstance(o, str) and o.strip():
+                out.append(o)
+    return out
 
 
 def flow(text: str, parts: list) -> tuple[str, list[dict]]:
@@ -832,4 +908,4 @@ def save_upload(name: str, data_b64: str, mime: str = "") -> dict:
 INTERRUPTED: set[str] = set()
 
 
-__all__ = ['QUICK_AGENT', 'general_prompt', 'GENERAL_PROMPT_FILE', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']
+__all__ = ['QUICK_AGENT', 'check_figures', 'reading_outputs', 'general_prompt', 'GENERAL_PROMPT_FILE', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']

@@ -4,7 +4,7 @@
    /api/* (the agent's live state).
 */
 
-const CACHE = "mav-shell-v48";
+const CACHE = "mav-shell-v50";
 const SHELL = [
   "./",
   "./index.html",
@@ -24,6 +24,7 @@ const SHELL = [
   "./assets/js/ideas.js",
   "./assets/js/desk.js",
   "./assets/js/pebble.js",
+  "./assets/js/projects.js",
   "./assets/js/app.js",
   "./assets/fonts/fraunces.woff2",
   "./assets/fonts/instrument-sans-400.woff2",
@@ -56,7 +57,7 @@ self.addEventListener("activate", (e) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)),
+          keys.filter((k) => k !== CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k)),
         ),
       )
       .then(() => self.clients.claim()),
@@ -68,8 +69,35 @@ self.addEventListener("message", (e) => {
   if (e.data === "skip-waiting") self.skipWaiting();
 });
 
+/* Shared to Mav from the phone's share sheet (manifest share_target): the
+   text and link go to the message box, the files wait in a cache the app
+   reads once it is open (then attaches them). */
+const SHARE_CACHE = "mav-share";
+async function takeShare(request) {
+  const form = await request.formData();
+  const text = [form.get("title"), form.get("text"), form.get("url")]
+    .map((v) => (typeof v === "string" ? v.trim() : ""))
+    .filter((v, i, all) => v && all.indexOf(v) === i)
+    .join("\n");
+  const files = form.getAll("files").filter((f) => f && typeof f !== "string" && f.size);
+  const cache = await caches.open(SHARE_CACHE);
+  for (const k of await cache.keys()) await cache.delete(k);
+  await Promise.all(
+    files.slice(0, 8).map((f, i) =>
+      cache.put(`./shared/${i}`, new Response(f, { headers: { "Content-Type": f.type || "application/octet-stream", "X-Name": encodeURIComponent(f.name || `file-${i}`) } })),
+    ),
+  );
+  const q = new URLSearchParams({ share: files.length ? "files" : "text" });
+  if (text) q.set("text", text.slice(0, 6000));
+  return Response.redirect(`./?${q.toString()}`, 303);
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
+  if (req.method === "POST" && new URL(req.url).pathname.endsWith("/share-target")) {
+    e.respondWith(takeShare(req).catch(() => Response.redirect("./?share=failed", 303)));
+    return;
+  }
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);

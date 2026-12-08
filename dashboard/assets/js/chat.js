@@ -197,8 +197,9 @@ function renderThread() {
     setEmpty(true);
     const name = (state.status && state.status.user_name) || "";
     const today = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+    const proj = typeof projectOf === "function" ? projectOf(state.project) : null;
     messagesEl.innerHTML = `<div class="welcome">
-      <p class="welcome-date">${esc(today)}</p>
+      <p class="welcome-date">${esc(today)}${proj ? ` · <span class="welcome-project">in ${esc(proj.name)}</span>` : ""}</p>
       <h1>${esc(greet())}${name ? ", " + esc(name) : ""}.</h1>
     </div>`;
     refreshInbox();
@@ -304,6 +305,7 @@ function appendMessage(
         <div class="bubble"></div>
         ${m.recalled ? `<div class="recall-note">${I("brain")} Used ${m.recalled} thing${m.recalled > 1 ? "s" : ""} from memory</div>` : ""}
         ${m.interrupted ? `<div class="recall-note interrupted-note">${I("square")} Stopped by you — the rest was kept.</div>` : ""}
+        ${figureCheckHtml(m.check)}
         <div class="msg-actions">
           <button class="icon-btn" data-act="copy" title="Copy">${I("copy")}</button>
           <button class="icon-btn" data-act="download" title="Download as Markdown">${I("download")}</button>
@@ -322,6 +324,16 @@ function appendMessage(
   t.appendChild(el);
   if (scroll) scrollToBottom();
   return el;
+}
+
+/* The figures of an answer, looked up in the pages it read (server side,
+   no model): all found, or which ones were not. */
+function figureCheckHtml(c) {
+  if (!c || !c.checked) return "";
+  if (!c.missing || !c.missing.length)
+    return `<div class="recall-note fig-check is-ok" title="Each price, date, time or percentage of this answer is in a page Mav read for it.">${I("check")} ${c.checked} figure${c.checked > 1 ? "s" : ""} found in the pages read</div>`;
+  const miss = c.missing.map((x) => `<code>${esc(x)}</code>`).join(", ");
+  return `<div class="recall-note fig-check is-warn" title="Not in the pages Mav read for this answer: check them before relying on them.">${I("eye")} Not found in the pages read: ${miss}${c.missing.length < c.checked ? ` (${c.found} of ${c.checked} found)` : ""}</div>`;
 }
 
 function appendDivider(html, agent, scroll = true) {
@@ -374,11 +386,21 @@ messagesEl.addEventListener("click", async (e) => {
     }
     return;
   }
+  // A follow-up: sent as if typed, so the intent bar reads it too ("Make it a
+  // weekly routine" opens the routine form).
+  const chip = e.target.closest(".next-chip");
+  if (chip) {
+    if (isStreaming(state.chat.id)) return;
+    chatInput.value = chip.dataset.next;
+    chatInput.dispatchEvent(new Event("input"));
+    $("#chatForm").requestSubmit();
+    return;
+  }
   const act = e.target.closest("[data-act]");
   if (act) {
     const msg = act.closest(".msg")._msg;
     if (act.dataset.act === "copy") {
-      await copyText(msg.text);
+      await copyText(withoutNext(msg.text));
       toast("Copied.");
     } else if (act.dataset.act === "download") {
       downloadMessage(msg);
@@ -388,7 +410,7 @@ messagesEl.addEventListener("click", async (e) => {
       editMessage(msg);
     } else if (act.dataset.act === "fork") {
       forkChat(msg);
-    } else if (act.dataset.act === "speak") speak(msg.text, true);
+    } else if (act.dataset.act === "speak") speak(withoutNext(msg.text), true);
     return;
   }
   const img = e.target.closest("img.md-img");
@@ -548,7 +570,7 @@ function safeFileName(s) {
   );
 }
 function downloadMessage(msg) {
-  const text = msg && msg.text ? msg.text : "";
+  const text = msg && msg.text ? withoutNext(msg.text) : "";
   if (!text) return;
   const stamp = new Date((msg && msg.ts) || Date.now())
     .toISOString()
