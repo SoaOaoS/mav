@@ -26,6 +26,8 @@ Vous écrivez une phrase ; Mav en devine la **forme** et l'affiche avant d'agir.
 
 Chaque réponse commence par **redire simplement ce que vous demandez** avant de chercher quoi que ce soit : vous voyez tout de suite s'il a compris.
 
+Et vous pouvez lui **parler** : le bouton d'ondes ouvre une [conversation à voix haute](voix.md), où un grand Mav animé vous écoute et vous répond avec sa voix.
+
 ## Le sommaire
 
 :::contents

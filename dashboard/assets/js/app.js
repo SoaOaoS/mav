@@ -909,8 +909,11 @@ async function takeIncoming() {
   const q = new URLSearchParams(location.search);
   const share = q.get("share");
   const want = q.get("intent");
-  if (!share && !want) return;
+  const voice = q.get("voice");
+  if (!share && !want && !voice) return;
   history.replaceState(null, "", location.pathname + location.hash);
+  // The "Talk to Mav" shortcut: the voice screen, waiting for a tap.
+  if (voice && typeof openVoice === "function") return openVoice({ tap: false });
   if (share === "failed") return toast("That could not be shared with Mav.", { error: true });
   if (state.chat.id) newChat();
   const box = $("#chatInput");

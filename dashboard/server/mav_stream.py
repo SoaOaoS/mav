@@ -33,9 +33,11 @@ class Run:
     """One in-flight (or just-finished) answer, observable by any subscriber."""
 
     def __init__(self, sid: str, prompt: str, agent: str, files: list, *,
-                 raw_session: bool = False, with_memory: bool = False, context: str = ""):
+                 raw_session: bool = False, with_memory: bool = False, context: str = "",
+                 voice: bool = False):
         self.sid = sid or ""
         self.context = context
+        self.voice = voice
         self.prompt = prompt
         self.agent = agent
         self.files = files or []
@@ -105,7 +107,7 @@ class Run:
             for chunk in stream_answer(
                 self.prompt, self.sid, self.agent, self.files,
                 raw_session=self.raw_session, with_memory=self.with_memory,
-                context=self.context,
+                context=self.context, voice=self.voice,
             ):
                 event, data = _parse_sse(chunk)
                 if event:
@@ -180,11 +182,12 @@ def _run_cleanup() -> None:
 
 def start_run(prompt: str, sid: str, agent: str = "", files: list | None = None, *,
               raw_session: bool = False, with_memory: bool = False,
-              context: str = "") -> Run:
-    """Start (or restart) the answer for a session and return its Run."""
+              context: str = "", voice: bool = False) -> Run:
+    """Start (or restart) the answer for a session and return its Run.
+    `voice`: the person talks out loud, and the answer is read to them."""
     _run_cleanup()
     run = Run(sid, prompt, agent, files or [], raw_session=raw_session,
-              with_memory=with_memory, context=context)
+              with_memory=with_memory, context=context, voice=voice)
     with _runs_lock:
         RUNS[sid] = run
     run.start()
@@ -553,6 +556,7 @@ def stream_answer(
     with_memory: bool = False,
     context: str = "",
     *,
+    voice: bool = False,
     _fallback: str = "",
 ):
     """SSE answer, collected server-side: reliable and reasoning-free.
@@ -593,7 +597,9 @@ def stream_answer(
     # back, in plain words, what is asked, then works (prompt_general.md).
     if not raw_session:
         # And, in a project's chat, what the project should keep in mind.
-        system = "\n\n".join(x for x in (mav_chat.general_prompt(), mav_projects.context_for(sid)) if x)
+        # Talking out loud: how to say it, so it can be heard (prompt_voice.md).
+        system = "\n\n".join(x for x in (mav_chat.general_prompt(), mav_chat.voice_prompt() if voice else "",
+                                          mav_projects.context_for(sid)) if x)
         if system:
             body["system"] = system
 
@@ -915,7 +921,7 @@ def stream_answer(
                         pass
                 ENGINE_EVENTS.unwatch(sid)
                 yield from stream_answer(prompt, sid, agent, files, raw_session, with_memory, context,
-                                         _fallback=fallback)
+                                         voice=voice, _fallback=fallback)
                 return
             yield sse("error", {"message": str(engine_error), "session": sid})
             return

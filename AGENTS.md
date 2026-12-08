@@ -38,7 +38,8 @@ dashboard/
   index.html              the whole app shell (ids are contracts, see below)
   assets/js/*.js          classic scripts, one global scope, loaded in order
                           (util.js: apiFetch + net, the only way to call the API;
-                          pebble.js: the little Mav of a new chat)
+                          pebble.js: the little Mav of a new chat;
+                          voice.js: talking with Mav out loud, the big Mav)
   assets/css/style.css    the only style sheet (tokens and bundled fonts at the top)
   assets/fonts/           the three typefaces (OFL), never a font CDN
   server/mav_api.py       HTTP entry point and routes (a facade over the modules)
@@ -48,6 +49,10 @@ dashboard/
   server/mav_chat.py      sessions, titles, facts, revert/fork/compact, export
   server/prompt_general.md  the general prompt sent with every chat message
                           (say back the request in plain words, then the tools)
+  server/prompt_voice.md  added to it when the person talks out loud
+  server/mav_voice.py     who speaks (browser, Piper, a voice server), and listens
+  server/mav_piper.py     Piper on this computer: finding, installing, voices
+  server/piper_worker.py  run with Piper's own Python; keeps the voice loaded
   server/mav_router.py    fast vs main model per message (pure rules)
   server/mav_routines.py  routines, briefing, onboarding, actions, watch
   server/mav_store.py     memory, drafts, mail, usage, channels, calendars, backups

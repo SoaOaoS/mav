@@ -69,6 +69,17 @@
       ]
     },
     {
+      "name": "Talk to Mav",
+      "short_name": "Talk",
+      "url": "./?src=shortcut&voice=1#",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Remember something",
       "short_name": "Remember",
       "url": "./?src=shortcut&intent=remember",

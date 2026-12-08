@@ -75,6 +75,10 @@ exactly one module:
 | `mav_stream.py` | the engine's event stream, the run registry, the streamed answer |
 | `mav_media.py` | media archive, assets and downloads, charts, Web Push |
 | `mav_router.py` | which model answers each message (fast or main), by readable rules |
+| `mav_voice.py` | talking out loud: who speaks (browser, Piper, a voice server) and who listens |
+| `mav_piper.py` | Piper on this computer: finding it, installing it, the voice list and downloads, the worker |
+| `piper_worker.py` | run with Piper's own Python (not Mav's): keeps voices loaded, answers with WAV |
+| `mav_projects.py` | projects: chats grouped by topic, with a context sent with each message |
 | `mav_fs.py` | atomic writes and the cross-process lock for `opencode.json` |
 | `mav_auth.py`, `mav_backup.py`, `mav_mail.py`, `mav_provider.py` | sign-in, backup/restore, mail, model providers |
 
@@ -125,7 +129,7 @@ demo, PWA). No bundler.
 | GET/POST | `/api/auth/state` · `setup` · `login` · `logout` · `password` | sign-in (login takes an optional `name`) |
 | GET/POST | `/api/family` · `family/add` · `rename` · `password` · `remove` | family accounts (owner only) |
 | GET      | `/api/status`                                                                        | assistant health, model, counters                                                |
-| POST     | `/api/run/start` `{session, prompt, agent, files}`                                    | start an answer (the web app's way: the message in the body); read it from `/api/stream?session=&from=0` |
+| POST     | `/api/run/start` `{session, prompt, agent, files, voice}`                             | start an answer (the web app's way: the message in the body); read it from `/api/stream?session=&from=0` |
 | GET      | `/api/stream?prompt=&session=&agent=`                                                | **SSE** answer (`start`, `delta`, `reset`, `tool`, `done`, `error`); `&from=N` resumes |
 | GET      | `/api/sessions`, `/api/session?id=`                                                  | chats, one chat's messages (one per turn; `running` = answer in progress) |
 | POST     | `/api/session/new` · `rename` · `delete` · `abort` · `summary` · `agent` · `pin`     | chat actions                                                                     |
@@ -136,6 +140,7 @@ demo, PWA). No bundler.
 | GET      | `/api/models`                                                                        | models of the configured provider, for a chat's own model                        |
 | GET/POST | `/api/config/websearch` (`{enabled}`)                                                | built-in web search (opencode's websearch tool through Exa, off by default)     |
 | GET/POST | `/api/config/routing` (`{mode: auto|off}`)                                           | pick the model for each message (needs a background model)                      |
+| GET/POST | `/api/voice` · `/api/voice/save` (owner) · POST `/api/voice/speech` (`{text}` → audio) · `/api/voice/transcribe` (`{audio, mime, lang}`) | talking with Mav: the optional voice server (OpenAI audio API) |
 | GET      | `/api/metrics`                                                                       | Prometheus text: engine and database up, running answers, routines, cost         |
 | GET      | `/api/agents`                                                                        | helpers with descriptions, and the default                                       |
 | GET/POST | `/api/jobs`, `/api/job/save` · `delete` · `toggle` · `run`                           | routines                                                                         |

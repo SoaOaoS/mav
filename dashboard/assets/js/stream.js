@@ -361,7 +361,7 @@ async function send(raw, opts = {}) {
   const agent = currentAgent();
   const routineDraft = detectRoutine(text);
 
-  if (!LIVE) return demoReply(text, routineDraft);
+  if (!LIVE) return demoReply(text, routineDraft, opts.voice);
 
   // A brand-new chat: create it first so it is ours (with its helper) before
   // the first word arrives.
@@ -381,6 +381,7 @@ async function send(raw, opts = {}) {
       updateChatActions();
     } catch (e) {
       settle();
+      if (opts.voice) voiceHeard({ voice: opts.voice }, "error", { message: `Not sent: ${unsentReason(e)}` });
       // Nothing is lost: the message stays, with "Send again".
       return markUnsent(userMsg, userEl, e, { text, files });
     }
@@ -402,6 +403,7 @@ async function send(raw, opts = {}) {
     error: null,
     userMsg,
     userEl,
+    voice: opts.voice || 0, // said out loud: the voice screen follows it
   };
   streams.set(sid, st);
 
@@ -410,6 +412,7 @@ async function send(raw, opts = {}) {
   const start = { session: sid, prompt: text || "(see the attached files)", agent };
   if (files.length)
     start.files = files.map((f) => ({ url: f.url, mime: f.mime, filename: f.filename }));
+  if (st.voice) start.voice = true; // written to be heard
 
   showWaiting(st);
   attachStream(st, start, { wasNew, prompt: text, routineDraft, retry: { text, files } });
@@ -638,6 +641,7 @@ function applyEvent(st, ev, d) {
     st.error = d.message || "Something went wrong.";
     st.done = true;
   }
+  if (st.voice) voiceHeard(st, ev, d);
 }
 
 /* Consume an SSE response into `st` until it ends (or the tab leaves). */
@@ -747,6 +751,7 @@ async function attachStream(st, start, opts = {}) {
    the queue and the running answer is shown. */
 function failStart(st, err, start, opts = {}) {
   st.done = true;
+  if (st.voice && !(err && err.status === 409)) voiceHeard(st, "error", { message: (err && err.message) || "The answer could not start." });
   clearInterval(st.tick);
   if (st.raf) cancelAnimationFrame(st.raf);
   st.raf = 0;
@@ -915,6 +920,7 @@ async function reloadThread(sid) {
 async function finalizeStream(st, opts = {}) {
   const { wasNew = false, prompt = "", routineDraft = null } = opts;
   st.done = true;
+  if (st.voice) voiceHeard(st, st.error && !st.reply.text ? "error" : "settled", { message: st.error });
   if (st.raf) cancelAnimationFrame(st.raf);
   clearInterval(st.tick);
   st.raf = 0;
@@ -945,7 +951,7 @@ async function finalizeStream(st, opts = {}) {
         st.replyEl.classList.add("is-arriving");
         pebble.landing = st.replyEl;
       }
-      if (S.speak) speak(reply.text);
+      if (S.speak && !st.voice) speak(reply.text);
       if (routineDraft) offerRoutine(routineDraft);
     }
   }
@@ -1059,11 +1065,14 @@ function watchForTitle(sid) {
   setTimeout(tick, 2000);
 }
 
-function demoReply(text, draft) {
+function demoReply(text, draft, voice = 0) {
   const a = currentAgent();
   const ans = demoAnswerFor(text);
   const start = Date.now();
   const reply = { role: "mav", agent: a, ts: start, text: "", tools: [] };
+  // Said out loud (the voice screen), as a real answer would be.
+  const vst = { voice, reply };
+  const heard = (ev, d) => voice && voiceHeard(vst, ev, d);
   setStreaming(true);
   const el = appendMessage(reply, { last: true, meta: true, streaming: true });
   if (typeof pebbleLand === "function") pebbleLand(el);
@@ -1076,12 +1085,14 @@ function demoReply(text, draft) {
     setTimeout(() => {
       reply.text = recap;
       renderFlow(host, reply.text, reply.tools);
+      heard("delta");
     }, 250);
   const at = recap.length;
   steps.forEach((t, i) => {
     setTimeout(() => {
       reply.tools.push({ ...t, at, status: "running", end: undefined, output: "" });
       renderFlow(host, reply.text, reply.tools);
+      heard("tool", { ...t, status: "running" });
     }, lead + 250 + i * 500);
     setTimeout(() => {
       reply.tools[i] = { ...t, at };
@@ -1095,8 +1106,10 @@ function demoReply(text, draft) {
     n = Math.min(words.length, n + 6);
     reply.text = words.slice(0, n).join("");
     renderFlow(host, reply.text, reply.tools);
+    heard("delta");
     if (nearBottom()) scrollToBottom(true);
     if (n < words.length) return setTimeout(tick, 30);
+    heard("done", { text: reply.text });
     hydrateCharts(el);
     el.classList.remove("is-streaming");
     state.chat.messages.push(reply);

@@ -33,16 +33,23 @@ function startDictation(btn, sel) {
 $("#chatMic").addEventListener("click", () =>
   startDictation($("#chatMic"), "#chatInput"),
 );
+/* Read an answer aloud, with the voice chosen for talking with Mav
+   (voice.js), a sentence per utterance (long ones get cut by some browsers). */
 function speak(text, force = false) {
   if (!text || !("speechSynthesis" in window) || (!S.speak && !force)) return;
-  const plain = text
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/[*_`#>|]/g, "")
-    .slice(0, 900);
-  const u = new SpeechSynthesisUtterance(plain);
-  u.lang = navigator.language || "en-US";
+  const plain = spokenText(text).slice(0, 4000);
+  const v = chooseVoice();
   speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  (plain.match(/[^.!?…]+(?:[.!?…]+|$)\s*/g) || [plain]).forEach((part) => {
+    if (!part.trim()) return;
+    const u = new SpeechSynthesisUtterance(part.trim());
+    if (v) {
+      u.voice = v;
+      u.lang = v.lang;
+    } else u.lang = navigator.language || "en-US";
+    u.rate = voicePref.rate;
+    speechSynthesis.speak(u);
+  });
 }
 function setSwitch(el, on) {
   el.setAttribute("aria-checked", on ? "true" : "false");

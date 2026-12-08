@@ -89,6 +89,10 @@ def reply_for(body: dict) -> str:
     memory = any("<memory>" in t for t in texts)
     briefing = any("<daily-briefing>" in t for t in texts)
     agent = body.get("agent") or "default"
+    if "This is a spoken conversation" in str(body.get("system") or ""):
+        # Asked for out loud (the app's voice mode): plain sentences.
+        return (f"You asked me: {prompt[:120].strip().rstrip('?.! ')}. I'll keep it short, since you're listening. "
+                "Here is the spoken answer, in two more sentences. That's all for now.")
     return (
         f"**{agent}** here. You said: _{prompt[:200]}_\n\n"
         "- point one\n- point two\n\n```python\nprint('hello')\n```"
