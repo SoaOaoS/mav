@@ -400,8 +400,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/projects":
                 return self._send(200, mav_projects.list_projects())
             if path == "/api/voice":
-                # The owner sets the voice server up; everyone may use it.
-                return self._send(200, mav_voice.get_settings() if mav_core.is_owner() else mav_voice.status())
+                # The owner sets Mav's voice up; everyone may use it.
+                st = mav_voice.status(str(p.get("warm") or ""))
+                return self._send(200, {**mav_voice.get_settings(), "status": st} if mav_core.is_owner() else st)
+            if path == "/api/voice/piper":
+                return self._send(200, mav_voice.piper_state())
             if path == "/api/health":
                 return self._send(200, {"ok": True, "ts": int(time.time())})
             if path == "/api/briefing":
@@ -763,10 +766,20 @@ class Handler(BaseHTTPRequestHandler):
                 res = mav_voice.save_settings(payload)
                 return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/voice/speech":
-                res = mav_voice.speech(str(payload.get("text") or ""))
+                res = mav_voice.speech(str(payload.get("text") or ""), str(payload.get("lang") or ""),
+                                       payload.get("rate") or 1.0)
                 if isinstance(res, dict):
                     return self._send(400, {"ok": False, **res})
                 return self._send(200, res[0], ctype=res[1])
+            if path == "/api/voice/piper/install":
+                return self._send(200, mav_voice.piper_install())
+            if path in ("/api/voice/piper/download", "/api/voice/piper/remove"):
+                fn = mav_voice.piper_download if path.endswith("download") else mav_voice.piper_remove
+                res = fn(str(payload.get("key") or ""))
+                return self._send(200 if res.get("ok") else 400, res)
+            if path == "/api/voice/piper/use":
+                res = mav_voice.piper_use(payload)
+                return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/voice/transcribe":
                 try:
                     audio = base64.b64decode(str(payload.get("audio") or ""), validate=True)

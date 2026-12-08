@@ -4,7 +4,7 @@
    /api/* (the agent's live state).
 */
 
-const CACHE = "mav-shell-v51";
+const CACHE = "mav-shell-v52";
 const SHELL = [
   "./",
   "./index.html",

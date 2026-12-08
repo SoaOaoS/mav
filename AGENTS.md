@@ -50,7 +50,9 @@ dashboard/
   server/prompt_general.md  the general prompt sent with every chat message
                           (say back the request in plain words, then the tools)
   server/prompt_voice.md  added to it when the person talks out loud
-  server/mav_voice.py     the optional voice server (OpenAI audio API)
+  server/mav_voice.py     who speaks (browser, Piper, a voice server), and listens
+  server/mav_piper.py     Piper on this computer: finding, installing, voices
+  server/piper_worker.py  run with Piper's own Python; keeps the voice loaded
   server/mav_router.py    fast vs main model per message (pure rules)
   server/mav_routines.py  routines, briefing, onboarding, actions, watch
   server/mav_store.py     memory, drafts, mail, usage, channels, calendars, backups

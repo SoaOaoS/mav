@@ -75,7 +75,9 @@ exactly one module:
 | `mav_stream.py` | the engine's event stream, the run registry, the streamed answer |
 | `mav_media.py` | media archive, assets and downloads, charts, Web Push |
 | `mav_router.py` | which model answers each message (fast or main), by readable rules |
-| `mav_voice.py` | talking out loud: speech and transcription through an optional voice server |
+| `mav_voice.py` | talking out loud: who speaks (browser, Piper, a voice server) and who listens |
+| `mav_piper.py` | Piper on this computer: finding it, installing it, the voice list and downloads, the worker |
+| `piper_worker.py` | run with Piper's own Python (not Mav's): keeps voices loaded, answers with WAV |
 | `mav_projects.py` | projects: chats grouped by topic, with a context sent with each message |
 | `mav_fs.py` | atomic writes and the cross-process lock for `opencode.json` |
 | `mav_auth.py`, `mav_backup.py`, `mav_mail.py`, `mav_provider.py` | sign-in, backup/restore, mail, model providers |

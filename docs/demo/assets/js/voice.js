@@ -35,7 +35,7 @@ const VOICE = {
   said: 0, // how much of it was handed to the voice
   done: true, // the answer is complete
   noSpeech: 0,
-  server: { speaks: false, listens: false, voice: "" },
+  server: { speaks: false, listens: false, voice: "", engine: "", langs: null },
   serverVoiceDown: false,
   serverEarsDown: false,
   greeted: false,
@@ -141,8 +141,14 @@ function chooseVoice() {
   }
   return bs > -500 ? best : null;
 }
+/* The server speaks this language: always for a voice server, for Piper
+   when a voice of it is downloaded (else the browser's voice says it). */
+function serverSpeaksHere() {
+  const langs = VOICE.server.langs;
+  return VOICE.server.speaks && (!langs || langs.includes(voiceLang().split("-")[0].toLowerCase()));
+}
 function useServerVoice() {
-  return LIVE && VOICE.server.speaks && !VOICE.serverVoiceDown && voicePref.voice !== "browser" &&
+  return LIVE && serverSpeaksHere() && !VOICE.serverVoiceDown && voicePref.voice !== "browser" &&
     (voicePref.voice === "server" || !voicePref.voice || !browserVoices().some((v) => v.voiceURI === voicePref.voice));
 }
 function useServerEars() {
@@ -302,12 +308,12 @@ function voiceAudio() {
   }
   return VOICE.ctx;
 }
-async function fetchSpeech(text) {
+async function fetchSpeech(text, lang = voiceLang()) {
   try {
     const r = await fetch("/api/voice/speech", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, lang, rate: voicePref.rate }),
       cache: "no-store",
     });
     if (!r.ok) {
@@ -761,8 +767,9 @@ async function openVoice({ tap = true } = {}) {
   // Does the server speak, or listen? Asked before the first word.
   if (LIVE) {
     try {
-      const s = await api.get("voice", { retries: 0, timeout: 4000 });
-      VOICE.server = { speaks: !!s.speaks, listens: !!s.listens, voice: s.voice || "" };
+      // ?warm: Piper loads the voice now, while Mav says hello.
+      const s = await api.get(`voice?warm=${encodeURIComponent(voiceLang())}`, { retries: 0, timeout: 4000 });
+      VOICE.server = serverVoiceFrom(s.status || s);
     } catch (_) {}
   }
   if (!tap || !VOICE.open) return;
@@ -909,25 +916,57 @@ function renderVoicePanel() {
     .sort((a, b) => voiceScore(b, voiceLang()) - voiceScore(a, voiceLang()));
   const auto = chooseVoice();
   const opts = [];
-  if (VOICE.server.speaks)
-    opts.push(`<option value="server">Mav's voice (${esc(VOICE.server.voice || "voice server")})</option>`);
-  opts.push(`<option value="">Automatic${auto && !VOICE.server.speaks ? `: ${esc(auto.name)}` : ""}</option>`);
+  const server = serverSpeaksHere();
+  if (server)
+    opts.push(`<option value="server">Mav's voice (${esc(VOICE.server.voice || "voice server")}${VOICE.server.engine === "piper" ? ", Piper" : ""})</option>`);
+  opts.push(`<option value="">Automatic${auto && !server ? `: ${esc(auto.name)}` : ""}</option>`);
   all.forEach((v) => {
     const g = voiceGender(v);
     opts.push(`<option value="${esc(v.voiceURI)}">${esc(v.name)}${g ? ` · ${g === "man" ? "man's voice" : "woman's voice"}` : ""}</option>`);
   });
-  if (VOICE.server.speaks) opts.push(`<option value="browser">This browser's voice, automatic</option>`);
+  if (server) opts.push(`<option value="browser">This browser's voice, automatic</option>`);
   sel.innerHTML = opts.join("");
   sel.value = voicePref.voice;
   if (sel.value !== voicePref.voice) sel.value = "";
   $("#voiceRate").value = String(voicePref.rate);
   $("#voiceRateOut").textContent = `${voicePref.rate.toFixed(2)}×`;
   setSwitch($("#voiceHandsSwitch"), voicePref.hands);
-  $("#voiceNone").hidden = !!(all.length || VOICE.server.speaks);
+  $("#voiceNone").hidden = !!(all.length || server);
 }
 
-/* ---------------------------------------------------------- Settings → Voice server (the owner's) */
-const voiceServer = { presets: {}, keySet: false };
+/* ---------------------------------------------------------- Settings → Mav's voice (the owner's) */
+const voiceServer = {
+  presets: {},
+  keySet: false,
+  engine: "browser", // what is saved: who speaks
+  view: "browser", // the panel shown
+  piper: null, // GET voice/piper
+  lang: "", // the language whose Piper voices are listed
+  all: false, // every voice of it, not only the suggested ones
+  poll: 0,
+  sig: undefined, // what was installed at the last look
+};
+// "Hear it" in each language Piper speaks well.
+const VOICE_SAMPLE = {
+  fr: "Bonjour, je suis Mav. Voilà ma voix.",
+  en: "Hi, I'm Mav. This is how I sound.",
+  es: "Hola, soy Mav. Así suena mi voz.",
+  de: "Hallo, ich bin Mav. So klingt meine Stimme.",
+  it: "Ciao, sono Mav. Questa è la mia voce.",
+  pt: "Olá, eu sou o Mav. Esta é a minha voz.",
+  nl: "Hallo, ik ben Mav. Zo klinkt mijn stem.",
+};
+/* What the app keeps of GET /api/voice: who speaks, in which languages. */
+function serverVoiceFrom(st) {
+  const fam = voiceLang().split("-")[0].toLowerCase();
+  return {
+    speaks: !!st.speaks,
+    listens: !!st.listens,
+    engine: st.engine || "",
+    langs: Array.isArray(st.langs) ? st.langs : null,
+    voice: (st.voices && st.voices[fam]) || st.voice || "",
+  };
+}
 async function loadVoiceServer() {
   if (!LIVE) return;
   let v;
@@ -939,6 +978,8 @@ async function loadVoiceServer() {
   if (!v.presets) return; // a member: the owner sets it up
   voiceServer.presets = v.presets;
   voiceServer.keySet = !!v.has_key;
+  voiceServer.engine = v.engine || "browser";
+  voiceServer.view = voiceServer.engine;
   $("#voiceServerRow").hidden = false;
   $("#voiceBase").value = v.base_url || "";
   $("#voiceModel").value = v.speech_model || "";
@@ -948,11 +989,68 @@ async function loadVoiceServer() {
   $("#voiceKey").placeholder = v.has_key ? "Saved (leave empty to keep it)"
     : v.uses_provider_key ? "Uses your OpenAI key" : "Key, if the server needs one";
   voiceNamesFor(v.base_url);
-  VOICE.server = { speaks: !!v.speaks, listens: !!v.listens, voice: v.voice || "" };
-  $("#voiceServerText").textContent = v.speaks || v.listens
-    ? `On: ${[v.speaks && `Mav speaks with “${v.voice}”`, v.listens && "it understands every browser"].filter(Boolean).join(", and ")}.`
-    : "Optional: a better voice than the browser's, a mouth that follows it, and speech recognition in every browser. OpenAI, or a server on this machine (Kokoro, Piper, Speaches). Empty: the browser's voice.";
+  voiceServer.server = v;
+  VOICE.server = serverVoiceFrom(v.status || v);
+  showVoiceEngine();
 }
+function showVoiceEngine() {
+  const view = voiceServer.view;
+  $$("#voiceEngine [data-voice-engine]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.voiceEngine === view)));
+  $("#piperPanel").hidden = view !== "piper";
+  $("#voiceServerPanel").hidden = view !== "server";
+  voiceEngineText();
+  if (view === "piper") loadPiper();
+  else clearTimeout(voiceServer.poll);
+}
+function voiceEngineText() {
+  const v = voiceServer.server || {};
+  const out = $("#voiceServerText");
+  if (voiceServer.view === "browser") {
+    out.textContent = "Mav speaks with this browser's voice: a man's voice when the device has one. "
+      + "Each device picks its own, in the talk screen.";
+  } else if (voiceServer.view === "piper") {
+    const p = v.piper || {};
+    const said = Object.entries(p.voices || {}).map(([f, n]) => `${n} in ${voiceLangName(f)}`);
+    out.textContent = voiceServer.engine === "piper" && p.ready && said.length
+      ? `Piper speaks on this computer, offline: ${said.join(", ")}.`
+      : "A natural voice made on this computer: offline, free, quick even on a Raspberry Pi. Install Piper, then download a voice.";
+  } else {
+    out.textContent = v.speaks && voiceServer.engine === "server" || v.listens
+      ? `On: ${[voiceServer.engine === "server" && v.speaks && `Mav speaks with “${v.voice}”`,
+        v.listens && "it understands every browser"].filter(Boolean).join(", and ")}.`
+      : "OpenAI, or a server on this machine (Kokoro, Speaches). A transcription model also lets every browser be understood, whoever speaks.";
+  }
+}
+function voiceLangName(fam) {
+  const p = voiceServer.piper;
+  const name = (p && p.languages && p.languages[fam]) || fam;
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(fam) || name;
+  } catch (_) {
+    return name;
+  }
+}
+async function setVoiceEngine(engine) {
+  if (!needLive()) return;
+  voiceServer.view = engine;
+  showVoiceEngine();
+  // A voice server needs its settings first: Save chooses it.
+  if (engine === "server" && !(voiceServer.server && voiceServer.server.base_url && voiceServer.server.speech_model)) return;
+  try {
+    const r = await api.post("voice/save", { engine });
+    voiceServer.engine = r.engine;
+    voiceServer.server = r;
+    VOICE.server = serverVoiceFrom(r.status || (await api.get("voice")).status || r);
+    voiceEngineText();
+  } catch (e) {
+    toast(e.message, { error: true });
+  }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-voice-engine]");
+  if (b) setVoiceEngine(b.dataset.voiceEngine);
+});
 function voiceNamesFor(base) {
   const p = Object.values(voiceServer.presets).find((x) => x.base_url === base) || voiceServer.presets.openai;
   $("#voiceNames").innerHTML = ((p && p.voices) || []).map((n) => `<option value="${esc(n)}"></option>`).join("");
@@ -974,11 +1072,17 @@ async function saveVoiceServer() {
     voice: $("#voiceName").value.trim(),
     transcribe_model: $("#voiceEars").value.trim(),
   };
+  // A voice model: the server speaks. Only a transcription model: who
+  // speaks stays as it was (Piper can speak while the server listens).
+  body.engine = body.base_url && body.speech_model ? "server"
+    : voiceServer.engine === "server" ? "browser" : voiceServer.engine;
   const key = $("#voiceKey").value.trim();
   if (key) body.api_key = key;
   if (!body.base_url) body.api_key = ""; // no server: no key kept for it
   const r = await api.post("voice/save", body);
-  toast(r.speaks || r.listens ? "Voice server saved." : "No voice server: Mav uses the browser's voice.");
+  toast(r.engine === "server" && r.speaks ? "Voice server saved."
+    : r.listens ? "Saved: the server writes down what you say."
+    : "No voice server: Mav uses the browser's voice.");
   loadVoiceServer();
   return r;
 }
@@ -994,7 +1098,8 @@ $("#voiceServerTest").addEventListener("click", async () => {
   if (!needLive()) return;
   try {
     const r = await saveVoiceServer();
-    if (!r.speaks) return toast("Give a voice model and a voice first.");
+    if (!r.speaks || r.engine !== "server") return toast("Give a voice model and a voice first.");
+    VOICE.serverVoiceDown = false;
     const audio = await fetchSpeech(voiceWords("test"));
     if (!audio) return;
     VOICE.serverVoiceDown = false;
@@ -1002,6 +1107,213 @@ $("#voiceServerTest").addEventListener("click", async () => {
   } catch (e) {
     toast(e.message, { error: true });
   }
+});
+
+/* ---------------------------------------------------------- Settings → Piper */
+async function loadPiper() {
+  clearTimeout(voiceServer.poll);
+  let st;
+  try {
+    st = await api.get("voice/piper", { retries: 0, timeout: 15000 });
+  } catch (e) {
+    $("#piperRun").dataset.state = "err";
+    $("#piperRunTitle").textContent = "Piper's state could not be read.";
+    $("#piperRunText").textContent = e.message || "";
+    return;
+  }
+  voiceServer.piper = st;
+  renderPiper();
+  const busy = st.install.state === "running" || st.catalog_loading ||
+    Object.values(st.downloads || {}).some((d) => d.state === "running");
+  // A voice arrived or left, or Piper did: who speaks may have changed.
+  const sig = `${(st.runtime || {}).kind}|${(st.installed || []).map((v) => v.key).join()}|${JSON.stringify(st.keys || {})}`;
+  if (voiceServer.sig !== undefined && sig !== voiceServer.sig) refreshVoiceStatus();
+  voiceServer.sig = sig;
+  const shown = !$("#piperPanel").hidden && $("#piperPanel").offsetParent !== null;
+  if (busy && shown) voiceServer.poll = setTimeout(loadPiper, 1000);
+}
+async function refreshVoiceStatus() {
+  try {
+    const v = await api.get("voice", { retries: 0 });
+    voiceServer.server = v;
+    voiceServer.engine = v.engine || voiceServer.engine;
+    VOICE.server = serverVoiceFrom(v.status || v);
+    voiceEngineText();
+  } catch (_) {}
+}
+function piperSize(n) {
+  return n >= 1e6 ? `${Math.round(n / 1e6)} MB` : n ? `${Math.max(1, Math.round(n / 1e3))} kB` : "";
+}
+const PIPER_FROM = {
+  env: "MAV_PIPER_PYTHON",
+  mav: "installed by Mav",
+  self: "in Mav's own Python",
+  command: "the piper command",
+};
+function renderPiper() {
+  const st = voiceServer.piper;
+  if (!st) return;
+  const rt = st.runtime || {};
+  const ins = st.install || {};
+  const run = $("#piperRun");
+  if (ins.state === "running") {
+    run.dataset.state = "busy";
+    $("#piperRunTitle").textContent = "Installing Piper…";
+    $("#piperRunText").textContent = "A few minutes, about 300 MB on the disk: onnxruntime is the big part.";
+  } else if (rt.kind) {
+    run.dataset.state = "ok";
+    $("#piperRunTitle").textContent = `Piper${rt.version ? ` ${rt.version}` : ""} is ready`;
+    $("#piperRunText").textContent = `${PIPER_FROM[rt.source] || "found"}${rt.kind === "command" ? ", run once per sentence" : ""}: ${rt.where || ""}`;
+  } else if (ins.state === "error") {
+    run.dataset.state = "err";
+    $("#piperRunTitle").textContent = ins.error || "Piper could not be installed.";
+    $("#piperRunText").textContent = ins.hint || "The last lines are below.";
+  } else {
+    run.dataset.state = "off";
+    $("#piperRunTitle").textContent = "Piper isn't installed yet";
+    $("#piperRunText").textContent = "Install it here, in Mav's folder (a few minutes), or yourself: pipx install piper-tts.";
+  }
+  const inst = $("#piperInstall");
+  inst.hidden = !!rt.kind || ins.state === "running";
+  inst.textContent = ins.state === "error" ? "Try again" : "Install Piper";
+  const log = $("#piperLog");
+  const lines = ins.log || [];
+  log.hidden = !lines.length || !(ins.state === "running" || ins.state === "error");
+  log.textContent = lines.join("\n");
+  log.scrollTop = log.scrollHeight;
+
+  // The languages there are voices for, the device's first.
+  const fams = {};
+  (st.catalog || []).forEach((v) => (fams[v.family] = fams[v.family] || v.language || v.family));
+  (st.installed || []).forEach((v) => (fams[v.family] = fams[v.family] || v.family));
+  const mine = voiceLang().split("-")[0].toLowerCase();
+  if (!fams[voiceServer.lang]) voiceServer.lang = fams[mine] ? mine : fams.en ? "en" : Object.keys(fams)[0] || "";
+  const known = st.languages || {};
+  const order = Object.keys(fams).sort((a, b) =>
+    (a === mine ? -1 : b === mine ? 1 : 0) || (known[a] ? 0 : 1) - (known[b] ? 0 : 1) || String(fams[a]).localeCompare(String(fams[b])));
+  const sel = $("#piperLang");
+  const have = new Set((st.installed || []).map((v) => v.family));
+  sel.innerHTML = order.map((f) => `<option value="${esc(f)}">${esc(String(fams[f]).replace(/^./, (c) => c.toUpperCase()))}${have.has(f) ? " ✓" : ""}</option>`).join("");
+  sel.value = voiceServer.lang;
+  renderPiperVoices();
+
+  const notes = [`Voices are kept in ${st.dir}; one you copy there (.onnx and .onnx.json) shows up too.`];
+  if (st.catalog_source === "builtin") notes.unshift(`${st.catalog_error || "The Piper voice list is not here yet."} Here is Mav's short list.`);
+  $("#piperFoot").textContent = notes.join(" ");
+}
+function renderPiperVoices() {
+  const st = voiceServer.piper;
+  const fam = voiceServer.lang;
+  const mine = new Map((st.installed || []).filter((v) => v.family === fam).map((v) => [v.key, { ...v, installed: true }]));
+  const rows = [];
+  const seen = new Set();
+  (st.catalog || []).filter((v) => v.family === fam).forEach((v) => {
+    rows.push(mine.get(v.key) ? { ...v, ...mine.get(v.key) } : v);
+    seen.add(v.key);
+  });
+  mine.forEach((v, k) => { if (!seen.has(k)) rows.unshift(v); }); // copied by hand
+  const short = (v) => v.installed || v.man || st.suggested[fam] === v.key || (st.downloads[v.key] || {}).state === "running";
+  const shown = voiceServer.all ? rows : rows.filter(short);
+  const hidden = rows.length - shown.length;
+  const list = $("#piperVoices");
+  list.innerHTML = shown.length ? shown.map((v) => piperRow(v, st)).join("")
+    : `<li class="piper-empty">No voice yet in this language.${hidden ? "" : " Pick another one."}</li>`;
+  list.querySelectorAll("[data-pct]").forEach((el) => el.style.setProperty("--pct", `${el.dataset.pct}%`));
+  const more = $("#piperMore");
+  more.hidden = !hidden && !voiceServer.all;
+  more.textContent = voiceServer.all ? "Fewer voices" : `More voices (${hidden})`;
+  $("#piperTest").disabled = !mine.size;
+}
+function piperRow(v, st) {
+  const dl = (st.downloads || {})[v.key];
+  const used = (st.keys || {})[v.family] === v.key;
+  const k = esc(v.key);
+  const tags = [];
+  if (v.man) tags.push(`<span class="badge">Man's voice</span>`);
+  if (st.suggested[v.family] === v.key) tags.push(`<span class="badge ok">Suggested</span>`);
+  const meta = [v.country, String(v.quality || "").replace("_", " "), piperSize(v.size)].filter(Boolean).join(" · ");
+  let act;
+  let extra = "";
+  if (v.installed) {
+    act = used
+      ? `<span class="badge ok piper-used">${icon("check")}Speaks ${esc(voiceLangName(v.family))}</span>`
+      : `<button type="button" class="btn btn-ghost btn-sm" data-piper-use="${k}">Use</button>`;
+    act += `<button type="button" class="btn btn-ghost btn-sm piper-remove" data-piper-remove="${k}" aria-label="Remove ${esc(v.name)}" title="Remove">${icon("trash")}</button>`;
+    if (v.speakers && v.speakers.length) {
+      const chosen = ((st.chosen || {})[v.family] || {});
+      const cur = chosen.key === v.key && chosen.speaker ? chosen.speaker : v.man_speaker || v.speakers[0];
+      extra = `<label class="piper-speaker">Speaker<select class="num-input" data-piper-speaker="${k}">${v.speakers.map((n) =>
+        `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(String(n).replace(/_/g, " "))}${n === v.man_speaker ? " (man)" : ""}</option>`).join("")}</select></label>`;
+    }
+  } else if (dl && dl.state === "running") {
+    const pct = dl.total ? Math.min(100, Math.round((dl.done / dl.total) * 100)) : 0;
+    act = `<span class="piper-progress" role="progressbar" aria-label="Downloading ${esc(v.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" data-pct="${pct}"><i></i></span>`
+      + `<span class="piper-pct">${dl.total ? `${pct}%` : piperSize(dl.done)}</span>`
+      + `<button type="button" class="btn btn-ghost btn-sm" data-piper-remove="${k}">Cancel</button>`;
+  } else {
+    act = `<button type="button" class="btn btn-ghost btn-sm" data-piper-get="${k}">${icon("download")}Download</button>`;
+  }
+  const err = dl && dl.state === "error" ? `<span class="piper-err">${esc(dl.error)}</span>` : "";
+  return `<li class="piper-voice${v.installed ? " is-installed" : ""}${used ? " is-used" : ""}" data-key="${k}">
+    <div class="piper-voice-main"><strong>${esc(v.name)}</strong><span class="piper-meta">${esc(meta)}</span>${tags.join("")}${err}</div>
+    ${extra}<div class="piper-actions">${act}</div></li>`;
+}
+async function piperAct(path, body, done) {
+  if (!needLive()) return;
+  try {
+    const r = await api.post(path, body);
+    if (done) done(r);
+  } catch (e) {
+    toast(e.message, { error: true });
+  }
+  loadPiper();
+}
+$("#piperPanel").addEventListener("click", async (e) => {
+  const get = e.target.closest("[data-piper-get]");
+  const use = e.target.closest("[data-piper-use]");
+  const rm = e.target.closest("[data-piper-remove]");
+  if (get) {
+    get.disabled = true;
+    return piperAct("voice/piper/download", { key: get.dataset.piperGet });
+  }
+  if (use) {
+    const key = use.dataset.piperUse;
+    const spk = $(`[data-piper-speaker="${CSS.escape(key)}"]`);
+    return piperAct("voice/piper/use", { key, lang: voiceServer.lang, speaker: spk ? spk.value : "" }, () => {
+      voiceServer.engine = "piper";
+      refreshVoiceStatus();
+    });
+  }
+  if (rm) {
+    const key = rm.dataset.piperRemove;
+    const v = (voiceServer.piper.installed || []).find((x) => x.key === key);
+    if (v && !(await confirmDialog("Remove this voice?", `${v.name} (${piperSize(v.size)}) leaves this computer. You can download it again.`, "Remove"))) return;
+    return piperAct("voice/piper/remove", { key }, () => refreshVoiceStatus());
+  }
+});
+$("#piperPanel").addEventListener("change", (e) => {
+  const spk = e.target.closest("[data-piper-speaker]");
+  if (spk) piperAct("voice/piper/use", { key: spk.dataset.piperSpeaker, lang: voiceServer.lang, speaker: spk.value },
+    () => refreshVoiceStatus());
+});
+$("#piperLang").addEventListener("change", (e) => {
+  voiceServer.lang = e.target.value;
+  voiceServer.all = false;
+  renderPiperVoices();
+});
+$("#piperMore").addEventListener("click", () => {
+  voiceServer.all = !voiceServer.all;
+  renderPiperVoices();
+});
+$("#piperInstall").addEventListener("click", () => piperAct("voice/piper/install", {}));
+$("#piperTest").addEventListener("click", async () => {
+  if (!needLive()) return;
+  const fam = voiceServer.lang;
+  if (voiceServer.engine !== "piper") await setVoiceEngine("piper");
+  VOICE.serverVoiceDown = false;
+  const audio = await fetchSpeech(VOICE_SAMPLE[fam] || VOICE_SAMPLE.en, fam);
+  VOICE.serverVoiceDown = false;
+  if (audio) playBuffer(audio, {});
 });
 $("#voiceFromSettings").addEventListener("click", () => {
   go("chat");

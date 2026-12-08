@@ -126,7 +126,7 @@ class VoiceServer(unittest.TestCase):
         self.save(api_key="sk-x")
         with mav_core.as_user(4242):
             s = mav_voice.status()
-        self.assertEqual(s, {"speaks": True, "listens": False, "voice": "onyx"})
+        self.assertEqual(s, {"speaks": True, "listens": False, "voice": "onyx", "engine": "server"})
 
     def test_the_openai_address_uses_the_providers_key(self):
         mav_provider.set_env(self.env, {"OPENAI_API_KEY": "sk-provider"})
@@ -150,6 +150,12 @@ class VoiceServer(unittest.TestCase):
         sent = json.loads(req["body"])
         self.assertEqual(sent, {"model": "tts-1", "voice": "onyx", "input": "Hello, I'm Mav.",
                                 "response_format": "mp3", "speed": 1.0})
+
+    def test_the_speed_chosen_on_the_device_reaches_the_server(self):
+        self.save(speed=1.2)
+        mav_voice.speech("Hi.", "en-US", rate=1.25)
+        mav_voice.speech("Hi.", "en-US", rate=5)
+        self.assertEqual([json.loads(r["body"])["speed"] for r in FakeVoiceServer.seen], [1.5, 2.0])
 
     def test_a_model_that_takes_a_style_is_told_how_mav_sounds(self):
         self.save(speech_model="gpt-4o-mini-tts")

@@ -1,9 +1,12 @@
-"""Voice: Mav's spoken answers said by a voice server, and what you say
-written down by a transcription server.
+"""Voice: who says Mav's spoken answers, and who writes down what you say.
 
-Both are optional. Without them the web app talks with the browser's own
-voice and speech recognition (assets/js/voice.js), which needs no setup.
-A voice server speaks the OpenAI audio API:
+Mav's voice (the "engine") is one of:
+  browser  the browser's own voice (assets/js/voice.js), no setup;
+  piper    Piper, on this computer (mav_piper.py): offline, one voice per
+           language, chosen in Settings;
+  server   a voice server.
+Speech recognition is the browser's, or a transcription server's. Every
+part is optional. A voice server speaks the OpenAI audio API:
 
     POST {base}/audio/speech          {model, voice, input, speed} -> audio
     POST {base}/audio/transcriptions  multipart: file, model -> {text}
@@ -14,6 +17,8 @@ openedai-speech (Piper voices), LocalAI, Speaches (faster-whisper).
 The settings (no secret) are in BOT_DIR/voice.json; the key, like the
 model provider's, in the server env file (MAV_VOICE_API_KEY). With the
 OpenAI address and no key of its own, the provider's OpenAI key is used.
+A voice.json without an engine (written before Piper) keeps meaning
+"the server, if one is set up".
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import urllib.request
 import uuid
 
 import mav_core
+import mav_piper
 import mav_provider
 
 KEY_ENV = "MAV_VOICE_API_KEY"
@@ -54,6 +60,7 @@ PRESETS = {
     },
 }
 DEFAULTS = {"base_url": "", "speech_model": "", "voice": "", "speed": 1.0, "transcribe_model": ""}
+ENGINES = ("browser", "piper", "server")
 # How Mav sounds, for the models that take a description (gpt-4o-mini-tts).
 STYLE = ("A warm, calm man's voice, friendly and relaxed, at a natural pace, "
          "like a helpful friend talking on the phone.")
@@ -82,27 +89,133 @@ def _key(cfg: dict) -> tuple[str, str]:
     return "", ""
 
 
+def _server_speaks(cfg: dict) -> bool:
+    return bool(cfg["base_url"] and cfg["speech_model"] and cfg["voice"])
+
+
+def _engine(cfg: dict) -> str:
+    e = cfg.get("engine")
+    if e in ENGINES:
+        return e
+    return "server" if _server_speaks(cfg) else "browser"
+
+
+def _family(lang: str) -> str:
+    return str(lang or "").replace("-", "_").split("_")[0].lower()
+
+
+def _piper_choices(cfg: dict) -> dict:
+    p = cfg.get("piper") if isinstance(cfg.get("piper"), dict) else {}
+    v = p.get("voices") if isinstance(p.get("voices"), dict) else {}
+    return {k: c for k, c in v.items() if isinstance(c, dict) and c.get("key")}
+
+
+def _piper_voice(cfg: dict, lang: str, voices: list | None = None) -> tuple[dict, str] | None:
+    """The installed Piper voice for a language, and its speaker: the one
+    chosen in Settings, else the best one there is (a man's first). Without
+    a language: the first chosen, else the first installed."""
+    voices = mav_piper.installed() if voices is None else voices
+    if not voices:
+        return None
+    chosen = _piper_choices(cfg)
+
+    def pick(fam):
+        c = chosen.get(fam) or {}
+        v = next((x for x in voices if x["key"] == c.get("key")), None)
+        if v:
+            return v, str(c.get("speaker") or "")
+        v = next((x for x in voices if x["family"] == fam), None)  # installed() puts men's voices first
+        return (v, "") if v else None
+
+    fam = _family(lang)
+    if fam:
+        return pick(fam)
+    for f in chosen:
+        if r := pick(f):
+            return r
+    return voices[0], ""
+
+
+def _label(v: dict, speaker: str) -> str:
+    sid = mav_piper.speaker_id(v, speaker)
+    names = {i: n for n, i in (v.get("speaker_ids") or {}).items()}
+    return str(names.get(sid, v["name"])).replace("_", " ").title() if sid is not None else v["name"]
+
+
+def _piper_summary(cfg: dict) -> dict:
+    """What Piper can say: {"ready", "langs", "voices": {lang: label}, "voice"}."""
+    voices = mav_piper.installed()
+    ready = bool(voices) and bool(mav_piper.runtime().get("kind"))
+    langs = sorted({v["family"] for v in voices if v["family"]})
+    labels, keys = {}, {}
+    for fam in langs:
+        if picked := _piper_voice(cfg, fam, voices):
+            labels[fam] = _label(*picked)
+            keys[fam] = picked[0]["key"]
+    first = _piper_voice(cfg, "", voices)
+    return {"ready": ready, "langs": langs, "voices": labels, "keys": keys, "voice": _label(*first) if first else ""}
+
+
 def get_settings() -> dict:
     cfg = _settings()
     _, source = _key(cfg)
     base = cfg["base_url"]
+    engine = _engine(cfg)
+    piper = _piper_summary(cfg) if engine == "piper" else None
+    speaks = piper["ready"] if piper else engine == "server" and _server_speaks(cfg)
     return {
         **{k: cfg[k] for k in DEFAULTS},
-        "speaks": bool(base and cfg["speech_model"] and cfg["voice"]),
+        "engine": engine,
+        "speaks": speaks,
         "listens": bool(base and cfg["transcribe_model"]),
         "has_key": source == "voice",
         "uses_provider_key": source == "provider",
         "presets": PRESETS,
+        "piper": {**(piper or {}), "chosen": _piper_choices(cfg)},
     }
 
 
-def status() -> dict:
-    """What a member's app needs to know: can the server speak, listen."""
-    s = get_settings()
-    return {"speaks": s["speaks"], "listens": s["listens"], "voice": s["voice"] if s["speaks"] else ""}
+def status(warm: str = "") -> dict:
+    """What a member's app needs to know: who speaks, in which languages,
+    and whether the server listens. With `warm` (a language), Piper loads
+    that voice now, so the first sentence comes quickly."""
+    cfg = _settings()
+    engine = _engine(cfg)
+    out = {"speaks": False, "listens": bool(cfg["base_url"] and cfg["transcribe_model"]), "voice": "",
+           "engine": engine}
+    if engine == "server" and _server_speaks(cfg):
+        out.update(speaks=True, voice=cfg["voice"])
+    elif engine == "piper":
+        p = _piper_summary(cfg)
+        out.update(speaks=p["ready"], voice=p["voice"] if p["ready"] else "", langs=p["langs"],
+                   voices=p["voices"] if p["ready"] else {})
+        if p["ready"] and warm and (picked := _piper_voice(cfg, warm)):
+            mav_piper.warm(picked[0]["key"])
+    return out
+
+
+SERVER_KEYS = ("base_url", "speech_model", "voice", "transcribe_model", "speed", "api_key")
 
 
 def save_settings(payload: dict) -> dict:
+    """Save Mav's voice: `engine`, and the voice server's settings when any
+    of them is given (all of them together: a missing one is emptied)."""
+    cfg = _settings()
+    if "engine" in payload:
+        engine = str(payload.get("engine") or "")
+        if engine not in ENGINES:
+            return {"ok": False, "error": "Mav's voice is the browser's, Piper or a voice server."}
+        cfg["engine"] = engine
+    if any(k in payload for k in SERVER_KEYS):
+        res = _server_settings(payload)
+        if not res.get("ok"):
+            return res
+        cfg.update(res["settings"])
+    mav_core.write_json(_file(), cfg)
+    return {"ok": True, **get_settings()}
+
+
+def _server_settings(payload: dict) -> dict:
     base = str(payload.get("base_url") or "").strip().rstrip("/")
     if base:
         u = urllib.parse.urlparse(base)
@@ -128,8 +241,60 @@ def save_settings(payload: dict) -> dict:
         if any(c.isspace() for c in key):
             return {"ok": False, "error": "A key has no spaces."}
         mav_provider.set_env(mav_core.ENV_SERVER, {KEY_ENV: key})
-    mav_core.write_json(_file(), out)
-    return {"ok": True, **get_settings()}
+    return {"ok": True, "settings": out}
+
+
+# ---------------------------------------------------------------- Piper
+def piper_state() -> dict:
+    """Piper for Settings: is it installed, the voices here and to fetch,
+    which one speaks each language."""
+    cfg = _settings()
+    return {**mav_piper.state(), "engine": _engine(cfg), "chosen": _piper_choices(cfg),
+            **{k: v for k, v in _piper_summary(cfg).items() if k != "voice"}}
+
+
+def piper_use(payload: dict) -> dict:
+    """Choose the voice (and its speaker) Mav speaks a language with."""
+    key = str(payload.get("key") or "")
+    voice = mav_piper.find(key)
+    if not voice:
+        return {"ok": False, "error": "Download that voice first."}
+    fam = _family(payload.get("lang") or voice["family"])
+    if fam != voice["family"]:
+        return {"ok": False, "error": "That voice speaks another language."}
+    speaker = str(payload.get("speaker") or "")
+    if speaker and speaker not in voice["speakers"]:
+        return {"ok": False, "error": "That voice has no speaker by that name."}
+    cfg = _settings()
+    piper = cfg.get("piper") if isinstance(cfg.get("piper"), dict) else {}
+    piper["voices"] = {**_piper_choices(cfg), fam: {"key": key, "speaker": speaker}}
+    cfg["piper"] = piper
+    if payload.get("engine", True):
+        cfg["engine"] = "piper"  # choosing a Piper voice means: Piper speaks
+    mav_core.write_json(_file(), cfg)
+    mav_piper.warm(key)
+    return {"ok": True, **piper_state()}
+
+
+def piper_install() -> dict:
+    return mav_piper.install()
+
+
+def piper_download(key: str) -> dict:
+    return mav_piper.download(str(key or ""))
+
+
+def piper_remove(key: str) -> dict:
+    key = str(key or "")
+    res = mav_piper.remove(key)
+    if res.get("ok"):
+        cfg = _settings()
+        chosen = _piper_choices(cfg)
+        kept = {f: c for f, c in chosen.items() if c.get("key") != key}
+        if kept != chosen:
+            cfg["piper"] = {**(cfg.get("piper") or {}), "voices": kept}
+            mav_core.write_json(_file(), cfg)
+    return res
 
 
 def _request(path: str, cfg: dict, data: bytes, ctype: str, timeout: float):
@@ -156,16 +321,33 @@ def _why(exc: Exception) -> str:
     return "The voice server does not answer. Check its address in Settings → Voice."
 
 
-def speech(text: str) -> tuple[bytes, str] | dict:
-    """Audio for `text` (bytes and their type), or {"error": …}."""
+def _rate(rate) -> float:
+    try:
+        return min(2.0, max(0.5, float(rate or 1.0)))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def speech(text: str, lang: str = "", rate: float = 1.0) -> tuple[bytes, str] | dict:
+    """Audio for `text` (bytes and their type), or {"error": …}. `lang` picks
+    Piper's voice; `rate` is the speed chosen on the device (1 = normal)."""
     cfg = _settings()
-    if not (cfg["base_url"] and cfg["speech_model"] and cfg["voice"]):
+    engine = _engine(cfg)
+    if engine == "piper":
+        picked = _piper_voice(cfg, lang)
+        if not picked:
+            fam = _family(lang)
+            return {"error": f"No Piper voice for this language{f' ({fam})' if fam else ''}. "
+                             "Settings → General → Mav's voice."}
+        voice, speaker = picked
+        return mav_piper.say(text, voice["key"], speaker, speed=_rate(rate))
+    if engine != "server" or not _server_speaks(cfg):
         return {"error": "No voice server: the app uses the browser's voice."}
     text = " ".join(str(text or "").split())[:TEXT_MAX]
     if not text:
         return {"error": "Nothing to say."}
     body = {"model": cfg["speech_model"], "voice": cfg["voice"], "input": text,
-            "response_format": "mp3", "speed": cfg["speed"]}
+            "response_format": "mp3", "speed": round(min(2.0, max(0.5, cfg["speed"] * _rate(rate))), 2)}
     if cfg["speech_model"].startswith("gpt-4o"):
         body["instructions"] = STYLE
     try:
@@ -216,5 +398,6 @@ def transcribe(audio: bytes, mime: str = "audio/webm", lang: str = "") -> dict:
     return {"text": " ".join(str(text or "").split())}
 
 
-__all__ = ['AUDIO_MAX', 'DEFAULTS', 'KEY_ENV', 'PRESETS', 'STYLE', 'TEXT_MAX', 'get_settings', 'save_settings',
-           'speech', 'status', 'transcribe']
+__all__ = ['AUDIO_MAX', 'DEFAULTS', 'ENGINES', 'KEY_ENV', 'PRESETS', 'STYLE', 'TEXT_MAX', 'get_settings',
+           'piper_download', 'piper_install', 'piper_remove', 'piper_state', 'piper_use', 'save_settings', 'speech',
+           'status', 'transcribe']

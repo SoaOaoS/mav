@@ -5190,3 +5190,226 @@ body.is-voice {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Settings → Mav's voice: who speaks, and Piper's voices. */
+#voiceEngine {
+  flex-wrap: nowrap;
+  justify-self: start;
+  align-self: flex-start;
+}
+.piper {
+  display: grid;
+  gap: var(--s3);
+  animation: piper-in var(--dur-med) var(--ease-out);
+}
+@keyframes piper-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.piper-run {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--bg-2);
+}
+.piper-run-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.piper-run-text strong {
+  font-size: 13.5px;
+}
+.piper-run-text span {
+  overflow-wrap: anywhere;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.piper-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.piper-run[data-state="ok"] .piper-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 4px var(--ok-soft);
+}
+.piper-run[data-state="err"] .piper-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 4px var(--danger-soft);
+}
+.piper-run[data-state="busy"] .piper-dot,
+.piper-run[data-state="looking"] .piper-dot {
+  background: var(--accent);
+  animation: piper-pulse 1.1s var(--ease) infinite;
+}
+@keyframes piper-pulse {
+  50% {
+    box-shadow: 0 0 0 6px var(--accent-soft);
+  }
+}
+.piper-log {
+  max-height: 140px;
+  margin: 0;
+  padding: var(--s3);
+  overflow: auto;
+  border-radius: var(--r);
+  background: var(--bg-3);
+  color: var(--ink-2);
+  font: 11.5px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.piper-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.piper-bar label,
+.piper-speaker {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.piper-bar select {
+  width: 220px !important;
+  max-width: 100%;
+}
+.piper-voices {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  list-style: none;
+}
+.piper-voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) var(--s4);
+  transition: background var(--dur) var(--ease);
+}
+.piper-voice + .piper-voice,
+.piper-empty + .piper-voice {
+  border-top: 1px solid var(--line-2);
+}
+.piper-voice.is-used {
+  background: var(--ok-soft);
+}
+.piper-voice.is-used .badge {
+  background: var(--panel);
+}
+.piper-voice-main {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s2);
+  min-width: 0;
+}
+.piper-voice-main strong {
+  font-size: 14px;
+}
+.piper-meta {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.piper-err {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+.piper-speaker {
+  grid-auto-flow: column;
+  align-items: center;
+}
+.piper-speaker select {
+  width: 130px !important;
+}
+.piper-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-left: auto;
+}
+.piper-actions .btn svg {
+  width: 15px;
+  height: 15px;
+}
+.piper-used svg {
+  width: 12px;
+  height: 12px;
+}
+.piper-remove {
+  padding-inline: var(--s2);
+  color: var(--ink-3);
+}
+.piper-remove:hover {
+  color: var(--danger);
+}
+.piper-progress {
+  --pct: 0%;
+  position: relative;
+  width: 110px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--bg-3);
+}
+.piper-progress i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pct);
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--dur-med) var(--ease-out);
+}
+.piper-pct {
+  min-width: 3.2em;
+  color: var(--ink-2);
+  font: 500 12px/1 var(--mono);
+  text-align: right;
+}
+.piper-empty {
+  padding: var(--s4);
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.piper-more {
+  justify-self: start;
+}
+.piper-foot {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .piper-actions {
+    margin-left: 0;
+  }
+  .piper-run {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .piper,
+  .piper-run .piper-dot {
+    animation: none;
+  }
+}

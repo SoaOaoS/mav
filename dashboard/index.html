@@ -1016,10 +1016,33 @@
                 </div>
                 <div class="setting-row owner-only setting-stack" id="voiceServerRow" hidden>
                   <div>
-                    <strong>Voice server</strong>
-                    <span id="voiceServerText">Optional: a better voice than the browser's, a mouth that follows it, and speech recognition in every browser. OpenAI, or a server on this machine (Kokoro, Piper, Speaches). Empty: the browser's voice.</span>
+                    <strong>Mav's voice</strong>
+                    <span id="voiceServerText">Who says Mav's answers out loud.</span>
                   </div>
-                  <div class="voice-server">
+                  <div class="segmented" id="voiceEngine" role="group" aria-label="Who speaks">
+                    <button type="button" data-voice-engine="browser" aria-pressed="false">Browser</button>
+                    <button type="button" data-voice-engine="piper" aria-pressed="false" title="Piper, on this computer: offline">Piper, offline</button>
+                    <button type="button" data-voice-engine="server" aria-pressed="false">Voice server</button>
+                  </div>
+                  <div class="piper" id="piperPanel" hidden>
+                    <div class="piper-run" id="piperRun" data-state="looking">
+                      <span class="piper-dot" aria-hidden="true"></span>
+                      <div class="piper-run-text">
+                        <strong id="piperRunTitle">Looking for Piper…</strong>
+                        <span id="piperRunText"></span>
+                      </div>
+                      <button type="button" class="btn btn-primary btn-sm" id="piperInstall" hidden>Install Piper</button>
+                    </div>
+                    <pre class="piper-log" id="piperLog" hidden></pre>
+                    <div class="piper-bar">
+                      <label>Language<select id="piperLang" class="num-input"></select></label>
+                      <button type="button" class="btn btn-ghost btn-sm" id="piperTest">Hear it</button>
+                    </div>
+                    <ul class="piper-voices" id="piperVoices" aria-live="polite"></ul>
+                    <button type="button" class="btn btn-ghost btn-sm piper-more" id="piperMore" hidden>More voices</button>
+                    <p class="piper-foot" id="piperFoot"></p>
+                  </div>
+                  <div class="voice-server" id="voiceServerPanel" hidden>
                     <div class="segmented" id="voicePresets" role="group" aria-label="Start from">
                       <button type="button" data-voice-preset="openai">OpenAI</button>
                       <button type="button" data-voice-preset="kokoro">Kokoro</button>

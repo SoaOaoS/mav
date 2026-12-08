@@ -143,18 +143,30 @@ Déclenche les routines en mode *événement* dont le type correspond. Le jeton 
 ## Voix
 
 :::endpoint GET /api/voice member
-Pour le propriétaire, les réglages du [serveur de voix](voix.md#serveur-de-voix) (sans la clé) et les modèles prêts à l'emploi. Pour les autres : `{"speaks", "listens", "voice"}`, ce que le serveur sait faire.
+Pour tous : `{"speaks", "listens", "voice", "engine"}`, qui parle (`browser`, `piper`, `server`) et s'il sait écouter ; avec Piper, aussi `langs` (les langues qu'il parle) et `voices` (la voix de chacune). `?warm=fr-FR` fait charger tout de suite à Piper la voix de cette langue. Le propriétaire reçoit en plus les réglages du [serveur de voix](voix.md#serveur-de-voix) (sans la clé), les modèles prêts à l'emploi, et ce même état dans `status`.
 :::
 
 :::endpoint POST /api/voice/speech member
-`{"text": "…"}` (1 200 caractères au plus) : l'audio de ce texte, dit par le serveur de voix, en `audio/mpeg` le plus souvent. `400` avec `error` si aucun serveur n'est réglé ou s'il refuse.
+`{"text": "…", "lang": "fr-FR", "rate": 1.2}` (1 200 caractères au plus) : l'audio de ce texte. Avec Piper, en `audio/wav`, dans la voix choisie pour `lang` ; avec un serveur, en `audio/mpeg` le plus souvent. `rate` (0,5 à 2) est la vitesse choisie sur l'appareil. `400` avec `error` si personne ne peut le dire.
 :::
 
 :::endpoint POST /api/voice/transcribe member
 `{"audio": "<base64>", "mime": "audio/webm", "lang": "fr-FR"}` : `{"text": "…"}`, ce qui a été dit, écrit par le serveur de transcription.
 :::
 
-`POST /api/voice/save` (propriétaire) : `{"base_url", "api_key", "speech_model", "voice", "speed", "transcribe_model"}` ; `api_key` absent garde la clé, vide l'efface.
+`POST /api/voice/save` (propriétaire) : `{"engine"}` choisit qui parle ; `{"base_url", "api_key", "speech_model", "voice", "speed", "transcribe_model"}`, donnés ensemble, règlent le serveur ; `api_key` absent garde la clé, vide l'efface.
+
+### Piper
+
+Tout est réservé au propriétaire.
+
+| Route | Ce qu'elle fait |
+| --- | --- |
+| `GET /api/voice/piper` | L'état : `runtime` (où est Piper, sa version), `install` (`state`, `error`, `hint`, `log`), `installed`, `catalog`, `downloads` (`state`, `done`, `total`, `error`), `suggested`, `chosen`, `keys` (la voix de chaque langue) |
+| `POST /api/voice/piper/install` | Installe Piper dans `piper/venv`, en arrière-plan |
+| `POST /api/voice/piper/download` | `{"key": "fr_FR-tom-medium"}` : télécharge une voix de la liste, en arrière-plan |
+| `POST /api/voice/piper/remove` | `{"key"}` : retire une voix, ou arrête son téléchargement |
+| `POST /api/voice/piper/use` | `{"key", "lang", "speaker"}` : la voix (et la personne) d'une langue ; Piper devient la voix de Mav |
 
 ## Mémoire et surveillance
 

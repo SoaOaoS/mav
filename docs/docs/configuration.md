@@ -16,7 +16,8 @@ replaces: fichiers>les-fichiers
 | `~/bot/` | `/data/bot/` | Routines (`jobs.json`), comptes, coûts, médias, clés de notification |
 | `dashboard/server/prompt_general.md` | `/app/dashboard/server/prompt_general.md` | Le [prompt général](reponses.md#le-bilan-douverture) |
 | `dashboard/server/prompt_voice.md` | `/app/dashboard/server/prompt_voice.md` | Le prompt des [réponses à voix haute](voix.md#des-reponses-faites-pour-etre-entendues) |
-| `~/bot/voice.json` | `/data/bot/voice.json` | Le [serveur de voix](voix.md#serveur-de-voix) (sa clé est dans le fichier du moteur) |
+| `~/bot/voice.json` | `/data/bot/voice.json` | [Qui parle](voix.md#qui-parle), les voix Piper choisies, le [serveur de voix](voix.md#serveur-de-voix) (sa clé est dans le fichier du moteur) |
+| `~/bot/piper/` | `/data/bot/piper/` | [Piper](voix.md#piper) : `venv/` s'il a été installé par Mav, `voices/`, `piper.log`, `install.log` |
 
 Après une modification à la main : `mav restart`, ou `docker compose restart`. Les fichiers qui contiennent des secrets sont gardés en lecture pour le seul propriétaire (`0600`).
 
@@ -45,6 +46,10 @@ Après une modification à la main : `mav restart`, ou `docker compose restart`.
 | `MAV_GENERAL_PROMPT` | `prompt_general.md` | Un autre fichier de prompt général ; un fichier vide le désactive |
 | `MAV_VOICE_PROMPT` | `prompt_voice.md` | Un autre fichier de prompt de voix |
 | `MAV_VOICE_API_KEY` | | La clé du serveur de voix (le réglage l'écrit pour vous) |
+| `MAV_PIPER_DIR` | `~/bot/piper` | Le dossier de Piper : son installation et ses voix |
+| `MAV_PIPER_PYTHON` | | Un Python qui a déjà Piper (`pip install piper-tts`) |
+| `MAV_PIPER_BIN` | `piper` du `PATH` | Une commande `piper` précise |
+| `MAV_PIPER_VOICES_URL` | Hugging Face | Un miroir de la liste des voix Piper (`voices.json` et les fichiers) |
 | `MAV_STREAM_IDLE` | `240` | Secondes sans progrès du moteur avant d'abandonner une réponse |
 | `MAV_MAX_BODY` | `64 Mio` | Taille maximale d'une requête (pièces jointes) |
 | `MAV_STOP_GRACE` | `10` | Docker : secondes laissées au moteur pour s'arrêter avant d'être forcé |
