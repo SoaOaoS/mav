@@ -77,6 +77,8 @@ def get_jobs() -> dict:
                 "skip_if": j.get("skip_if"),
                 "channels": j.get("channels") or [],
                 "snooze_until": j.get("snooze_until", 0),
+                # one time ("at"), and what the job is for: a reminder, a goal
+                **{k: j[k] for k in ("at", "kind", "goal_by", "goal_since") if j.get(k)},
                 "last_run": state.get(j.get("name")),
                 "running": j.get("name") in _running_jobs,
                 "session": chats.get(j.get("name")),
@@ -117,6 +119,15 @@ def _schedule_from_payload(payload: dict) -> dict:
     if time_:
         out["time"] = time_
     mode = str(payload.get("schedule_mode") or "").strip().lower()
+    if not mode and payload.get("at"):
+        mode = "once"
+    if mode == "once":
+        at = str(payload.get("at") or "").strip().replace("T", " ")[:16]
+        if not re.match(r"^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$", at):
+            return {**out, "_error": "Pick a date and a time."}
+        out["at"] = at
+        out.pop("time", None)
+        return out
     if not mode:
         # The web form sends the routine's own keys (on_event, before_event,
         # days_of_month…) rather than a mode: read the mode from them, or a
@@ -214,7 +225,8 @@ def save_job(payload: dict) -> dict:
     if not mav_core.is_owner() and (sched.get("on_event") or sched.get("before_event")):
         # Events and calendars are the owner's: a member's routine runs on a schedule.
         return {"ok": False, "error": "Pick a time or an interval."}
-    if not sched.get("every_minutes") and not sched.get("on_event") and not sched.get("before_event"):
+    if not sched.get("every_minutes") and not sched.get("on_event") and not sched.get("before_event") \
+            and not sched.get("at"):
         # A timed job needs a valid time; an event job does not.
         if not re.match(r"^([01]\d|2[0-3]):[0-5]\d$", str(sched.get("time") or "")):
             return {"ok": False, "error": "Pick a time (HH:MM), an interval, or an event."}
@@ -227,6 +239,15 @@ def save_job(payload: dict) -> dict:
         "enabled": bool(payload.get("enabled", True)),
         **sched,
     }
+    if payload.get("kind") == "reminder" or (sched.get("at") and payload.get("kind") != "routine"):
+        job["kind"] = "reminder"  # once, at its time: its words, no model
+    elif payload.get("kind") == "goal":
+        by = str(payload.get("goal_by") or "").strip()[:10]
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", by):
+            return {"ok": False, "error": "By when? Pick the date of the goal."}
+        job["kind"] = "goal"  # a check-in on the way to it, at each run
+        job["goal_by"] = by
+        job["goal_since"] = int(payload.get("goal_since") or time.time())
     cond = _condition_from_payload(payload)
     if cond:
         job["skip_if"] = cond
@@ -259,10 +280,13 @@ def save_job(payload: dict) -> dict:
         if j.get("name") == target:
             # Keep unknown keys (retries, chat_id…) from hand-edited files.
             keep = {k: v for k, v in j.items() if k not in (
-                "time", "every_minutes", "days", "days_of_month",
+                "time", "every_minutes", "days", "days_of_month", "at",
                 "last_day_of_month", "on_event", "before_event", "skip_if", "snooze_until", "channels",
             )}
             jobs[i] = {**keep, **job}
+            if keep.get("kind") in ("reminder", "goal") and "kind" not in job:
+                jobs[i].pop("kind")  # turned into a plain routine: runs its prompt again
+                jobs[i].pop("goal_by", None)
             replaced = True
             break
     if not replaced:

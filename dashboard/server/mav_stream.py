@@ -18,6 +18,7 @@ import mav_core
 import mav_engine
 import mav_store
 import mav_chat
+import mav_projects
 import mav_router
 
 
@@ -551,6 +552,8 @@ def stream_answer(
     raw_session: bool = False,
     with_memory: bool = False,
     context: str = "",
+    *,
+    _fallback: str = "",
 ):
     """SSE answer, collected server-side: reliable and reasoning-free.
 
@@ -589,16 +592,32 @@ def stream_answer(
     # A person's chat (not one of Mav's own calls): every helper first says
     # back, in plain words, what is asked, then works (prompt_general.md).
     if not raw_session:
-        general = mav_chat.general_prompt()
-        if general:
-            body["system"] = general
+        # And, in a project's chat, what the project should keep in mind.
+        system = "\n\n".join(x for x in (mav_chat.general_prompt(), mav_projects.context_for(sid)) if x)
+        if system:
+            body["system"] = system
 
-    if mav_store.budget_blocked():
-        b = mav_core.USAGE.budget()
-        yield sse("error", {"message": (
-            f"Your monthly budget (${b['monthly_usd']:.2f}) is used up. Raise it in "
-            "Settings → Usage, or wait until next month."), "session": sid})
-        return
+    # The model that takes over (Settings → Usage): when the budget is used
+    # up, and when the main model fails (below, after the error).
+    fallback = ""
+    if not raw_session and not _fallback and mav_core.USAGE is not None:
+        try:
+            fallback = mav_core.USAGE.fallback_model()
+        except Exception:  # noqa: BLE001
+            fallback = ""
+    forced: dict = {}
+    if _fallback:
+        forced = {"kind": "fallback", "why": "the main model failed", "model": _fallback}
+    elif mav_store.budget_blocked():
+        if fallback:
+            forced = {"kind": "fallback", "why": "the monthly budget is used up", "model": fallback}
+            fallback = ""
+        else:
+            b = mav_core.USAGE.budget()
+            yield sse("error", {"message": (
+                f"Your monthly budget (${b['monthly_usd']:.2f}) is used up. Raise it in "
+                "Settings → Usage, or wait until next month."), "session": sid})
+            return
 
     # Instant keyword title while the real one is generated after the answer.
     needs_title = False
@@ -629,7 +648,10 @@ def stream_answer(
     # (mav_router), when the owner turned it on. A chat with its own model
     # and Mav's own calls are never rerouted.
     route: dict = {}
-    if not raw_session and not meta.get("model"):
+    if forced:
+        route = forced
+        body.update(mav_chat._model_body(ref=forced["model"]))
+    elif not raw_session and not meta.get("model"):
         route = route_for(prompt, files or [], before)
         if route.get("model"):
             body.update(mav_chat._model_body(ref=route["model"]))
@@ -852,6 +874,16 @@ def stream_answer(
                     continue
                 break
 
+        # The figures of a finished answer, looked up in the pages it read
+        # (no model), before the metrics so "metrics" still comes last.
+        if accepted and not interrupted and (finished_text or (last_text and not engine_error)):
+            read: list[str] = []
+            for e in new_assistant:
+                read.extend(mav_chat.reading_outputs(e.get("parts") or []))
+            check = mav_chat.check_figures(finished_text or last_text, read) if read else None
+            if check:
+                yield sse("check", check)
+
         if turn_info:
             source = "routine" if raw_session else "chat"
             mav_store.record_usage(source, list(turn_info.values()))
@@ -872,6 +904,19 @@ def stream_answer(
             yield sse("error", {"message": "The request could not be started.", "session": sid})
             return
         if engine_error and not finished_text:
+            if fallback and not last_text:
+                # The main model failed before writing anything: take this
+                # turn back and ask the fallback model, in the same stream.
+                if turn_user:
+                    try:
+                        mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/revert", method="POST",
+                                           body={"messageID": turn_user}, timeout=15)
+                    except Exception:  # noqa: BLE001
+                        pass
+                ENGINE_EVENTS.unwatch(sid)
+                yield from stream_answer(prompt, sid, agent, files, raw_session, with_memory, context,
+                                         _fallback=fallback)
+                return
             yield sse("error", {"message": str(engine_error), "session": sid})
             return
 

@@ -684,6 +684,45 @@ def websearch_set(enabled: bool) -> dict:
 _models_cache: dict = {"at": 0.0, "data": None}
 
 
+def fallback_set(payload: dict) -> dict:
+    """The model that takes over when the main one fails or the budget is
+    used up. `ollama_url` adds a local Ollama provider for it (next to the
+    main one, which does not change) and restarts the engine."""
+    if mav_core.USAGE is None:
+        return {"ok": False, "error": "Usage tracking is not available."}
+    ref = str(payload.get("model") or "").strip()
+    url = str(payload.get("ollama_url") or "").strip().rstrip("/")
+    if ref and "/" not in ref:
+        ref = f"ollama/{ref}" if url else ref
+    if url:
+        if not re.match(r"^https?://[^\s/]+(/.*)?$", url):
+            return {"ok": False, "error": "The Ollama address looks like http://localhost:11434/v1."}
+        if not url.endswith("/v1"):
+            url += "/v1"
+        model = ref.split("/", 1)[1] if "/" in ref else ""
+        if not model:
+            return {"ok": False, "error": "Name the local model (for example llama3.1)."}
+        path = mav_core._opencode_config_path()
+        with mav_fs.locked(path):
+            cfg = mav_core.read_json(path, {}) or {}
+            blocks = cfg.setdefault("provider", {})
+            blk = blocks.get("ollama") if isinstance(blocks.get("ollama"), dict) else {}
+            models = dict(blk.get("models") or {})
+            models.setdefault(model, {"name": model})
+            blocks["ollama"] = {**blk, "npm": blk.get("npm") or "@ai-sdk/openai-compatible",
+                                "name": blk.get("name") or "Ollama (local)",
+                                "options": {**(blk.get("options") or {}), "baseURL": url}, "models": models}
+            write_engine_config(cfg, path)
+        ref = f"ollama/{model}"
+        mark_pending("Fallback model")
+    try:
+        mav_core.USAGE.set_fallback_model(ref)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    _models_cache["at"] = 0.0
+    return {"ok": True, "fallback_model": ref, "restart": bool(url)}
+
+
 def model_choices(force: bool = False) -> dict:
     """The models a chat can use: those of the provider the owner set up
     (and of the background model's, if another), as the engine knows them."""
@@ -1373,4 +1412,4 @@ def valid_agents() -> set:
     return set(_agents_cache["names"])
 
 
-__all__ = ['WEBSEARCH_ENV', 'websearch_state', 'websearch_set', 'model_choices', '_models_cache', 'metrics_text', 'engine_agents', 'engine_health', 'HEALTH_TTL', '_health_cache', '_unit_cache', 'AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'CODING_AGENTS', 'ENGINE_DEFAULTS', '_engine_defaults', 'ensure_engine_defaults', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']
+__all__ = ['fallback_set', 'WEBSEARCH_ENV', 'websearch_state', 'websearch_set', 'model_choices', '_models_cache', 'metrics_text', 'engine_agents', 'engine_health', 'HEALTH_TTL', '_health_cache', '_unit_cache', 'AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'CODING_AGENTS', 'ENGINE_DEFAULTS', '_engine_defaults', 'ensure_engine_defaults', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']

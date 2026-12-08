@@ -1,7 +1,7 @@
 ---
 title: Les réponses
 nav: Réponses
-description: Comment une réponse s'ouvre, s'écrit et se retravaille. Le bilan d'ouverture, les étapes visibles, modifier, régénérer, continuer ailleurs, compacter, et ce qui se passe quand le réseau lâche.
+description: Comment une réponse s'ouvre, s'écrit, se vérifie et se retravaille. Le bilan d'ouverture et « Not quite », les étapes visibles, les suites proposées, les chiffres vérifiés, modifier, régénérer, et ce qui se passe quand le réseau lâche.
 replaces: conversation>le-bilan-douverture
 ---
 
@@ -11,13 +11,25 @@ Chaque réponse commence par **une ou deux phrases simples qui redisent ce que v
 
 > Vous cherchez un restaurant de ramen près de la gare, ouvert ce soir. Je regarde ce qu'il y a autour et ce qu'en disent les gens.
 
-Vous voyez tout de suite s'il a compris. La règle vaut pour toutes les aides : elle est écrite dans un **prompt général**, `dashboard/server/prompt_general.md`, envoyé avec chaque message de vos conversations. Les appels internes de Mav (titres, mémoire) et les routines ne le reçoivent pas. Le modifier change le comportement de toutes les aides ; un fichier vide le désactive.
+Vous voyez tout de suite s'il a compris. S'il s'est trompé, **Not quite**, à côté du bilan, l'arrête avant qu'il ne se mette au travail : la question est retirée de la conversation et revient dans la boîte, pour la dire autrement. Le bouton n'existe que tant que la réponse s'écrit. La règle vaut pour toutes les aides : elle est écrite dans un **prompt général**, `dashboard/server/prompt_general.md`, envoyé avec chaque message de vos conversations. Les appels internes de Mav (titres, mémoire) et les routines ne le reçoivent pas. Le modifier change le comportement de toutes les aides ; un fichier vide le désactive.
 
 ## Une réponse qui s'écrit
 
 - Les mots s'affichent **au fil de l'eau**, à un rythme régulier, avec un curseur.
 - Chaque **étape** (une recherche, une page lue, une aide appelée, la mémoire) apparaît à l'endroit du texte où elle a eu lieu. Un clic l'ouvre : l'outil, son entrée, sa sortie, quand et combien de temps.
 - Sous la réponse : copier, télécharger en Markdown, régénérer, continuer ailleurs, lire à voix haute, et le temps mis (premier mot, total, nombre d'étapes, jetons lus et part en cache).
+
+## Les suites proposées
+
+Une réponse se termine, quand c'est utile, par **une à trois suites** sous forme de boutons : *En faire une routine chaque semaine*, *Comparer avec l'an dernier*, *Rédiger le courriel*. Un clic envoie la suite comme un message. Mav les écrit sur une ligne à part, `[[next: … | … ]]`, que l'application transforme en boutons ; elle n'apparaît ni dans la copie, ni dans le Markdown téléchargé, ni à la lecture à voix haute.
+
+## Les chiffres vérifiés
+
+Quand une réponse s'appuie sur des pages lues (recherche, page web, fichier), Mav **compare ses chiffres** (prix, dates, heures, pourcentages, montants) à ce que ces pages contiennent. La vérification est faite par le serveur, sans modèle, donc sans coût. Un chiffre introuvable est signalé sous la réponse :
+
+> Not found in the pages read: 11:30 (1 of 2 found)
+
+Ce n'est pas forcément une erreur (un calcul, une conversion, une date déduite), mais c'est ce qu'il faut relire avant de s'y fier. Rien n'est affiché quand tout est retrouvé ou que la réponse n'a lu aucune page.
 
 ## Retravailler
 
@@ -34,4 +46,5 @@ Vous voyez tout de suite s'il a compris. La règle vaut pour toutes les aides : 
 - Un message qui **ne peut pas partir** (moteur qui redémarre, réseau coupé) reste dans la conversation, marqué *Not sent*, avec **Send again** et **Edit** : rien n'est perdu.
 - Si Mav est **injoignable**, un bandeau le dit, l'application réessaie seule, puis se remet à jour dès son retour : conversations, réponses en cours, conversation affichée.
 - Une réponse **survit** à un rechargement de la page, à un téléphone qui s'endort ou à un second onglet : elle continue côté serveur et reprend à l'endroit exact.
-- Au démarrage, une installation réelle n'affiche **jamais la démo** : si Mav répond lentement, l'application s'ouvre avec un bandeau *Connecting* et garde ce que vous tapez.
+- Si le modèle principal **tombe en panne** au milieu d'une réponse (fournisseur indisponible, clé refusée) ou si le **budget du mois** est épuisé, un [modèle de secours](modeles.md#le-modele-de-secours) reprend la question, et la réponse le dit.
+- Au démarrage, une installation réelle n'affiche **jamais la démo** : si Mav répond lentement, l'application s'ouvre avec un bandeau *Connecting* et garde ce que vous tapez. Le petit Mav, au-dessus de la boîte, ferme les yeux tant que le serveur est injoignable.

@@ -160,9 +160,24 @@ def get_memory(limit: int = 40) -> dict:
         ),
         "facts": q(f"select id, fact, source, ts from facts where {who} order by ts desc limit 200", args),
         "preferences": q(f"select key, value, ts from preferences where {who} order by ts desc limit 20", args),
+        # Facts Mav learned after this moment are shown for review on Today.
+        "reviewed_until": reviewed_until(),
         "backend": mav_core.MEMORY.backend if mav_core.MEMORY else "none",
         "enabled": mav_core.MEMORY_ENABLED,
     }
+
+
+REVIEW_KEY = "memory.reviewed_until"
+
+
+def reviewed_until() -> int:
+    """Until when the person has looked over what Mav learned (epoch s)."""
+    who, args = mav_core.mine()
+    try:
+        rows = mav_core.pg_query(f"select value from preferences where key = %s and {who} limit 1", (REVIEW_KEY, *args))
+        return int(rows[0]["value"]) if rows else 0
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def memory_action(action: str, payload: dict) -> dict:
@@ -178,6 +193,20 @@ def memory_action(action: str, payload: dict) -> dict:
         )
         return {"ok": True}
     who, args = mav_core.mine()
+    if action == "fact/update":
+        fact = " ".join(str(payload.get("fact") or "").split())[:500]
+        if len(fact) < 3:
+            return {"ok": False, "error": "Write the fact as a short sentence."}
+        # The person corrected it: it is theirs now (and needs no review).
+        mav_core.pg_exec(f"update facts set fact = %s, source = 'dashboard' where id = %s and {who}",
+                         (fact, int(payload.get("id") or 0), *args))
+        return {"ok": True, "fact": fact}
+    if action == "review":
+        until = int(payload.get("until") or time.time())
+        mav_core.pg_exec(f"delete from preferences where key = %s and {who}", (REVIEW_KEY, *args))
+        mav_core.pg_exec("insert into preferences (chat_id, key, value, ts) values (%s, %s, %s, %s)",
+                         (mav_core.uid(), REVIEW_KEY, str(until), int(time.time())))
+        return {"ok": True, "reviewed_until": until}
     if action == "fact/delete":
         mav_core.pg_exec(f"delete from facts where id = %s and {who}", (int(payload.get("id") or 0), *args))
         return {"ok": True}
@@ -704,4 +733,4 @@ def ensure_schema() -> None:
         pass
 
 
-__all__ = ['agent_memory', 'SCHEMA_FILE', 'prepare_database', 'forget_account', '_selfinit_diff', 'add_interest', 'answer_metrics', 'backup_places', 'budget_blocked', 'calendar_action', 'calendar_view', 'channels_action', 'delete_interest', 'draft_action', 'draft_notify', 'ensure_schema', 'get_actions', 'get_drafts', 'get_interests', 'get_memory', 'get_notification', 'get_notifications', 'global_search', 'interest_context', 'interest_feedback', 'interests_autonomy', 'mail_config', 'mail_forget', 'mail_reply_draft', 'mail_save', 'mail_test', 'memory_action', 'record_notification', 'record_speed', 'record_usage', 'selfinit_apply', 'send_draft', 'set_interests_autonomy', 'update_interest']
+__all__ = ['agent_memory', 'SCHEMA_FILE', 'reviewed_until', 'REVIEW_KEY', 'prepare_database', 'forget_account', '_selfinit_diff', 'add_interest', 'answer_metrics', 'backup_places', 'budget_blocked', 'calendar_action', 'calendar_view', 'channels_action', 'delete_interest', 'draft_action', 'draft_notify', 'ensure_schema', 'get_actions', 'get_drafts', 'get_interests', 'get_memory', 'get_notification', 'get_notifications', 'global_search', 'interest_context', 'interest_feedback', 'interests_autonomy', 'mail_config', 'mail_forget', 'mail_reply_draft', 'mail_save', 'mail_test', 'memory_action', 'record_notification', 'record_speed', 'record_usage', 'selfinit_apply', 'send_draft', 'set_interests_autonomy', 'update_interest']

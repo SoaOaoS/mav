@@ -29,6 +29,9 @@ case "$url" in
   # The release asset only exists when STUB_ASSET is set (older releases have none).
   */releases/download/*) [[ -z "${STUB_ASSET:-}" || -n "${STUB_DL_FAIL:-}" ]] && exit 22; cp "$STUB_TARBALL" "$out" ;;
   */tar.gz/*) [[ -n "${STUB_DL_FAIL:-}" ]] && exit 22; cp "$STUB_TARBALL" "$out" ;;
+  # After an update: the engine and the app answer, unless STUB_BROKEN.
+  */global/health) [[ -n "${STUB_BROKEN:-}" ]] && exit 7; echo '{"healthy":true}' ;;
+  */api/health) [[ -n "${STUB_BROKEN:-}" ]] && exit 7; echo '{"ok":true}' ;;
   *) exit 7 ;;
 esac
 SH
@@ -39,7 +42,7 @@ chmod +x "$T/bin/"*
 
 export PATH="$T/bin:$PATH" MAV_TEST=1 STUB_LOG="$T/log" STUB_TARBALL="$T/release.tar.gz"
 export MAV_CLI_ENV="$T/none" MAV_VERSION_FILE="$T/etc/version" MAV_SRC="$T/local"
-export MAV_LOCK_FILE="$T/lock" MAV_ENV_DASH="$T/none" MAV_OPENCODE_PORT=1
+export MAV_LOCK_FILE="$T/lock" MAV_ENV_DASH="$T/none" MAV_OPENCODE_PORT=1 MAV_VERIFY_SECONDS=1
 MAV="$ROOT/scripts/mav"
 fail=0
 check() {  # check "name" "expected substring" command…
@@ -74,6 +77,11 @@ STUB_ASSET=1 check "release asset first" "releases/download/v1.2.0/mav-v1.2.0.ta
 STUB_ASSET=1 check "asset installs tag" "installer args=--update version=v1.2.0 channel=release" "$MAV" update --force
 check "no asset → source archive" "tar.gz/refs/tags/v1.2.0"  "$MAV" update --force
 check "--to a version"       "tar.gz/refs/tags/v1.1.0"      "$MAV" update --to v1.1.0
+# A new version that does not answer: back to the one that worked.
+echo v1.0.0 >"$T/etc/version"
+STUB_BROKEN=1 check "broken update goes back" "installer args=--update version=v1.0.0" "$MAV" update --force
+STUB_BROKEN=1 check "it says so"   "going back to v1.0.0"          "$MAV" update --force
+STUB_BROKEN=1 MAV_NO_ROLLBACK=1 check "no loop on the way back" "does not answer — check: mav doctor" "$MAV" update --force
 # A version given to --channel is taken as --to, not as a channel name.
 check "--channel v1.1.0"     "tar.gz/refs/tags/v1.1.0"      "$MAV" update --channel v1.1.0
 check "--channel bad"        "--channel takes release or main" "$MAV" update --channel beta

@@ -255,10 +255,10 @@ function renderConvList() {
   const box = $("#convList");
   const q = ($("#convFilter").value || "").trim().toLowerCase();
   const list = state.convs.filter(
-    (c) => !q || c.title.toLowerCase().includes(q),
+    (c) => (!q || c.title.toLowerCase().includes(q)) && (!state.project || c.project === state.project),
   );
   if (!list.length) {
-    box.innerHTML = `<div class="conv-empty">${q ? "No match." : "Your chats will appear here."}</div>`;
+    box.innerHTML = `<div class="conv-empty">${q ? "No match." : state.project ? "No chat in this project yet: the next one starts here." : "Your chats will appear here."}</div>`;
     return;
   }
   let html = "";

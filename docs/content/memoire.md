@@ -1,7 +1,7 @@
 ---
 title: La mémoire
 nav: Mémoire
-description: Ce que Mav retient de vous, quand il s'en sert, comment le corriger, et où c'est stocké.
+description: Ce que Mav retient de vous, quand il s'en sert, comment le corriger, la relecture de la semaine, et où c'est stocké.
 replaces: memoire>ce-que-mav-retient
 ---
 
@@ -19,6 +19,10 @@ Au début de chaque nouvelle conversation, les faits et les échanges utiles son
 ## La corriger
 
 La page **Memory** montre tout : ajoutez un fait, cherchez, effacez un fait ou un échange. Dans la barre, « Retiens que… » enregistre un fait sans ouvrir de conversation. **Forget** efface tout.
+
+## La relecture de la semaine {#la-relecture-de-la-semaine}
+
+Ce que Mav retient seul, vous ne le voyez pas passer. Alors **Aujourd'hui → Learned this week** montre les faits ajoutés ou corrigés par Mav depuis votre dernière relecture (sur sept jours au plus) : **Edit** pour corriger, **Forget** pour effacer, **Looks right** pour tout valider ; la section disparaît jusqu'au prochain fait. Le dimanche, si la semaine a apporté du nouveau, une notification (🧠) le résume en une ligne. Les faits que vous ajoutez vous-même n'y figurent pas.
 
 ## Où c'est stocké
 

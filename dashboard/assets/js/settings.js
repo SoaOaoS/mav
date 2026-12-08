@@ -107,6 +107,8 @@ async function loadUsage() {
   $("#budgetAmount").value = b.monthly_usd || "";
   setBudgetAction(b.action);
   $("#smallModel").value = u.small_model || "";
+  // A field being typed in keeps what the person typed.
+  if (!$("#fallbackModel").dataset.dirty) $("#fallbackModel").value = u.fallback_model || "";
   $("#routingSwitch").setAttribute("aria-checked", String(u.routing === "auto"));
   // Suggestions: the models of the provider already connected.
   try {
@@ -160,6 +162,25 @@ $("#routingSwitch").addEventListener("click", async () => {
     await api.post("config/routing", { mode: on ? "auto" : "off" });
     sw.setAttribute("aria-checked", String(on));
     toast(on ? "Mav now picks the model for each message." : "Every message uses your main model.");
+  } catch (e) {
+    toast(e.message, { error: true });
+  }
+});
+
+$("#fallbackModel").addEventListener("input", (e) => { e.target.dataset.dirty = "1"; });
+$("#fallbackSave").addEventListener("click", async () => {
+  if (!needLive()) return;
+  const model = $("#fallbackModel").value.trim();
+  const url = $("#fallbackOllama").value.trim();
+  try {
+    const r = await api.post("usage/fallback", { model, ollama_url: url });
+    $("#fallbackModel").value = r.fallback_model || "";
+    delete $("#fallbackModel").dataset.dirty;
+    $("#fallbackOllama").value = "";
+    toast(r.fallback_model
+      ? `Fallback saved: ${r.fallback_model}.${r.restart ? " Restart the assistant to use the new Ollama connection." : ""}`
+      : "No fallback: a failure is shown as it is.");
+    if (r.restart) refreshStatus();
   } catch (e) {
     toast(e.message, { error: true });
   }

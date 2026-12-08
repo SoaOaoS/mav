@@ -71,4 +71,9 @@ Barre d'intention et écran Aujourd'hui · routage des modèles par message ·
 réponses mot à mot depuis le flux d'événements · modifier, régénérer,
 continuer, compacter · modèle par conversation · recherche web intégrée ·
 export de toutes les conversations · métriques Prometheus · écritures
-atomiques des fichiers partagés · nouvelle identité.
+atomiques des fichiers partagés · nouvelle identité · bilan d'ouverture et
+« Not quite » · suites proposées en boutons · chiffres vérifiés contre les
+pages lues · rappels ponctuels et routines « une seule fois » · objectifs
+suivis chaque semaine · projets · modèle de secours (panne ou budget) ·
+relecture de la mémoire de la semaine · partage et raccourcis sur téléphone
+· retour arrière automatique d'une mise à jour qui ne répond pas.

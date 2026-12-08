@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Les projets · Documentation · Mav</title>
+    <meta name="description" content="Réunir les conversations d&#x27;un même sujet, un déménagement, un voyage, un dossier, et donner à Mav ce qu&#x27;il doit savoir à chaque message, sans le répéter." />
+    <meta property="og:title" content="Les projets · Mav" />
+    <meta property="og:description" content="Réunir les conversations d&#x27;un même sujet, un déménagement, un voyage, un dossier, et donner à Mav ce qu&#x27;il doit savoir à chaque message, sans le répéter." />
+    <meta property="og:image" content="https://getmav.dev/assets/screenshots/today.png" />
+    <link rel="canonical" href="https://getmav.dev/docs/projets.html" />
+    <link rel="alternate" type="text/markdown" href="projets.md" title="Cette page en Markdown" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="../assets/fonts/instrument-sans-400.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#100e0b" media="(prefers-color-scheme: dark)" />
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="docs.css" />
+    <script type="speculationrules">{"prerender": [{"where": {"href_matches": "/docs/*.html"}, "eagerness": "moderate"}]}</script>
+  </head>
+  <body class="is-page" data-page="projets">
+    <a class="skip" href="#content">Aller au contenu</a>
+    <div class="progress" aria-hidden="true"><i></i></div>
+    <header class="top">
+      <button class="icon-btn menu-btn" type="button" aria-label="Sommaire" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <a class="brand" href="index.html" aria-label="Documentation de Mav"><svg class="pebble" viewBox="0 0 64 64" aria-hidden="true"><path class="pb-body" d="M55.00 34.00L54.92 36.34L54.70 38.25L54.32 40.02L53.79 41.67L53.11 43.22L52.30 44.67L51.34 46.03L50.24 47.28L49.02 48.43L47.66 49.47L46.18 50.39L44.59 51.21L42.88 51.90L41.05 52.47L39.10 52.92L37.02 53.24L34.76 53.44L32.00 53.50L29.24 53.44L26.98 53.24L24.90 52.92L22.95 52.47L21.12 51.90L19.41 51.21L17.82 50.39L16.34 49.47L14.98 48.43L13.76 47.28L12.66 46.03L11.70 44.67L10.89 43.22L10.21 41.67L9.68 40.02L9.30 38.25L9.08 36.34L9.00 34.00L9.08 31.66L9.30 29.75L9.68 27.98L10.21 26.33L10.89 24.78L11.70 23.33L12.66 21.97L13.76 20.72L14.98 19.57L16.34 18.53L17.82 17.61L19.41 16.79L21.12 16.10L22.95 15.53L24.90 15.08L26.98 14.76L29.24 14.56L32.00 14.50L34.76 14.56L37.02 14.76L39.10 15.08L41.05 15.53L42.88 16.10L44.59 16.79L46.18 17.61L47.66 18.53L49.02 19.57L50.24 20.72L51.34 21.97L52.30 23.33L53.11 24.78L53.79 26.33L54.32 27.98L54.70 29.75L54.92 31.66Z"/><g class="pb-eye"><circle class="pb-seed" cx="41" cy="26.5" r="5.6"/><circle class="pb-pupil" cx="41" cy="26.5" r="2.4"/></g></svg><span class="brand-name">Mav</span><span class="brand-sep">/</span><span class="brand-doc">Documentation</span></a>
+      <button class="search-btn" type="button" aria-label="Rechercher dans la documentation"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Rechercher</span><kbd class="k-mod">⌘</kbd><kbd>K</kbd></button>
+      <nav class="top-links" aria-label="Liens">
+        <a href="../index.html">Site</a>
+        <a href="../demo/">Démo</a>
+        <a href="https://github.com/SoaOaoS/mav" rel="noopener" target="_blank" class="gh" aria-label="Code sur GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+        <button class="icon-btn theme-btn" type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" aria-hidden="true" class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="i-moon"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button>
+      </nav>
+    </header>
+    <div class="shell">
+      <aside class="side" id="side" aria-label="Sommaire">
+        <nav class="nav"><section class="nav-group"><h2 class="nav-ch"><span>01</span>Démarrer</h2><ul><li><a href="index.html"><span class="nav-n">1.1</span><span class="nav-t">Présentation</span></a></li><li><a href="demarrage-rapide.html"><span class="nav-n">1.2</span><span class="nav-t">Démarrage rapide</span></a></li><li><a href="installer.html"><span class="nav-n">1.3</span><span class="nav-t">Installer</span></a></li><li><a href="mettre-a-jour.html"><span class="nav-n">1.4</span><span class="nav-t">Mettre à jour, sauvegarder</span></a></li><li><a href="telephone.html"><span class="nav-n">1.5</span><span class="nav-t">Sur téléphone</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>02</span>Comprendre</h2><ul><li><a href="fonctionnement.html"><span class="nav-n">2.1</span><span class="nav-t">Fonctionnement</span></a></li><li><a href="aujourdhui.html"><span class="nav-n">2.2</span><span class="nav-t">Aujourd&#x27;hui</span></a></li><li><a href="reponses.html"><span class="nav-n">2.3</span><span class="nav-t">Réponses</span></a></li><li><a href="aides.html"><span class="nav-n">2.4</span><span class="nav-t">Aides</span></a></li><li><a href="memoire.html"><span class="nav-n">2.5</span><span class="nav-t">Mémoire</span></a></li><li><a href="modeles.html"><span class="nav-n">2.6</span><span class="nav-t">Modèles et coûts</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>03</span>Utiliser</h2><ul><li><a href="routines.html"><span class="nav-n">3.1</span><span class="nav-t">Routines</span></a></li><li><a href="surveiller.html"><span class="nav-n">3.2</span><span class="nav-t">Surveiller</span></a></li><li><a href="taches.html"><span class="nav-n">3.3</span><span class="nav-t">Tâches et brouillons</span></a></li><li><a href="projets.html" aria-current="page"><span class="nav-n">3.4</span><span class="nav-t">Projets</span></a></li><li><a href="connexions.html"><span class="nav-n">3.5</span><span class="nav-t">Connexions</span></a></li><li><a href="courriel-agenda.html"><span class="nav-n">3.6</span><span class="nav-t">Courriel, agendas</span></a></li><li><a href="notifications.html"><span class="nav-n">3.7</span><span class="nav-t">Notifications</span></a></li><li><a href="code.html"><span class="nav-n">3.8</span><span class="nav-t">Exécuter du code</span></a></li><li><a href="famille.html"><span class="nav-n">3.9</span><span class="nav-t">Comptes famille</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>04</span>Référence</h2><ul><li><a href="cli.html"><span class="nav-n">4.1</span><span class="nav-t">Commande mav</span></a></li><li><a href="configuration.html"><span class="nav-n">4.2</span><span class="nav-t">Fichiers et variables</span></a></li><li><a href="api.html"><span class="nav-n">4.3</span><span class="nav-t">API HTTP</span></a></li><li><a href="securite.html"><span class="nav-n">4.4</span><span class="nav-t">Sécurité</span></a></li><li><a href="depannage.html"><span class="nav-n">4.5</span><span class="nav-t">Dépannage</span></a></li></ul></section><section class="nav-group"><h2 class="nav-ch"><span>05</span>Contribuer</h2><ul><li><a href="contribuer.html"><span class="nav-n">5.1</span><span class="nav-t">Contribuer</span></a></li><li><a href="agents-ia.html"><span class="nav-n">5.2</span><span class="nav-t">Pour les agents IA</span></a></li></ul></section><span class="nav-mark" aria-hidden="true"><svg class="pebble" viewBox="0 0 64 64" aria-hidden="true"><path class="pb-body" d="M55.00 34.00L54.92 36.34L54.70 38.25L54.32 40.02L53.79 41.67L53.11 43.22L52.30 44.67L51.34 46.03L50.24 47.28L49.02 48.43L47.66 49.47L46.18 50.39L44.59 51.21L42.88 51.90L41.05 52.47L39.10 52.92L37.02 53.24L34.76 53.44L32.00 53.50L29.24 53.44L26.98 53.24L24.90 52.92L22.95 52.47L21.12 51.90L19.41 51.21L17.82 50.39L16.34 49.47L14.98 48.43L13.76 47.28L12.66 46.03L11.70 44.67L10.89 43.22L10.21 41.67L9.68 40.02L9.30 38.25L9.08 36.34L9.00 34.00L9.08 31.66L9.30 29.75L9.68 27.98L10.21 26.33L10.89 24.78L11.70 23.33L12.66 21.97L13.76 20.72L14.98 19.57L16.34 18.53L17.82 17.61L19.41 16.79L21.12 16.10L22.95 15.53L24.90 15.08L26.98 14.76L29.24 14.56L32.00 14.50L34.76 14.56L37.02 14.76L39.10 15.08L41.05 15.53L42.88 16.10L44.59 16.79L46.18 17.61L47.66 18.53L49.02 19.57L50.24 20.72L51.34 21.97L52.30 23.33L53.11 24.78L53.79 26.33L54.32 27.98L54.70 29.75L54.92 31.66Z"/><g class="pb-eye"><circle class="pb-seed" cx="41" cy="26.5" r="5.6"/><circle class="pb-pupil" cx="41" cy="26.5" r="2.4"/></g></svg></span></nav>
+        <p class="side-foot"><a href="../llms.txt">llms.txt</a> · <a href="../llms-full.txt">llms-full.txt</a></p>
+      </aside>
+      <main class="main" id="content">
+        <article class="doc">
+          <header class="doc-head">
+            <p class="eyebrow">3.4 · Utiliser</p>
+            <h1>Les projets</h1>
+            <p class="lead">Réunir les conversations d&#x27;un même sujet, un déménagement, un voyage, un dossier, et donner à Mav ce qu&#x27;il doit savoir à chaque message, sans le répéter.</p>
+            <div class="doc-meta"><span class="read">1 min de lecture</span><div class="page-actions"><button type="button" class="act" data-copy-md="projets.md"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><span>Copier en Markdown</span></button><a class="act" href="projets.md"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Voir le .md</span></a><a class="act" href="https://github.com/SoaOaoS/mav/edit/main/docs/content/projets.md" rel="noopener" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg><span>Modifier</span></a></div></div>
+            
+          </header>
+          <div class="prose">
+<p>Un projet est <strong>un nom et un contexte</strong> : « Déménagement à Lyon », et quelques lignes que Mav doit garder en tête (« on emménage le 1er mars, deux chats, budget 1 200 € par mois »). Chaque conversation du projet reçoit ce contexte avec chaque message, comme le <a href="reponses.html#le-bilan-douverture">prompt général</a>. La mémoire, elle, reste commune à tout Mav.</p>
+<h2 id="creer-un-projet"><span class="h-num" aria-hidden="true">01</span><a class="h-anchor" href="#creer-un-projet" aria-label="Lien vers cette section">Créer un projet</a></h2>
+<ol class="steps"><li class="step"><span class="step-n" aria-hidden="true">1</span><h3 id="nommer"><a class="h-anchor" href="#nommer">Nommer</a></h3><div class="step-body"><p>Dans la barre latérale, <strong>Projects → +</strong>. Un nom suffit ; le contexte peut venir plus tard.</p></div></li><li class="step"><span class="step-n" aria-hidden="true">2</span><h3 id="donner-le-contexte"><a class="h-anchor" href="#donner-le-contexte">Donner le contexte</a></h3><div class="step-body"><p>Ce qui vaut pour toutes les conversations du projet : dates, contraintes, personnes, décisions déjà prises. 4 000 caractères au plus.</p></div></li><li class="step"><span class="step-n" aria-hidden="true">3</span><h3 id="y-travailler"><a class="h-anchor" href="#y-travailler">Y travailler</a></h3><div class="step-body"><p>Le projet devient le projet <strong>ouvert</strong> : la liste ne montre que ses conversations, l&#x27;accueil l&#x27;indique (<em>in Déménagement à Lyon</em>), et chaque nouvelle conversation y entre d&#x27;elle-même.</p></div></li></ol>
+<h2 id="ranger-les-conversations"><span class="h-num" aria-hidden="true">02</span><a class="h-anchor" href="#ranger-les-conversations" aria-label="Lien vers cette section">Ranger les conversations</a></h2>
+<ul><li><strong>All chats</strong>, dans la barre du projet, revient à toutes les conversations ; le projet n&#x27;est plus ouvert.</li><li>Le menu d&#x27;une conversation, <strong>Project…</strong>, la place dans un projet ou l&#x27;en sort.</li><li>Supprimer un projet <strong>ne supprime pas</strong> ses conversations : elles reviennent hors projet.</li></ul>
+<aside class="callout callout-tip"><p class="callout-label">Projet ou mémoire ?</p><p>Ce qui est vrai de vous, partout, va en <a href="memoire.html">mémoire</a> : « je suis végétarien ». Ce qui ne vaut que pour un sujet va dans son projet : « le propriétaire veut le dossier avant vendredi ».</p></aside>
+<h2 id="cote-api"><span class="h-num" aria-hidden="true">03</span><a class="h-anchor" href="#cote-api" aria-label="Lien vers cette section">Côté API</a></h2>
+<p>Les projets se lisent avec <code>GET /api/projects</code> et se modifient avec <code>POST /api/projects/save</code> ; voir l&#x27;<a href="api.html#projets">API</a>. Avec des comptes famille, chacun a ses propres projets.</p>
+          </div>
+          <nav class="pager" aria-label="Pages voisines"><a class="pager-prev" href="taches.html" rel="prev"><span class="pager-dir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Précédent</span><span class="pager-t">Tâches de fond et brouillons</span></a><a class="pager-next" href="connexions.html" rel="next"><span class="pager-dir">Suivant <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="pager-t">Connexions</span></a></nav>
+          <footer class="doc-foot">
+            <p>Une erreur, un manque ? Cette page vit dans <a href="https://github.com/SoaOaoS/mav/blob/main/docs/content/projets.md" rel="noopener" target="_blank"><code>docs/content/projets.md</code></a> : une pull request suffit.</p>
+            <p>Mav est un logiciel libre, sous licence MIT.</p>
+          </footer>
+        </article>
+      </main>
+      <aside class="toc" aria-label="Sur cette page">
+        <p class="toc-title">Sur cette page</p><div class="toc-rail"><i></i></div><ol><li class="toc-l2"><a href="#creer-un-projet">Créer un projet</a></li><li class="toc-l3"><a href="#nommer">Nommer</a></li><li class="toc-l3"><a href="#donner-le-contexte">Donner le contexte</a></li><li class="toc-l3"><a href="#y-travailler">Y travailler</a></li><li class="toc-l2"><a href="#ranger-les-conversations">Ranger les conversations</a></li><li class="toc-l2"><a href="#cote-api">Côté API</a></li></ol>
+      </aside>
+    </div>
+    <div class="scrim" hidden></div>
+    <dialog class="palette" aria-label="Rechercher">
+      <form method="dialog" class="pal-box">
+        <label class="pal-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input type="search" placeholder="Rechercher : routines, budget, API…" autocomplete="off" spellcheck="false" aria-label="Rechercher" /><kbd>Échap</kbd></label>
+        <div class="pal-results" role="listbox" aria-label="Résultats"></div>
+        <p class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>↵</kbd> ouvrir</span><span class="pal-count"></span></p>
+      </form>
+    </dialog>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="docs.js" defer></script>
+  </body>
+</html>

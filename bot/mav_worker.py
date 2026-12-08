@@ -305,8 +305,41 @@ def _resolve_condition(job: dict) -> tuple[bool, str]:
     return ok, why
 
 
+def goal_checkin(job: dict, today: datetime | None = None) -> str:
+    """What a goal asks at each of its check-ins: how it went, and the next
+    step, with the time left. Earlier check-ins are in the goal's chat."""
+    today = today or datetime.now()
+    try:
+        by = datetime.strptime(str(job.get("goal_by")), "%Y-%m-%d")
+        left = (by.date() - today.date()).days
+        when = f"by {by.strftime('%d %B %Y')} ({left} days left)" if left >= 0 else f"by {by.strftime('%d %B %Y')} (passed)"
+    except ValueError:
+        when = ""
+    return (
+        f"Check-in on my goal: {job['prompt']} {when}.\n"
+        "In my language and in a few lines: ask how it went since the last check-in (they are above in "
+        "this chat), say plainly whether I am on track for the date, and give the one next step for the "
+        "coming week. If the date has passed, ask whether I reached it."
+    )
+
+
 async def run_job(job: dict, extra_context: str = "") -> None:
     name = job["name"]
+    if job.get("kind") == "reminder":
+        # A reminder you set yourself: its words, at its time, even in the
+        # quiet hours you chose it for. No model, no cost.
+        notify(
+            f"⏰ {name}",
+            str(job.get("prompt") or "")[:300],
+            chat_id=job_owner(job),
+            topic="reminder",
+            level="important",
+            force=True,
+            dedup_key=f"reminder:{name}:{job.get('at', '')}",
+            channels=job.get("channels") or None,
+        )
+        log.info("reminder %s delivered", name)
+        return
     ok, why = _resolve_condition(job)
     if not ok:
         log.info("routine %s skipped: %s", name, why)
@@ -324,7 +357,8 @@ async def run_job(job: dict, extra_context: str = "") -> None:
     briefing = ocbriefing.is_briefing(job)
     context = await asyncio.to_thread(briefing_context, owner) if briefing else ""
     context = "\n\n".join(c for c in (context, extra_context) if c)
-    answer, tracker = await run_prompt(session_id, job["prompt"], agent, context, owner)
+    prompt = goal_checkin(job) if job.get("kind") == "goal" else job["prompt"]
+    answer, tracker = await run_prompt(session_id, prompt, agent, context, owner)
 
     if tracker.error:
         retries = int(job.get("retries", JOB_RETRIES))
@@ -352,7 +386,7 @@ async def run_job(job: dict, extra_context: str = "") -> None:
     # routine chat but cannot show in plain-text notifications: drop them.
     summary = plain_summary(answer)
     notify(
-        "☀️ Your briefing" if briefing else f"🔁 {name}",
+        "☀️ Your briefing" if briefing else f"🎯 {name}" if job.get("kind") == "goal" else f"🔁 {name}",
         summary,
         chat_id=owner,
         topic="briefing" if briefing else "routine",
@@ -617,6 +651,43 @@ def _mark_digest(now: datetime) -> None:
         pass
 
 
+def learned_this_week(chat_id: int = OWNER_ID, now: float | None = None) -> int:
+    """How many facts Mav learned by itself since they were last reviewed
+    (at most a week back). 0 without a database."""
+    now = now or time.time()
+    try:
+        rows = memory._q(
+            "select value from preferences where chat_id = %s and key = 'memory.reviewed_until' limit 1",
+            (chat_id,)) or []
+        since = max(int(rows[0]["value"]) if rows else 0, int(now) - 7 * 86400)
+        rows = memory._q(
+            "select count(*) as n from facts where chat_id = %s and coalesce(source, '') <> 'dashboard' and ts > %s",
+            (chat_id, since)) or []
+        return int(rows[0]["n"]) if rows else 0
+    except Exception as exc:  # noqa: BLE001
+        log.debug("memory review count: %s", exc)
+        return 0
+
+
+def memory_review_nudge(now: datetime, chat_id: int = OWNER_ID) -> bool:
+    """Sunday, with the recap: "Mav learned 4 things about you this week"."""
+    if now.weekday() != 6:
+        return False
+    n = learned_this_week(chat_id, now.timestamp())
+    if not n:
+        return False
+    notify(
+        "🧠 What Mav learned this week",
+        f"{n} thing{'s' if n > 1 else ''} about you, to look over on Today: keep, fix or forget.",
+        chat_id=chat_id,
+        topic="memory",
+        level="useful",
+        url="./",
+        dedup_key=f"memory-review:{now.strftime('%Y-%W')}",
+    )
+    return True
+
+
 async def digest_loop() -> None:
     """Once a day, send the collected low-priority alerts as one recap."""
     while True:
@@ -627,6 +698,7 @@ async def digest_loop() -> None:
                 _mark_digest(now)
                 if res.get("count"):
                     log.info("digest sent: %d item(s)", res["count"])
+                await asyncio.to_thread(memory_review_nudge, now)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001

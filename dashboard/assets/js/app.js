@@ -42,7 +42,9 @@ const DEMO_ANSWERS = {
 
 **Weather:** 19 °C and sunny — no umbrella needed. **Budget:** about 70 € per person.
 
-Want me to save this as a file, or make it a routine for your next free weekend?`,
+Want me to save this as a file, or make it a routine for your next free weekend?
+
+[[next: Find a vegetarian bouchon | Check Sunday's weather | Make it a routine for free weekends]]`,
   subs: `You're paying for **6 subscriptions — 74.94 € a month** (899 € a year).
 
 | Service | Per month | Last used |
@@ -58,11 +60,18 @@ Want me to save this as a file, or make it a routine for your next free weekend?
 
 [[file:subscriptions-2026.csv]]
 
-I put the table in a CSV, and drafted both cancellation emails for you to check.`,
+I put the table in a CSV, and drafted both cancellation emails for you to check.
+
+[[next: Show me the two emails | Remind me to check again in a month]]`,
 };
+/* The demo's "Learned this week" on Today. */
+const DEMO_LEARNED = [
+  { id: 101, fact: "Prefers trains to planes for trips under 5 hours", source: "assistant", ts: (Date.now() - 2 * 86400e3) / 1000 },
+  { id: 102, fact: "Julie's birthday is on 12 June", source: "assistant", ts: (Date.now() - 4 * 86400e3) / 1000 },
+];
 const DEMO_CHATS = {
   convs: [
-    { id: "demo-lyon", title: "Saturday in Lyon", agent: "assistant", updated: dmin(12) },
+    { id: "demo-lyon", title: "Saturday in Lyon", agent: "assistant", updated: dmin(12), project: "demo-prj-lyon" },
     { id: "demo-subs", title: "Subscriptions check", agent: "money", updated: dmin(55) },
     { id: "demo-r-umbrella", title: "Routine · Umbrella", agent: "assistant", routine: true, updated: dmin(180) },
     { id: "demo-r-inbox", title: "Routine · Inbox", agent: "assistant", routine: true, updated: dmin(150) },
@@ -819,11 +828,15 @@ function bootTrouble(attempt) {
     const b = $("#netBanner");
     b.hidden = false;
     b.querySelector("span").textContent = "Connecting to Mav…";
+    if (typeof pebbleState === "function") pebbleState("asleep");
   }
 }
 function bootDone() {
   booting = false;
-  if (!net.down) $("#netBanner").hidden = true;
+  if (!net.down) {
+    $("#netBanner").hidden = true;
+    if (typeof pebbleState === "function") pebbleState("");
+  }
   hideSplash();
 }
 
@@ -875,7 +888,7 @@ async function boot() {
     loadCalendars,
     loadFamily,
   ];
-  await Promise.allSettled([loadAgentsList(), loadConvs(), loadRoutines()]);
+  await Promise.allSettled([loadAgentsList(), loadConvs(), loadRoutines(), loadProjects()]);
   later.forEach((load) => Promise.resolve().then(load).catch(() => {}));
   route();
   if (!state.chat.id) renderThread();
@@ -885,7 +898,46 @@ async function boot() {
     history.replaceState(null, "", location.pathname + location.hash);
     openNotifById(notif);
   }
+  takeIncoming();
   bootDone();
+}
+
+/* Something handed to Mav from outside: shared from the phone's share sheet
+   (the service worker keeps the files for us), or an app shortcut. It lands
+   in the message box of a new chat, ready to send or to change. */
+async function takeIncoming() {
+  const q = new URLSearchParams(location.search);
+  const share = q.get("share");
+  const want = q.get("intent");
+  if (!share && !want) return;
+  history.replaceState(null, "", location.pathname + location.hash);
+  if (share === "failed") return toast("That could not be shared with Mav.", { error: true });
+  if (state.chat.id) newChat();
+  const box = $("#chatInput");
+  if (share) {
+    const text = q.get("text") || "";
+    if (text) {
+      box.value = text;
+      box.dispatchEvent(new Event("input"));
+    }
+    if (share === "files" && "caches" in window) {
+      try {
+        const cache = await caches.open("mav-share");
+        for (const req of await cache.keys()) {
+          const res = await cache.match(req);
+          const blob = await res.blob();
+          const name = decodeURIComponent(res.headers.get("X-Name") || "shared-file");
+          uploadFile(new File([blob], name, { type: blob.type }));
+          await cache.delete(req);
+        }
+      } catch (_) {
+        toast("The shared files could not be read.", { error: true });
+      }
+    }
+    toast("Shared with Mav: add a word if you like, then send.");
+  }
+  if (want && typeof setIntent === "function" && INTENTS.some((x) => x.form === want)) setIntent(want, false);
+  setTimeout(() => box.focus(), 50);
 }
 
 /* The status could not be read at start: keep trying in the background. */
@@ -921,6 +973,7 @@ function enterDemo() {
   document.body.classList.add("has-demo-banner");
   renderStatus({ mode: "mock" });
   renderAgentPills();
+  loadProjects();
   renderConvList();
   renderRoutines();
   route();

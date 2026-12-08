@@ -104,6 +104,7 @@ async function tellMeMore(n) {
    9. Routines
    ================================================================ */
 function jobMode(j) {
+  if (j.at) return "once";
   if (j.before_event) return "before";
   if (j.on_event) return "event";
   if (j.every_minutes) return "hours";
@@ -113,6 +114,7 @@ function jobMode(j) {
 }
 function jobWhen(j) {
   const mode = jobMode(j);
+  if (mode === "once") return onceText(j.at);
   if (mode === "before") return beforeText(j.before_event);
   if (mode === "event")
     return `when ${(j.on_event && j.on_event.kind) || "an event"} fires`;
@@ -129,6 +131,24 @@ function jobWhen(j) {
   return mode === "daily"
     ? `every day at ${j.time}`
     : `${fmtDays(j.days)} at ${j.time}`;
+}
+/* "once, Thu 4 Dec at 14:00" (or "today at…", "tomorrow at…"). */
+function onceText(at) {
+  const when = onceWhen(at);
+  return when ? `once, ${when}` : "once";
+}
+/* "tomorrow at 9:00 AM", "Fri 12 Dec at 6:30 PM", or "" for a bad date. */
+function onceWhen(at) {
+  const d = new Date(String(at).replace(" ", "T"));
+  if (isNaN(d)) return "";
+  const today = new Date();
+  const tmr = new Date();
+  tmr.setDate(today.getDate() + 1);
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  const hm = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const day = same(d, today) ? "today" : same(d, tmr) ? "tomorrow"
+    : d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  return `${day} at ${hm}`;
 }
 function currentRoutinesTab() {
   const a = $("[data-rtab].is-active");
@@ -572,6 +592,112 @@ const RECUR_ORDER = ["fr", "en", "es"];
 function recurLang(text) {
   return RECUR_ORDER.find((l) => RECUR_LANGS[l].recur.test(text)) || "en";
 }
+/* A one-time reminder in plain words: "rappelle-moi jeudi à 14 h d'appeler
+   le garage", "remind me tomorrow at 9 to send the invoice", "recuérdame
+   mañana a las 9 que llame". Needs a "remind me" and a date or a time, and
+   no repetition (that is a routine). Returns a draft, or null. */
+const REMIND_RE =
+  /\b(remind me|remember to|don'?t let me forget|rappelle[- ]moi|fais[- ]moi penser|n'oublie pas de|pense à me|recu[eé]rdame|no me dejes olvidar)\b/i;
+const WD = {
+  sun: /\b(sunday|dimanche|domingo)\b/i,
+  mon: /\b(monday|lundi|lunes)\b/i,
+  tue: /\b(tuesday|mardi|martes)\b/i,
+  wed: /\b(wednesday|mercredi|mi[eé]rcoles)\b/i,
+  thu: /\b(thursday|jeudi|jueves)\b/i,
+  fri: /\b(friday|vendredi|viernes)\b/i,
+  sat: /\b(saturday|samedi|s[aá]bado)\b/i,
+};
+function detectReminder(text, now = new Date()) {
+  if (!text || text.length > 400 || text.startsWith("/") || !REMIND_RE.test(text)) return null;
+  if (detectRoutine(text)) return null;
+  const t = text.toLowerCase();
+  const at = new Date(now);
+  at.setSeconds(0, 0);
+  let dated = false;
+  let timed = false;
+  const strip = [];
+  // In N minutes / hours.
+  let m = t.match(/\b(?:in|dans|en)\s+(\d{1,3})\s*(min(?:ute)?s?|minutos?|h(?:ours?|eures?)?|horas?)\b/);
+  if (m) {
+    const n = Number(m[1]);
+    at.setTime(at.getTime() + n * (m[2].startsWith("m") ? 60e3 : 3600e3));
+    dated = timed = true;
+    strip.push(m[0]);
+  } else {
+    if (/\b(day after tomorrow|apr[eè]s[- ]demain|pasado ma[nñ]ana)\b/.test(t)) {
+      at.setDate(at.getDate() + 2);
+      dated = true;
+      strip.push(t.match(/\b(day after tomorrow|apr[eè]s[- ]demain|pasado ma[nñ]ana)\b/)[0]);
+    } else if (/\b(tomorrow|demain|ma[nñ]ana)\b/.test(t)) {
+      at.setDate(at.getDate() + 1);
+      dated = true;
+      strip.push(t.match(/\b(tomorrow|demain|ma[nñ]ana)\b/)[0]);
+    } else if (/\b(today|tonight|aujourd'hui|ce soir|hoy|esta noche)\b/.test(t)) {
+      dated = true;
+      strip.push(t.match(/\b(today|tonight|aujourd'hui|ce soir|hoy|esta noche)\b/)[0]);
+      if (/\b(tonight|ce soir|esta noche)\b/.test(t)) at.setHours(20, 0);
+    } else {
+      const day = Object.keys(WD).find((k) => WD[k].test(t));
+      if (day) {
+        const want = ALL_DAYS.indexOf(day) >= 0 ? ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(day) : -1;
+        let add = (want - at.getDay() + 7) % 7;
+        if (add === 0) add = 7; // "jeudi" said on a Thursday: next week
+        at.setDate(at.getDate() + add);
+        dated = true;
+        strip.push(t.match(WD[day])[0]);
+      } else {
+        m = t.match(/\b(?:on the |le |el )?(\d{1,2})(?:st|nd|rd|th|er)?\b(?=\s*(?:à|at|a las|,|$|\s))/);
+        if (m && /\b(on the|le|el)\s+\d/.test(t)) {
+          const d = Number(m[1]);
+          if (d >= 1 && d <= 31) {
+            if (d < at.getDate()) at.setMonth(at.getMonth() + 1);
+            at.setDate(d);
+            dated = true;
+            strip.push(m[0]);
+          }
+        }
+      }
+    }
+    // The time: 14:30, 14h30, 14 h, 2pm, 2:30 pm, a las 9.
+    // (No \b before "à": JavaScript counts accented letters as non-word.)
+    m = t.match(/(?:^|\s)(?:at|à|vers|a las?)\s*(\d{1,2})(?:\s*[:h]\s*(\d{2}))?\s*(am|pm|h)?\b/) ||
+      t.match(/\b(\d{1,2})(?:\s*[:h]\s*(\d{2}))?\s*(am|pm|h)\b/);
+    if (m) {
+      let hh = Number(m[1]);
+      const mm = Number(m[2] || 0);
+      if (m[3] === "pm" && hh < 12) hh += 12;
+      if (m[3] === "am" && hh === 12) hh = 0;
+      if (hh <= 23 && mm <= 59) {
+        at.setHours(hh, mm);
+        timed = true;
+        strip.push(m[0]);
+      }
+    }
+  }
+  if (!dated && !timed) return null;
+  if (!timed && !/\b(tonight|ce soir|esta noche)\b/.test(t)) at.setHours(9, 0);
+  if (!dated && at <= now) at.setDate(at.getDate() + 1); // a time already past today: tomorrow
+  // What to be reminded of: the sentence without "remind me" and the when.
+  let what = text.replace(REMIND_RE, " ");
+  for (const s of strip) what = what.replace(new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), " ");
+  what = what
+    .replace(/^\s*(?:,|to|de|d'|que|of|que\s+)\s*/i, "")
+    .replace(/\s+/g, " ")
+    .replace(/^\s*(?:to|de|d'|que)\s+/i, "")
+    .replace(/^d'/i, "")
+    .trim()
+    .replace(/^./, (c) => c.toUpperCase());
+  if (!what) what = text.trim();
+  const pad = (n) => String(n).padStart(2, "0");
+  return {
+    mode: "once",
+    kind: "reminder",
+    at: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`,
+    prompt: what,
+    name: what.split(/\s+/).slice(0, 4).join(" ").replace(/[^\p{L}\p{N}\s.-]/gu, "").trim() || "Reminder",
+  };
+}
+
 function detectRoutine(text) {
   if (!text || text.length > 400 || text.startsWith("/")) return null;
   const lang = RECUR_ORDER.find((l) => RECUR_LANGS[l].recur.test(text));
@@ -688,7 +814,15 @@ function draftToJob(d) {
     enabled: true,
     description: d.description || "",
   };
-  if (d.mode === "hours") {
+  if (d.kind === "goal") {
+    job.kind = "goal";
+    job.goal_by = String(d.goal_by || "").slice(0, 10);
+    if (d.goal_since) job.goal_since = d.goal_since;
+  }
+  if (d.mode === "once") {
+    job.at = String(d.at || "").replace("T", " ").slice(0, 16);
+    job.kind = d.kind === "routine" ? "routine" : "reminder";
+  } else if (d.mode === "hours") {
     const mult = d.unit === "minutes" ? 1 : 60;
     job.every_minutes = Math.max(5, Math.round(d.hours * mult));
   } else if (d.mode === "monthly") {
@@ -769,6 +903,14 @@ function offerRoutine(d) {
   scrollToBottom();
 }
 
+/* An hour from now, rounded to the next quarter: the default "once". */
+function defaultOnce() {
+  const d = new Date(Date.now() + 3600e3);
+  d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function editRoutine(src, existing = false) {
   const isNew = !existing;
   let d;
@@ -826,15 +968,20 @@ function editRoutine(src, existing = false) {
   const form = document.createElement("form");
   form.className = "form";
   form.innerHTML = `
-    <div class="field"><label>What should Mav do?</label>
+    ${d.kind === "goal" ? `<div class="field"><label>Your goal</label>
+      <textarea name="prompt" required placeholder="e.g. Run a half-marathon in under 2 hours">${esc(d.prompt || "")}</textarea>
+      <small>Mav checks in at each run below: how it went, whether you are on track, the next step.</small></div>
+    <div class="field"><label>By</label><input type="date" name="goal_by" value="${esc(d.goal_by || "")}" required></div>` : `<div class="field"><label>What should Mav do?</label>
       <textarea name="prompt" required placeholder="e.g. Tell me if I need an umbrella today, and what to wear.">${esc(d.prompt || "")}</textarea>
-      <small>Write it like a message to Mav. If there's nothing worth telling you, it stays quiet.</small></div>
+      <small>Write it like a message to Mav. If there's nothing worth telling you, it stays quiet.</small></div>`}
     <div class="field"><span class="field-label">When</span>
       <div class="segmented" data-modes>
-        <button type="button" data-m="daily">Every day</button><button type="button" data-m="weekly">Some days</button><button type="button" data-m="monthly">Once a month</button><button type="button" data-m="hours">Every few hours</button><button type="button" data-m="event">On an event</button><button type="button" data-m="before" ${state.calendars && state.calendars.length ? "" : "hidden"}>Before a meeting</button>
+        <button type="button" data-m="once">Once</button><button type="button" data-m="daily">Every day</button><button type="button" data-m="weekly">Some days</button><button type="button" data-m="monthly">Once a month</button><button type="button" data-m="hours">Every few hours</button><button type="button" data-m="event">On an event</button><button type="button" data-m="before" ${state.calendars && state.calendars.length ? "" : "hidden"}>Before a meeting</button>
       </div></div>
     <div class="when-row">
       <div class="field" data-f="time"><label>At</label><input type="time" name="time" value="${esc(d.time)}"></div>
+      <div class="field" data-f="once"><label>On</label><input type="datetime-local" name="at" value="${esc(String(d.at || defaultOnce()).replace(" ", "T"))}">
+        <label class="check"><input type="checkbox" name="just_remind" ${d.kind === "routine" ? "" : "checked"}> just remind me with these words (no model)</label></div>
       <div class="field" data-f="days"><span class="field-label">On</span><div class="days">${ALL_DAYS.map((x) => `<button type="button" data-day="${x}" class="${d.days.includes(x) ? "is-on" : ""}">${DAY_NAMES[x]}</button>`).join("")}</div></div>
       <div class="field" data-f="monthly">
         <label>Day(s) of the month</label>
@@ -906,7 +1053,8 @@ function editRoutine(src, existing = false) {
       .querySelectorAll("[data-m]")
       .forEach((b) => b.classList.toggle("is-active", b.dataset.m === x));
     form.querySelector('[data-f="time"]').hidden =
-      x === "hours" || x === "event" || x === "before";
+      x === "hours" || x === "event" || x === "before" || x === "once";
+    form.querySelector('[data-f="once"]').hidden = x !== "once";
     form.querySelector('[data-f="before"]').hidden = x !== "before";
     form.querySelector('[data-f="days"]').hidden = x !== "weekly";
     form.querySelector('[data-f="monthly"]').hidden = x !== "monthly";
@@ -942,6 +1090,10 @@ function editRoutine(src, existing = false) {
       agent: fd.get("agent"),
       mode,
       time: fd.get("time"),
+      at: fd.get("at"),
+      kind: d.kind === "goal" ? "goal" : fd.get("just_remind") ? "reminder" : "routine",
+      goal_by: fd.get("goal_by") || "",
+      goal_since: d.goal_since || "",
       hours: Number(fd.get("hours") || 1),
       unit: fd.get("unit") === "minutes" ? "minutes" : "hours",
       days: [...form.querySelectorAll("[data-day].is-on")].map(
@@ -962,6 +1114,10 @@ function editRoutine(src, existing = false) {
       description: existing ? d.description : "",
       channels: pickedChannels(form),
     });
+    if (mode === "once" && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(job.at || "")) {
+      toast("Pick a date and a time.", { error: true });
+      return false;
+    }
     if (mode === "weekly" && !job.days.length) {
       toast("Pick at least one day.", { error: true });
       return false;

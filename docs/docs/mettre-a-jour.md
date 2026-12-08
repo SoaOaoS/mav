@@ -25,6 +25,17 @@ mav update --channel main  # suivre la branche principale plutôt que les versio
 ```
 :::
 
+### Si la nouvelle version ne répond pas {#retour-arriere}
+
+Avec l'installeur, `mav update` **vérifie** que tout répond après l'installation : les trois services tournent, le moteur se dit en bonne santé et l'application répond, pendant 90 secondes au plus (`MAV_VERIFY_SECONDS`). Sinon, il **revient seul à la version d'avant** et le dit :
+
+```text
+! Mav v3.2.0 does not answer after the update: going back to v3.1.0.
+Back to v3.1.0. The update to v3.2.0 is logged in /var/log/mav-install.log.
+```
+
+Vos réglages et vos données ne sont pas touchés : seule l'application change de version. Avec Docker, revenez en arrière en fixant `MAV_VERSION` à l'ancienne version, puis `docker compose up -d`.
+
 ### Les numéros de version
 
 Chaque modification de la branche principale publie une version, numérotée selon le [versionnement sémantique](https://semver.org/lang/fr/) à partir des messages de commit : `feat!` pour une rupture (4.0.0), `feat` pour une fonction (3.2.0), le reste pour un correctif (3.1.1). Les notes de chaque version sont sur la [page des versions](https://github.com/SoaOaoS/mav/releases).

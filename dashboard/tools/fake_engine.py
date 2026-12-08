@@ -135,6 +135,9 @@ def recap_for(body: dict) -> str:
     return f"You'd like me to look into “{asked}”: I'll check a source first."
 
 
+NEXT_STEPS = "[[next: Make it a weekly routine | Tell me more]]"
+
+
 def add_multi_step(sid: str, body: dict) -> None:
     """A delegating turn: helper step, then the answer written word by word."""
     user = {
@@ -173,7 +176,7 @@ def add_multi_step(sid: str, body: dict) -> None:
             {"type": "tool", "id": _pid(), "callID": "call_2", "tool": "webfetch",
              "state": {"status": "completed", "title": "https://example.org/answer",
                        "input": {"url": "https://example.org/answer", "format": "markdown"},
-                       "output": "# Answer\n\nThe page says hello.",
+                       "output": "# Answer\n\nThe page says hello. Lunch menu: 24,50 €.",
                        "time": {"start": start, "end": start + 420}}})
         step["info"]["finish"] = "tool-calls"
     _part(sid, step, step["parts"][1])
@@ -188,7 +191,7 @@ def add_multi_step(sid: str, body: dict) -> None:
         MESSAGES[sid].append(final)
     _touch(sid, final)
     _part(sid, final, final["parts"][0])
-    words = reply_for(body).split(" ")
+    words = (reply_for(body) + "\n\nThe menu is 24,50 € and it opens at 11:30.\n\n" + NEXT_STEPS).split(" ")
     for i in range(len(words)):
         time.sleep(OPTS["word_delay"])
         if OPTS["legacy"]:
@@ -238,7 +241,13 @@ def add_exchange(sid: str, body: dict, delay: float) -> dict:
 MODEL_FILES = ("image/", "application/pdf", "text/plain")
 
 
-def add_refusal(sid: str, body: dict, mime: str) -> None:
+def add_model_down(sid: str, body: dict) -> None:
+    """A model whose provider is down (model id "broken"): the step ends with
+    an API error and nothing written, as when a provider is unreachable."""
+    add_refusal(sid, body, "", message="Provider unreachable: connection refused")
+
+
+def add_refusal(sid: str, body: dict, mime: str, message: str = "") -> None:
     """What the engine does when the provider refuses the request: the step
     ends with an error and a completion time, but no finish."""
     user = {
@@ -257,7 +266,7 @@ def add_refusal(sid: str, body: dict, mime: str) -> None:
     with LOCK:
         answer["info"]["time"]["completed"] = now_ms()
         answer["info"]["error"] = {"name": "APIError", "data": {
-            "message": f"messages.0.content.1: media type {mime} is not supported", "isRetryable": False}}
+            "message": message or f"messages.0.content.1: media type {mime} is not supported", "isRetryable": False}}
     _touch(sid, answer)
     publish({"type": "session.error", "properties": {"sessionID": sid, "error": answer["info"]["error"]}})
     idle(sid)
@@ -388,6 +397,8 @@ class H(BaseHTTPRequestHandler):
                            if x.get("type") == "file" and not str(x.get("mime", "")).startswith(MODEL_FILES)]
                 if refused:
                     target, args = add_refusal, (sid, body, refused[0])
+                if (body.get("model") or {}).get("modelID") == "broken":
+                    target, args = add_model_down, (sid, body)
                 threading.Thread(target=target, args=args, daemon=True).start()
                 return self.send(200, {})
             if p[2] == "message":
