@@ -179,7 +179,7 @@ class MigrateToDockerTest(unittest.TestCase):
         self.env_dash.write_text(self.env_dash.read_text().replace("user=mav", "user=bob"))
         r = self.run_script("--yes")
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("docs.html#migrate", r.stderr)
+        self.assertIn("docs/installer.html#passer-a-docker", r.stderr)
 
 
 if __name__ == "__main__":
