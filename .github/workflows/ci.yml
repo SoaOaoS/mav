@@ -47,7 +47,7 @@ jobs:
             scripts/next-version.sh scripts/agent-hashes.sh scripts/build-demo.sh scripts/migrate-to-docker.sh docker/entrypoint.sh dashboard/tools/make_certs.sh tests/*.sh
 
       - name: Python (compile)
-        run: python3 -m py_compile bot/*.py dashboard/server/*.py dashboard/tools/*.py
+        run: python3 -m py_compile bot/*.py dashboard/server/*.py dashboard/tools/*.py scripts/build-docs.py
 
       # Undefined names, unused imports, shadowed variables: pyflakes rules.
       - name: Python (lint)
@@ -61,9 +61,20 @@ jobs:
             node --check "$f"
           done
           node --check docs/site.js
+          node --check docs/docs/docs.js
+          node --check docs/docs/theme.js
 
       - name: JSON
-        run: python3 -m json.tool dashboard/mcp-catalog.json > /dev/null
+        run: |
+          python3 -m json.tool dashboard/mcp-catalog.json > /dev/null
+          python3 -m json.tool docs/content/nav.json > /dev/null
+
+      # The documentation is built from docs/content: the built pages, the
+      # search index and llms.txt must match their sources.
+      - name: Documentation up to date
+        run: |
+          python3 scripts/build-docs.py --check \
+            || { echo "::error::run scripts/build-docs.py and commit docs/"; exit 1; }
 
       - name: Helper checksums up to date
         run: |

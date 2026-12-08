@@ -19,7 +19,7 @@ keeps an eye on it or remembers it — and only comes back when it matters.
 
 `curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash`
 
-[Live demo](https://getmav.dev/demo/) · [Website](https://getmav.dev/) · [Documentation (FR)](https://getmav.dev/docs.html) · [What's next](docs/FEATURES.md)
+[Live demo](https://getmav.dev/demo/) · [Website](https://getmav.dev/) · [Documentation (FR)](https://getmav.dev/docs/) · [What's next](docs/FEATURES.md)
 
 </div>
 

@@ -79,15 +79,15 @@ done
 
 [[ -n "$HOME_OLD" && -d "$HOME_OLD" ]] || die "Cannot find the install's home folder (MAV_USER_HOME in $ENV_DASH)."
 [[ "${PG_USER:-mav}" == mav && "${PG_DB:-mav}" == mav ]] ||
-  die "The database user/name are $PG_USER/$PG_DB; the Docker stack expects mav/mav. Move it by hand: see docs.html#migrate."
+  die "The database user/name are $PG_USER/$PG_DB; the Docker stack expects mav/mav. Move it by hand: see https://getmav.dev/docs/installer.html#passer-a-docker"
 [[ -n "$PG_PASS" ]] || die "No database password in $ENV_DASH (PG_DSN)."
 case "$PG_PASS" in *[!A-Za-z0-9._~+-]*)
-  die "The database password has characters .env cannot hold safely. Change it, or move by hand: see docs.html#migrate." ;;
+  die "The database password has characters .env cannot hold safely. Change it, or move by hand: see https://getmav.dev/docs/installer.html#passer-a-docker" ;;
 esac
 
 PG_VOLUME="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' "$PG_CONTAINER" 2>/dev/null || true)"
 [[ -z "$PG_VOLUME" || "$PG_VOLUME" == mav_pgdata ]] ||
-  die "The memory database lives in volume '$PG_VOLUME', not mav_pgdata. Move it by hand: see docs.html#migrate."
+  die "The memory database lives in volume '$PG_VOLUME', not mav_pgdata. Move it by hand: see https://getmav.dev/docs/installer.html#passer-a-docker"
 if docker volume inspect mav_mav-data >/dev/null 2>&1; then
   die "A Docker install already has data here (volume mav_mav-data). Remove it first if it holds nothing you need: docker compose down && docker volume rm mav_mav-data"
 fi

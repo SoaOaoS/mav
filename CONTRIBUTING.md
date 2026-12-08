@@ -42,6 +42,8 @@ python3 -m unittest discover -s tests
   `docs/demo/`.
 - Changed a helper in `agents/`? Commit, run `scripts/agent-hashes.sh`, commit
   `agents/shipped.sha256`.
+- Changed the documentation? Edit `docs/content/*.md`, run
+  `scripts/build-docs.py`, commit `docs/`.
 - A new screen or interaction? Add a browser test (`tests/test_e2e_*.py`).
 
 To work on the web app without a model, see

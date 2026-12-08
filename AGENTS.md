@@ -55,7 +55,9 @@ dashboard/
   server/mav_fs.py        same helpers as bot/ocfs.py, for the server and its CLIs
   tools/fake_engine.py    a stand-in for opencode, used by every test
   tools/mav_code.py mav_memory.py   stdio MCP servers Mav installs into the engine
-docs/                   website (index.html), docs (docs.html), demo copy, brand, roadmap
+docs/                   website (index.html), demo copy, brand, roadmap
+  content/*.md            the documentation's sources (French); nav.json orders them
+  docs/                   the built documentation (scripts/build-docs.py), docs.css/js by hand
 scripts/                mav CLI, schema.sql, release helpers, demo build
 tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py)
 ```
@@ -123,7 +125,10 @@ tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py
 
 **Text**
 - App strings are English (tests match them). The website and the docs
-  (`docs/index.html`, `docs/docs.html`) are French: plain, precise, no hype.
+  (`docs/index.html`, `docs/content/*.md`) are French: plain, precise, no hype.
+- The docs are built: edit `docs/content/*.md`, run `scripts/build-docs.py`,
+  commit `docs/` (CI runs `scripts/build-docs.py --check`). Never edit
+  `docs/docs/*.html` by hand; `docs/docs/docs.css|js` are hand-written.
 - Comments say why, in full sentences, next to the code they explain.
 - Commits are Conventional Commits; the type decides the version
   (`feat!` major, `feat` minor, anything else patch; see `CONTRIBUTING.md`).

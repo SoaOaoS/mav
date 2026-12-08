@@ -1,0 +1,47 @@
+---
+title: Fichiers et variables
+nav: Fichiers et variables
+description: Où Mav range ses réglages et ses données, et les variables d'environnement qui changent son comportement.
+replaces: fichiers>les-fichiers
+---
+
+## Les fichiers {#les-fichiers}
+
+| Installeur | Docker | Contenu |
+| --- | --- | --- |
+| `/etc/mav-dashboard.env` | `/data/config/mav.env` | Application : adresse, ports, HTTPS, base de données, aide par défaut |
+| `/etc/mav.env` | `/data/config/mav.env` | Worker : heures calmes, heure du récap, base de données |
+| `/etc/mav-server.env` | `/data/config/server.env` | Moteur : clés des fournisseurs, recherche web |
+| `~/.config/opencode/` | `/data/home/.config/opencode/` | Configuration du moteur (`opencode.json`), instructions (`AGENTS.md`), aides (`agent/`) |
+| `~/bot/` | `/data/bot/` | Routines (`jobs.json`), comptes, coûts, médias, clés de notification |
+| `dashboard/server/prompt_general.md` | `/app/dashboard/server/prompt_general.md` | Le [prompt général](reponses.md#le-bilan-douverture) |
+
+Après une modification à la main : `mav restart`, ou `docker compose restart`. Les fichiers qui contiennent des secrets sont gardés en lecture pour le seul propriétaire (`0600`).
+
+## Docker : le fichier .env
+
+| Variable | Par défaut | Rôle |
+| --- | --- | --- |
+| `MAV_VERSION` | `latest` | La version de l'image (`v3.1.0`…) |
+| `MAV_BIND` | `0.0.0.0` | Où l'application écoute ; `127.0.0.1` pour la machine seule |
+| `MAV_PORT` | `8787` | Son port |
+| `POSTGRES_PASSWORD` | à changer | Le mot de passe de la base (lettres et chiffres) |
+| `TZ` | `UTC` | Le fuseau horaire, pour les heures des routines |
+| `MAV_PROVIDER`, `MAV_MODEL`, `MAV_BASE_URL`, `MAV_PROVIDER_APIKEY` | | Connecter un modèle au premier démarrage |
+
+## Variables utiles
+
+| Variable | Par défaut | Rôle |
+| --- | --- | --- |
+| `MAV_API_BIND`, `MAV_API_PORT` | `0.0.0.0`, `8787` | Adresse et port de l'application (installeur) |
+| `MAV_TLS_PORT`, `MAV_TLS_CERT`, `MAV_TLS_KEY` | | HTTPS servi par Mav lui-même ; port vide : pas de HTTPS |
+| `MAV_AUTH` | `on` | `off` coupe la connexion, seulement derrière votre propre proxy authentifiant |
+| `PG_DSN` | | La base Postgres de la mémoire |
+| `NOTIFY_QUIET` | `23-7` | Les heures calmes |
+| `DIGEST_HOUR` | `19` | L'heure du récap quotidien |
+| `MAV_CODE_DIR` | `~/workspace/code` | Le dossier où le code s'exécute |
+| `MAV_GENERAL_PROMPT` | `prompt_general.md` | Un autre fichier de prompt général ; un fichier vide le désactive |
+| `MAV_STREAM_IDLE` | `240` | Secondes sans progrès du moteur avant d'abandonner une réponse |
+| `MAV_MAX_BODY` | `64 Mio` | Taille maximale d'une requête (pièces jointes) |
+| `MAV_STOP_GRACE` | `10` | Docker : secondes laissées au moteur pour s'arrêter avant d'être forcé |
+| `OPENCODE_ENABLE_EXA` | | `1` active la recherche web intégrée (le réglage le fait pour vous) |
