@@ -19,7 +19,8 @@ It writes, all deterministic (run it twice: no diff):
 
 Markdown: the usual (headings, lists, tables, code, links, bold, italic,
 inline code, raw HTML), plus callouts (> [!NOTE] / [!TIP] / [!WARNING] /
-[!DANGER]) and three blocks:
+[!DANGER]), code with a file name and lines to point at
+(```bash title="install.sh" {2,4-5}), and these blocks:
 
   :::tabs install            :::steps                 :::endpoint POST /api/x member
   @tab Docker                ### First                Body of the card.
@@ -27,6 +28,15 @@ inline code, raw HTML), plus callouts (> [!NOTE] / [!TIP] / [!WARNING] /
   @tab Installer             ### Second
   ...                        ...
   :::                        :::
+
+  :::journeys                (the home page: where to start, by need)
+  @path Je découvre Mav | listening
+  One sentence.
+  - [A page](page.md)
+  :::
+
+The look is docs/assets/mav.css (shared with the website) and
+docs/docs/docs.css; the behaviour docs/assets/mav.js and docs/docs/docs.js.
 
     scripts/build-docs.py           build
     scripts/build-docs.py --check   fail if the built files are not up to date
@@ -81,7 +91,8 @@ def plain(md: str) -> str:
     t = re.sub(r"<[^>]+>", " ", t)
     t = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", t)
     t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
-    t = re.sub(r"^:::.*$|^@tab .*$|^>\s*\[![A-Z]+\]", " ", t, flags=re.M)
+    t = re.sub(r"^:::.*$|^@tab .*$|^@path .*$|^>\s*\[![A-Z]+\]", " ", t, flags=re.M)
+    t = re.sub(r"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-*:?\s*\|?\s*$", " ", t, flags=re.M)  # a table's rule
     t = re.sub(r"^\s*(?:[-*]|\d+\.)\s+", " ", t, flags=re.M)
     t = re.sub(r"[*_`>#|]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
@@ -213,13 +224,14 @@ class Renderer:
             if m:
                 lang, info = m.group(2), m.group(3)
                 title = (re.search(r'title="([^"]+)"', info) or [None, ""])[1]
+                marks = (re.search(r"\{([\d,\s-]+)\}", info) or [None, ""])[1]
                 body = []
                 i += 1
                 while i < len(lines) and not lines[i].strip().startswith("```"):
                     body.append(lines[i][len(m.group(1)):] if lines[i].startswith(m.group(1)) else lines[i])
                     i += 1
                 i += 1
-                out.append(self.code("\n".join(body), lang, title))
+                out.append(self.code("\n".join(body), lang, title, marks))
                 continue
             # Containers.
             m = re.match(r"^:::(\w+)\s*(.*)$", s)
@@ -247,12 +259,10 @@ class Renderer:
                 inner = inline(text, self.ctx)
                 if level <= 3:
                     self.toc.append((level, hid, html.unescape(re.sub(r"<[^>]+>", "", inner))))
-                num = ""
                 if level == 2:
                     self.h2 += 1
-                    num = f'<span class="h-num" aria-hidden="true">{self.h2:02d}</span>'
-                out.append(f'<h{level} id="{hid}">{num}<a class="h-anchor" href="#{hid}" aria-label="Lien vers cette section">'
-                           f"{inner}</a></h{level}>")
+                out.append(f'<h{level} id="{hid}"><a class="h-anchor" href="#{hid}">{inner}'
+                           f'<span class="h-link" aria-hidden="true">#</span></a></h{level}>')
                 i += 1
                 continue
             # Callout / quote.
@@ -353,14 +363,26 @@ class Renderer:
         return (f'<div class="table-wrap"><table><thead><tr>{th}</tr></thead>'
                 f"<tbody>{''.join(body)}</tbody></table></div>")
 
-    def code(self, code: str, lang: str, title: str = "") -> str:
-        label = title or {"bash": "Terminal", "sh": "Terminal", "json": "JSON", "python": "Python",
-                          "http": "HTTP", "sse": "Flux SSE", "env": "Fichier .env", "ini": "Réglages",
-                          "text": "Texte", "": ""}.get(lang.lower(), lang)
+    def code(self, code: str, lang: str, title: str = "", marks: str = "") -> str:
+        kind = {"bash": "Terminal", "sh": "Terminal", "console": "Terminal", "json": "JSON", "python": "Python",
+                "py": "Python", "http": "HTTP", "sse": "Flux SSE", "env": "Fichier .env", "dotenv": "Fichier .env",
+                "ini": "Réglages", "text": "Texte", "": "Texte"}.get(lang.lower(), lang)
         cls = f"lang-{lang.lower()}" if lang else "lang-text"
-        head = (f'<div class="code-head"><span class="code-label">{html.escape(label)}</span>'
-                f'<button class="copy" type="button" aria-label="Copier le code"><span>Copier</span></button></div>')
-        return f'<figure class="code {cls}">{head}<pre><code>{highlight(code, lang)}</code></pre></figure>'
+        name = (f'<span class="code-file">{html.escape(title)}</span><span class="code-kind">{html.escape(kind)}</span>'
+                if title else f'<span class="code-kind">{html.escape(kind)}</span>')
+        head = (f'<div class="code-head">{name}'
+                f'<button class="copy" type="button" aria-label="Copier le code">{ICON["copy"]}{ICON["done"]}'
+                f'<span>Copier</span></button></div>')
+        body = highlight(code, lang)
+        lit = lines_to_mark(marks)
+        if lit:
+            rows = body.split("\n")
+            # Only when every line closes its own tags (a string never runs
+            # over two lines): the marked lines get a band.
+            if all(r.count("<span") == r.count("</span>") for r in rows):
+                body = "\n".join(f'<span class="line is-marked">{r}</span>' if k + 1 in lit else r
+                                 for k, r in enumerate(rows))
+        return f'<figure class="code {cls}">{head}<pre tabindex="0"><code>{body}</code></pre></figure>'
 
     def container(self, kind: str, args: str, body: list[str]) -> str:
         if kind == "tabs":
@@ -407,20 +429,39 @@ class Renderer:
                 if not m:
                     continue
                 rows.append(f'<li><a class="path" href="{html.escape(self.ctx["link"](m.group(2)))}">'
-                            f'<span class="path-n">{k:02d}</span><span class="path-t">{html.escape(m.group(1))}</span>'
+                            f'<span class="path-t">{html.escape(m.group(1))}</span>'
                             f'<span class="path-d">{inline(m.group(3), self.ctx)}</span>'
                             f'<span class="path-go" aria-hidden="true">{ICON["arrow"]}</span></a></li>')
-            return f'<ol class="paths">{"".join(rows)}</ol>'
+            return f'<ul class="paths">{"".join(rows)}</ul>'
         if kind == "contents":
             chapters = []
-            for ci, ch in enumerate(self.ctx["nav"], 1):
+            for ch in self.ctx["nav"]:
                 items = "".join(
-                    f'<li><a href="{p["url"]}"><span class="ct-n">{p["num"]}</span><span class="ct-t">{html.escape(p["title"])}</span>'
+                    f'<li><a href="{p["url"]}"><span class="ct-t">{html.escape(p["title"])}</span>'
                     f'<span class="ct-d">{html.escape(p["description"])}</span></a></li>'
                     for p in ch["pages"] if p["slug"] != "index")
-                chapters.append(f'<section class="ct-ch"><h3 class="ct-h"><span>{ci:02d}</span>{html.escape(ch["chapter"])}</h3>'
-                                f'<ol>{items}</ol></section>')
+                chapters.append(f'<section class="ct-ch"><p class="ct-h">{html.escape(ch["chapter"])}</p>'
+                                f'<ul>{items}</ul></section>')
             return f'<div class="contents">{"".join(chapters)}</div>'
+        if kind == "journeys":
+            paths: list[tuple[str, str, list[str]]] = []
+            for line in body:
+                m = re.match(r"^\s*@path\s+(.+?)(?:\s*\|\s*([a-z]+))?\s*$", line)
+                if m:
+                    paths.append((m.group(1), m.group(2) or "idle", []))
+                elif paths:
+                    paths[-1][2].append(line)
+            cards = []
+            for title, state, lines_ in paths:
+                intro = " ".join(x.strip() for x in lines_ if x.strip() and not x.strip().startswith("- "))
+                links = "".join(
+                    f'<li><a href="{html.escape(self.ctx["link"](m.group(2)))}">{inline(m.group(1), self.ctx)}'
+                    f'{ICON["arrow"]}</a></li>'
+                    for x in lines_ if (m := re.match(r"^\s*-\s+\[([^\]]+)\]\(([^)\s]+)\)", x)))
+                cards.append(f'<section class="journey"><span class="mav is-calm" data-mav data-state="{state}" aria-hidden="true"></span>'
+                             f'<p class="journey-t">{html.escape(title)}</p><p class="journey-d">{inline(intro, self.ctx)}</p>'
+                             f'<ul>{links}</ul></section>')
+            return f'<div class="journeys">{"".join(cards)}</div>'
         if kind == "endpoint":
             parts = args.split()
             method, path = (parts + ["", ""])[:2]
@@ -451,39 +492,39 @@ ICON = {
     "copy": '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>',
     "file": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
     "edit": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg>',
+    "done": '<svg viewBox="0 0 24 24" aria-hidden="true" class="i-done"><path d="m5 12.5 4.2 4.2L19 7"/></svg>',
+    "chevron": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+    "close": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    "list": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
 }
-
-# The mark: the ember pebble with its seed (dashboard/tools/make_icons.py).
-PEBBLE = ('<svg class="pebble" viewBox="0 0 64 64" aria-hidden="true"><path class="pb-body" d="{d}"/>'
-          '<g class="pb-eye"><circle class="pb-seed" cx="41" cy="26.5" r="5.6"/>'
-          '<circle class="pb-pupil" cx="41" cy="26.5" r="2.4"/></g></svg>')
+ICON["copy"] = ICON["copy"].replace('aria-hidden="true"', 'aria-hidden="true" class="i-copy"')
 
 
-def pebble_path() -> str:
-    import math
-    cx, cy, rx, ry, n = 32, 34, 23, 19.5, 2.3
-    pts = []
-    for i in range(72):
-        a = i / 72 * math.tau
-        c, s = math.cos(a), math.sin(a)
-        x = cx + rx * math.copysign(abs(c) ** (2 / n), c)
-        y = cy + ry * math.copysign(abs(s) ** (2 / n), s)
-        pts.append(f"{x:.2f} {y:.2f}")
-    return "M" + "L".join(pts) + "Z"
-
+def lines_to_mark(spec: str) -> set[int]:
+    """{2,4-5} → {2, 4, 5}: the lines of a code block to point at."""
+    out: set[int] = set()
+    for part in re.split(r"[,\s]+", spec or ""):
+        if re.fullmatch(r"\d+", part):
+            out.add(int(part))
+        elif m := re.fullmatch(r"(\d+)-(\d+)", part):
+            out.update(range(int(m.group(1)), int(m.group(2)) + 1))
+    return out
 
 def page_html(page: dict, nav: list, body: str, toc: list, prev: dict | None, nxt: dict | None) -> str:
-    pebble = PEBBLE.format(d=pebble_path())
+    mark = '<svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="../assets/mark.svg#mark"/></svg>'
     side = []
-    for ci, ch in enumerate(nav, 1):
+    for ch in nav:
+        cid = "ch-" + slugify(ch["chapter"])
+        here = any(p["slug"] == page["slug"] for p in ch["pages"])
         links = []
         for p in ch["pages"]:
             cur = ' aria-current="page"' if p["slug"] == page["slug"] else ""
-            links.append(f'<li><a href="{p["url"]}"{cur}><span class="nav-n">{p["num"]}</span>'
-                         f'<span class="nav-t">{html.escape(p["short"])}</span></a></li>')
-        side.append(f'<section class="nav-group"><h2 class="nav-ch"><span>{ci:02d}</span>{html.escape(ch["chapter"])}</h2>'
-                    f'<ul>{"".join(links)}</ul></section>')
-    toc_html = "".join(
+            links.append(f'<li><a href="{p["url"]}"{cur}>{html.escape(p["short"])}</a></li>')
+        side.append(f'<section class="nav-group{" is-here" if here else ""}" data-group="{cid}">'
+                    f'<h2 class="nav-ch"><button type="button" aria-expanded="true" aria-controls="{cid}">'
+                    f'{html.escape(ch["chapter"])}{ICON["chevron"]}</button></h2>'
+                    f'<ul id="{cid}">{"".join(links)}</ul></section>')
+    toc_items = "".join(
         f'<li class="toc-l{lvl}"><a href="#{hid}">{html.escape(text)}</a></li>' for lvl, hid, text in toc)
     pager = []
     if prev:
@@ -497,31 +538,43 @@ def page_html(page: dict, nav: list, body: str, toc: list, prev: dict | None, nx
     minutes = max(1, round(len(plain(page["md"]).split()) / 220))
     desc = html.escape(page["description"])
     title = html.escape(page["title"])
-    eyebrow = f'{page["num"]} · {html.escape(page["chapter"])}'
     is_home = page["slug"] == "index"
+    crumbs = (f'<nav class="crumbs" aria-label="Fil d\'Ariane"><a href="index.html">Documentation</a>'
+              f'{ICON["chevron"]}<span>{html.escape(page["chapter"])}</span></nav>') if not is_home else ""
     actions = (
         f'<div class="page-actions">'
-        f'<button type="button" class="act" data-copy-md="{page["slug"]}.md">{ICON["copy"]}<span>Copier en Markdown</span></button>'
+        f'<button type="button" class="act" data-copy-md="{page["slug"]}.md">{ICON["copy"]}{ICON["done"]}<span>Copier en Markdown</span></button>'
         f'<a class="act" href="{page["slug"]}.md">{ICON["file"]}<span>Voir le .md</span></a>'
-        f'<a class="act" href="{REPO}/edit/main/docs/content/{page["slug"]}.md" rel="noopener" target="_blank">{ICON["edit"]}<span>Modifier</span></a>'
+        f'<a class="act" href="{REPO}/edit/main/docs/content/{page["slug"]}.md" rel="noopener" target="_blank">{ICON["edit"]}<span>Modifier sur GitHub</span></a>'
         f"</div>")
+    home_search = (
+        f'<button class="home-search search-btn" type="button">{ICON["search"]}'
+        f'<span>Que cherchez-vous ? Routines, budget, sauvegarde, API…</span><span class="keys"><kbd class="k-mod">⌘</kbd><kbd>K</kbd></span></button>'
+    ) if is_home else ""
+    mobile_toc = (f'<details class="toc-m"><summary>{ICON["list"]}Sur cette page</summary><ol>{toc_items}</ol></details>'
+                  if toc and not is_home else "")
     return f"""<!doctype html>
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}{"" if is_home else " · Documentation"} · Mav</title>
     <meta name="description" content="{desc}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Mav" />
+    <meta property="og:locale" content="fr_FR" />
     <meta property="og:title" content="{title} · Mav" />
     <meta property="og:description" content="{desc}" />
+    <meta property="og:url" content="{SITE}/docs/{page["file"]}" />
     <meta property="og:image" content="{SITE}/assets/screenshots/today.png" />
     <link rel="canonical" href="{SITE}/docs/{page["file"]}" />
     <link rel="alternate" type="text/markdown" href="{page["slug"]}.md" title="Cette page en Markdown" />
     <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="../assets/fonts/instrument-sans-400.woff2" as="font" type="font/woff2" crossorigin />
-    <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#100e0b" media="(prefers-color-scheme: dark)" />
-    <script src="theme.js"></script>
+    <meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f0e0b" media="(prefers-color-scheme: dark)" />
+    <script src="../assets/theme.js"></script>
+    <link rel="stylesheet" href="../assets/mav.css" />
     <link rel="stylesheet" href="docs.css" />
     <script type="speculationrules">{{"prerender": [{{"where": {{"href_matches": "/docs/*.html"}}, "eagerness": "moderate"}}]}}</script>
   </head>
@@ -529,53 +582,59 @@ def page_html(page: dict, nav: list, body: str, toc: list, prev: dict | None, nx
     <a class="skip" href="#content">Aller au contenu</a>
     <div class="progress" aria-hidden="true"><i></i></div>
     <header class="top">
-      <button class="icon-btn menu-btn" type="button" aria-label="Sommaire" aria-controls="side" aria-expanded="false">{ICON["menu"]}</button>
-      <a class="brand" href="index.html" aria-label="Documentation de Mav">{pebble}<span class="brand-name">Mav</span><span class="brand-sep">/</span><span class="brand-doc">Documentation</span></a>
-      <button class="search-btn" type="button" aria-label="Rechercher dans la documentation">{ICON["search"]}<span>Rechercher</span><kbd class="k-mod">⌘</kbd><kbd>K</kbd></button>
-      <nav class="top-links" aria-label="Liens">
-        <a href="../index.html">Site</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="Ouvrir le sommaire" aria-controls="side" aria-expanded="false">{ICON["menu"]}</button>
+      <a class="brand" href="index.html" aria-label="Documentation de Mav">{mark}<span class="brand-word">mav</span><span class="brand-doc">Documentation</span></a>
+      <button class="search-btn top-search" type="button" aria-label="Rechercher dans la documentation">{ICON["search"]}<span>Rechercher</span><span class="keys"><kbd class="k-mod">⌘</kbd><kbd>K</kbd></span></button>
+      <nav class="top-links" aria-label="Ailleurs">
+        <a href="../index.html">Le site</a>
         <a href="../demo/">Démo</a>
-        <a href="{REPO}" rel="noopener" target="_blank" class="gh" aria-label="Code sur GitHub">{ICON["github"]}</a>
-        <button class="icon-btn theme-btn" type="button" aria-label="Changer de thème">{ICON["sun"]}{ICON["moon"]}</button>
+        <a href="{REPO}" rel="noopener" target="_blank" class="gh" aria-label="Mav sur GitHub">{ICON["github"]}</a>
       </nav>
+      <button class="icon-btn theme-btn" type="button" aria-label="Changer de thème">{ICON["sun"]}{ICON["moon"]}</button>
     </header>
     <div class="shell">
-      <aside class="side" id="side" aria-label="Sommaire">
-        <nav class="nav">{"".join(side)}<span class="nav-mark" aria-hidden="true">{pebble}</span></nav>
-        <p class="side-foot"><a href="../llms.txt">llms.txt</a> · <a href="../llms-full.txt">llms-full.txt</a></p>
+      <aside class="side" id="side" aria-label="Sommaire de la documentation">
+        <div class="side-head">
+          <span>Sommaire</span>
+          <button class="icon-btn side-close" type="button" aria-label="Fermer le sommaire">{ICON["close"]}</button>
+        </div>
+        <nav class="nav">{"".join(side)}<span class="nav-mark" aria-hidden="true">{mark}</span></nav>
+        <p class="side-foot">Pour les modèles : <a href="../llms.txt">llms.txt</a> · <a href="../llms-full.txt">llms-full.txt</a></p>
       </aside>
       <main class="main" id="content">
         <article class="doc">
           <header class="doc-head">
-            <p class="eyebrow">{eyebrow}</p>
+            {crumbs}
             <h1>{title}</h1>
             <p class="lead">{desc}</p>
+            {home_search}
             <div class="doc-meta"><span class="read">{minutes} min de lecture</span>{actions}</div>
-            {f'<div class="hero-pebble" aria-hidden="true">{pebble}</div>' if is_home else ""}
           </header>
+          {mobile_toc}
           <div class="prose">
 {body}
           </div>
           <nav class="pager" aria-label="Pages voisines">{"".join(pager)}</nav>
           <footer class="doc-foot">
             <p>Une erreur, un manque ? Cette page vit dans <a href="{REPO}/blob/main/docs/content/{page["slug"]}.md" rel="noopener" target="_blank"><code>docs/content/{page["slug"]}.md</code></a> : une pull request suffit.</p>
-            <p>Mav est un logiciel libre, sous licence MIT.</p>
+            <p>Mav est un logiciel libre, sous licence MIT. Aucun traceur sur ce site.</p>
           </footer>
         </article>
       </main>
       <aside class="toc" aria-label="Sur cette page">
-        {'<p class="toc-title">Sur cette page</p><div class="toc-rail"><i></i></div><ol>' + toc_html + "</ol>" if toc else ""}
+        {'<p class="toc-title">Sur cette page</p><div class="toc-rail" aria-hidden="true"><i></i></div><ol>' + toc_items + "</ol>" if toc else ""}
       </aside>
     </div>
     <div class="scrim" hidden></div>
-    <dialog class="palette" aria-label="Rechercher">
-      <form method="dialog" class="pal-box">
-        <label class="pal-field">{ICON["search"]}<input type="search" placeholder="Rechercher : routines, budget, API…" autocomplete="off" spellcheck="false" aria-label="Rechercher" /><kbd>Échap</kbd></label>
-        <div class="pal-results" role="listbox" aria-label="Résultats"></div>
-        <p class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>↵</kbd> ouvrir</span><span class="pal-count"></span></p>
-      </form>
+    <dialog class="palette" aria-label="Rechercher dans la documentation">
+      <div class="pal-box">
+        <div class="pal-field">{ICON["search"]}<input type="text" role="combobox" aria-expanded="true" aria-controls="palResults" aria-autocomplete="list" aria-label="Rechercher" placeholder="Rechercher : routines, budget, API…" autocomplete="off" spellcheck="false" /><button class="pal-esc" type="button" aria-label="Fermer la recherche"><kbd>Échap</kbd></button></div>
+        <div class="pal-results" id="palResults" role="listbox" aria-label="Résultats"></div>
+        <p class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>↵</kbd> ouvrir</span><span class="pal-count" aria-live="polite"></span></p>
+      </div>
     </dialog>
     <div class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="../assets/mav.js"></script>
     <script src="docs.js" defer></script>
   </body>
 </html>
@@ -681,7 +740,7 @@ def build(check: bool = False) -> int:
             if not check:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
-    keep = set(files) | {OUT / n for n in ("docs.css", "docs.js", "theme.js", "404.html")}
+    keep = set(files) | {OUT / n for n in ("docs.css", "docs.js", "404.html")}
     extra = [f for f in OUT.glob("*") if f.is_file() and f not in keep]
     if check:
         if stale or extra:

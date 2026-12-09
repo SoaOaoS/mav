@@ -1,148 +1,135 @@
-/* Mav — documentation: search, the travelling marker, tabs, the reading
-   thread, copying, the theme, and the little Mav's eye. No dependency.
-   Everything here is an enhancement: without it, every page still reads. */
+/* Mav — the documentation's behaviour: the contents (folding groups, the
+   little Mav on the page you read, the drawer on a phone), where you are
+   on the page, tabs that keep your choice, copying, and search (⌘K).
+   No dependency; the theme, copying and the living Mav are in
+   ../assets/mav.js. Without this file every page still reads. */
 (function () {
   "use strict";
+  const M = window.Mav;
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const store = {
-    get(k) {
-      try {
-        return localStorage.getItem(k);
-      } catch (_) {
-        return null;
-      }
-    },
-    set(k, v) {
-      try {
-        localStorage.setItem(k, v);
-      } catch (_) {}
-    },
-  };
+  const reduced = () => M.reduced.matches;
 
-  /* ---------- toast ---------- */
-  let toastTimer = 0;
-  function toast(text) {
-    const t = $(".toast");
-    if (!t) return;
-    t.hidden = true;
-    void t.offsetWidth; // restart the animation
-    t.textContent = text;
-    t.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (t.hidden = true), 2300);
-  }
-  async function copy(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (_) {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      ta.remove();
-      return ok;
-    }
-  }
-
-  /* ---------- theme: a circle that opens from the button ---------- */
-  function currentTheme() {
-    const set = document.documentElement.dataset.theme;
-    if (set) return set;
-    return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-  $(".theme-btn")?.addEventListener("click", (e) => {
-    const next = currentTheme() === "dark" ? "light" : "dark";
-    const apply = () => {
-      document.documentElement.dataset.theme = next;
-      store.set("mav-docs-theme", next);
-    };
-    if (!document.startViewTransition || reduced.matches) return apply();
-    const b = e.currentTarget.getBoundingClientRect();
-    const x = b.left + b.width / 2;
-    const y = b.top + b.height / 2;
-    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    const root = document.documentElement;
-    root.style.setProperty("--rx", `${x}px`);
-    root.style.setProperty("--ry", `${y}px`);
-    root.style.setProperty("--rr", `${r}px`);
-    root.classList.add("theme-reveal");
-    const vt = document.startViewTransition(apply);
-    vt.finished.finally(() => root.classList.remove("theme-reveal"));
-  });
-
-  /* ---------- sidebar: the little Mav marks the page you are on ---------- */
+  /* ---------- the contents: groups that fold, remembered ---------- */
+  const side = $(".side");
   const nav = $(".nav");
   const mark = $(".nav-mark");
+  let closed = [];
+  try {
+    closed = JSON.parse(M.store.get("mav-docs-folded") || "[]");
+  } catch (_) {
+    closed = [];
+  }
+  function fold(group, open, save) {
+    const btn = $(".nav-ch button", group);
+    const list = $("ul", group);
+    btn.setAttribute("aria-expanded", String(open));
+    list.hidden = !open;
+    if (save) {
+      const id = group.dataset.group;
+      closed = closed.filter((x) => x !== id);
+      if (!open) closed.push(id);
+      M.store.set("mav-docs-folded", JSON.stringify(closed));
+    }
+    placeMark();
+  }
+  $$(".nav-group").forEach((g) => {
+    // The group of the page you read is always open.
+    if (closed.includes(g.dataset.group) && !g.classList.contains("is-here")) fold(g, false, false);
+    $(".nav-ch button", g).addEventListener("click", (e) =>
+      fold(g, e.currentTarget.getAttribute("aria-expanded") !== "true", true),
+    );
+  });
   function placeMark() {
     const cur = $('.nav a[aria-current="page"]');
-    if (!nav || !mark || !cur) return;
+    if (!nav || !mark || !cur || cur.offsetParent === null) return;
     const y = cur.offsetTop + cur.offsetHeight / 2 - mark.offsetHeight / 2;
     mark.style.setProperty("--mark-y", `${y}px`);
   }
-  // First placement without travelling from the top.
   if (mark) {
     mark.style.transition = "none";
     placeMark();
     requestAnimationFrame(() => requestAnimationFrame(() => (mark.style.transition = "")));
     addEventListener("resize", placeMark, { passive: true });
   }
-  // Keep the current page in view in a long sidebar.
   const curLink = $('.nav a[aria-current="page"]');
-  const side = $(".side");
   if (curLink && side) {
     const top = curLink.offsetTop - side.clientHeight / 2;
     if (top > 0) side.scrollTop = top;
   }
-  // Hovering a page: the marker leans toward it, then comes back.
-  $$(".nav a").forEach((a) => {
+  // Pointing at another page: the mark leans toward it, a little.
+  $$(".nav-group a").forEach((a) => {
     a.addEventListener("pointerenter", () => {
-      if (!mark || reduced.matches || a.getAttribute("aria-current")) return;
+      if (!mark || reduced() || a.getAttribute("aria-current")) return;
       const cur = $('.nav a[aria-current="page"]');
       if (!cur) return;
-      const dir = Math.sign(a.offsetTop - cur.offsetTop);
-      mark.querySelector(".pebble").style.transform = `translateY(${dir * 3}px) rotate(${dir * 8}deg)`;
+      const dir = Math.sign(a.getBoundingClientRect().top - cur.getBoundingClientRect().top);
+      $(".brand-mark", mark).style.transform = `translateY(${dir * 3}px) rotate(${dir * 10}deg)`;
     });
     a.addEventListener("pointerleave", () => {
-      if (mark) mark.querySelector(".pebble").style.transform = "";
+      if (mark) $(".brand-mark", mark).style.transform = "";
     });
   });
 
-  /* ---------- mobile drawer ---------- */
+  /* ---------- the drawer, on a phone ---------- */
   const menu = $(".menu-btn");
   const scrim = $(".scrim");
+  const wide = matchMedia("(min-width: 901px)");
   function drawer(open) {
-    side?.classList.toggle("is-open", open);
+    if (!side) return;
+    side.classList.toggle("is-open", open);
     if (scrim) scrim.hidden = !open;
     menu?.setAttribute("aria-expanded", String(open));
-    if (open) placeMark();
+    $$(".main, .toc, .top").forEach((el) => (el.inert = open));
+    document.body.style.overflow = open ? "hidden" : "";
+    if (open) {
+      placeMark();
+      ($('.nav a[aria-current="page"]') || $(".side-close"))?.focus();
+    } else menu?.focus();
   }
-  menu?.addEventListener("click", () => drawer(!side.classList.contains("is-open")));
+  menu?.addEventListener("click", () => drawer(true));
+  $(".side-close")?.addEventListener("click", () => drawer(false));
   scrim?.addEventListener("click", () => drawer(false));
+  side?.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") return drawer(false);
+    if (e.key !== "Tab" || !side.classList.contains("is-open")) return;
+    const f = $$("a, button", side).filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) {
+      e.preventDefault();
+      f[f.length - 1].focus();
+    } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) {
+      e.preventDefault();
+      f[0].focus();
+    }
+  });
+  side?.addEventListener("click", (e) => {
+    if (e.target.closest("a") && !wide.matches) drawer(false);
+  });
+  wide.addEventListener("change", () => side?.classList.contains("is-open") && drawer(false));
 
-  /* ---------- the reading thread and "on this page" ---------- */
+  /* ---------- where you are on the page ---------- */
   const tocLinks = $$(".toc a");
+  const mLinks = $$(".toc-m a");
   const heads = tocLinks.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))).filter(Boolean);
   const rail = $(".toc-rail");
   const tocList = $(".toc ol");
   const bar = $(".progress i");
-  const scrollTimeline = CSS.supports("animation-timeline: scroll()");
+  const timeline = CSS.supports("animation-timeline: scroll()");
+  let lastActive = null;
   function onScroll() {
     const max = document.documentElement.scrollHeight - innerHeight;
     const read = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
-    if (!scrollTimeline && bar) bar.style.setProperty("--read", read);
-    rail?.style.setProperty("--read", read);
+    if (!timeline && bar) bar.style.setProperty("--read", read);
     rail?.querySelector("i")?.style.setProperty("--read", read);
-    // The heading above the middle of the screen is where you are.
+    // The last heading above a line a third of the way down is where you are.
     let active = heads[0];
-    for (const h of heads) if (h.getBoundingClientRect().top < innerHeight * 0.35) active = h;
+    const line = Math.min(innerHeight * 0.34, 260);
+    for (const h of heads) if (h.getBoundingClientRect().top < line) active = h;
     if (read > 0.995 && heads.length) active = heads[heads.length - 1];
-    tocLinks.forEach((a) => a.classList.toggle("is-active", active && a.hash === `#${active.id}`));
+    if (active === lastActive) return;
+    lastActive = active;
+    tocLinks.forEach((a) => a.classList.toggle("is-active", !!active && a.hash === `#${active.id}`));
   }
   if (rail && tocList) {
     const fit = () => rail.style.setProperty("--rail-h", `${tocList.offsetHeight}px`);
@@ -162,66 +149,57 @@
     },
     { passive: true },
   );
+  if ("ResizeObserver" in window) new ResizeObserver(() => ((lastActive = null), onScroll())).observe(document.body);
   onScroll();
+  mLinks.forEach((a) => a.addEventListener("click", () => ($(".toc-m").open = false)));
 
-  /* ---------- headings: a click copies the link ---------- */
+  /* ---------- a heading's link: copied on click ---------- */
   $$(".prose .h-anchor").forEach((a) => {
     a.addEventListener("click", async (e) => {
       e.preventDefault();
       history.replaceState(null, "", a.hash);
-      a.closest("h2, h3, h4")?.scrollIntoView({ behavior: reduced.matches ? "auto" : "smooth" });
-      if (await copy(location.href)) toast("Lien de la section copié");
+      a.closest("h2, h3, h4")?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth" });
+      if (await M.copy(location.href)) M.toast("Lien de la section copié");
     });
   });
 
-  /* ---------- code: copy ---------- */
+  /* ---------- copying code and pages ---------- */
+  function done(b, label, text, back) {
+    b.classList.add("is-done");
+    if (label) label.textContent = text;
+    clearTimeout(b._t);
+    b._t = setTimeout(() => {
+      b.classList.remove("is-done");
+      if (label) label.textContent = back;
+    }, 1600);
+  }
   $$(".code .copy").forEach((b) => {
     b.addEventListener("click", async () => {
-      const code = b.closest(".code").querySelector("code").innerText;
-      // A terminal block copies the commands, not the prompts or comments.
-      const text = b.closest(".lang-bash, .lang-sh")
-        ? code
-            .split("\n")
-            .map((l) => l.replace(/^\$ /, ""))
-            .join("\n")
-        : code;
-      if (!(await copy(text.replace(/\n$/, "")))) return;
-      const label = b.querySelector("span");
-      b.classList.add("is-done");
-      label.textContent = "Copié";
-      setTimeout(() => {
-        b.classList.remove("is-done");
-        label.textContent = "Copier";
-      }, 1600);
+      // innerText leaves out the "$ " of a terminal (it is drawn, not text).
+      const text = $("code", b.closest(".code")).innerText.replace(/\n$/, "");
+      if (await M.copy(text)) done(b, $("span", b), "Copié", "Copier");
+      else M.toast("La copie n'a pas marché : sélectionnez le code à la main.");
     });
   });
-
-  /* ---------- the page as Markdown ---------- */
   $$("[data-copy-md]").forEach((b) => {
     b.addEventListener("click", async () => {
       try {
         const r = await fetch(b.dataset.copyMd);
         if (!r.ok) throw new Error();
-        if (await copy(await r.text())) {
-          b.classList.add("is-done");
-          b.querySelector("span").textContent = "Copié";
-          toast("La page est copiée en Markdown");
-          setTimeout(() => {
-            b.classList.remove("is-done");
-            b.querySelector("span").textContent = "Copier en Markdown";
-          }, 1800);
-        }
+        if (!(await M.copy(await r.text()))) throw new Error();
+        done(b, $("span", b), "Copié", "Copier en Markdown");
+        M.toast("La page est copiée en Markdown");
       } catch (_) {
-        toast("Impossible de copier la page");
+        M.toast("Impossible de copier la page");
       }
     });
   });
 
-  /* ---------- tabs, the same choice on every page ---------- */
+  /* ---------- tabs: the same choice on every page ---------- */
   function inkTo(list, btn) {
-    const ink = list.querySelector(".tab-ink");
+    const ink = $(".tab-ink", list);
     if (!ink || !btn) return;
-    ink.style.setProperty("--ink-x", `${btn.offsetLeft}px`);
+    ink.style.setProperty("--ink-x", `${btn.offsetLeft - list.scrollLeft}px`);
     ink.style.setProperty("--ink-w", `${btn.offsetWidth}px`);
   }
   function selectTab(tabs, key, save) {
@@ -235,31 +213,40 @@
       if (panel) panel.hidden = !on;
     });
     inkTo($(".tab-list", tabs), btn);
-    if (save) store.set(`mav-docs-tab-${tabs.dataset.group}`, btn.dataset.tab);
+    if (save) M.store.set(`mav-docs-tab-${tabs.dataset.group}`, btn.dataset.tab);
   }
   $$(".tabs").forEach((tabs) => {
     const list = $(".tab-list", tabs);
     const ink = $(".tab-ink", list);
     if (ink) ink.style.transition = "none";
-    selectTab(tabs, store.get(`mav-docs-tab-${tabs.dataset.group}`), false);
+    selectTab(tabs, M.store.get(`mav-docs-tab-${tabs.dataset.group}`), false);
     requestAnimationFrame(() => requestAnimationFrame(() => ink && (ink.style.transition = "")));
-    list.addEventListener("click", (e) => {
-      const b = e.target.closest('[role="tab"]');
-      if (!b) return;
-      // Every block of the same group follows, on this page and the next.
+    const choose = (b) => {
+      // Every block of the same group follows, on this page and the next;
+      // the one you clicked stays where it is on the screen.
       const y = b.getBoundingClientRect().top;
       $$(`.tabs[data-group="${tabs.dataset.group}"]`).forEach((t) => selectTab(t, b.dataset.tab, true));
-      scrollBy(0, b.getBoundingClientRect().top - y); // the clicked tab stays put
+      scrollBy(0, b.getBoundingClientRect().top - y);
+    };
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest('[role="tab"]');
+      if (b) choose(b);
     });
     list.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
       const btns = $$('[role="tab"]', list);
       const i = btns.indexOf(document.activeElement);
       if (i < 0) return;
-      const n = btns[(i + (e.key === "ArrowRight" ? 1 : btns.length - 1)) % btns.length];
-      n.click();
-      n.focus();
+      let n = -1;
+      if (e.key === "ArrowRight") n = (i + 1) % btns.length;
+      else if (e.key === "ArrowLeft") n = (i - 1 + btns.length) % btns.length;
+      else if (e.key === "Home") n = 0;
+      else if (e.key === "End") n = btns.length - 1;
+      if (n < 0) return;
+      e.preventDefault();
+      choose(btns[n]);
+      btns[n].focus();
     });
+    list.addEventListener("scroll", () => inkTo(list, $('[aria-selected="true"]', list)), { passive: true });
   });
   addEventListener(
     "resize",
@@ -267,65 +254,7 @@
     { passive: true },
   );
 
-  /* ---------- steps draw themselves when they come into view ---------- */
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((en) => {
-          if (en.isIntersecting) {
-            en.target.classList.add("is-in");
-            io.unobserve(en.target);
-          }
-        }),
-      { rootMargin: "0px 0px -20% 0px" },
-    );
-    $$(".steps").forEach((s) => io.observe(s));
-  } else $$(".steps").forEach((s) => s.classList.add("is-in"));
-
-  /* ---------- the little Mav: its eye follows the pointer, it blinks ---------- */
-  const pebbles = $$(".brand .pebble, .hero-pebble .pebble");
-  function look(px, py) {
-    pebbles.forEach((svg) => {
-      const r = svg.getBoundingClientRect();
-      const ex = r.left + r.width * 0.64;
-      const ey = r.top + r.height * 0.41;
-      const dx = px - ex;
-      const dy = py - ey;
-      const d = Math.hypot(dx, dy) || 1;
-      const k = Math.min(1, d / 220);
-      svg.style.setProperty("--ex", `${((dx / d) * 5.5 * k).toFixed(2)}px`);
-      svg.style.setProperty("--ey", `${((dy / d) * 4.5 * k).toFixed(2)}px`);
-      svg.style.setProperty("--px", `${((dx / d) * 1.7 * k).toFixed(2)}px`);
-      svg.style.setProperty("--py", `${((dy / d) * 1.5 * k).toFixed(2)}px`);
-    });
-  }
-  if (!reduced.matches && pebbles.length) {
-    let raf = 0;
-    let at = null;
-    addEventListener(
-      "pointermove",
-      (e) => {
-        at = [e.clientX, e.clientY];
-        if (raf) return;
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          look(...at);
-        });
-      },
-      { passive: true },
-    );
-    const blink = () => {
-      if (!document.hidden)
-        pebbles.forEach((p) => {
-          p.classList.add("is-blink");
-          setTimeout(() => p.classList.remove("is-blink"), 150);
-        });
-      setTimeout(blink, 2800 + Math.random() * 4200);
-    };
-    setTimeout(blink, 2200);
-  }
-
-  /* ---------- search (⌘K) ---------- */
+  /* ---------- search (⌘K, Ctrl K, /) ---------- */
   const pal = $(".palette");
   const input = pal && $("input", pal);
   const results = pal && $(".pal-results", pal);
@@ -333,111 +262,184 @@
   let index = null;
   let items = [];
   let sel = 0;
-  const fold = (s) =>
+  let opener = null;
+  const STARTS = ["demarrage-rapide.html", "installer.html", "depannage.html", "configuration.html", "api.html", "routines.html"];
+  const foldText = (s) =>
     (s || "")
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .toLowerCase();
+  const tokens = (s) => s.split(/[^a-z0-9]+/).filter((w) => w.length > 1);
   async function loadIndex() {
     if (index) return index;
     try {
       const r = await fetch("search.json");
-      index = (await r.json()).map((e) => ({ ...e, _t: fold(e.t), _s: fold(e.s), _x: fold(e.x) }));
+      index = (await r.json()).map((e) => {
+        const t = foldText(e.t);
+        const s = foldText(e.s);
+        return { ...e, _t: t, _s: s, _x: foldText(e.x), _w: tokens(`${t} ${s}`), _xw: tokens(foldText(e.x)) };
+      });
     } catch (_) {
       index = [];
     }
     return index;
   }
+  // Typos: one letter wrong for a short word, two for a long one.
+  function near(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return false;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        best = Math.min(best, cur[j]);
+      }
+      if (best > max) return false;
+      prev = cur;
+    }
+    return prev[b.length] <= max;
+  }
+  function fuzzy(w, words) {
+    const max = w.length >= 8 ? 2 : 1;
+    return words.some((x) => near(w, x, max) || (x.length > w.length && near(w, x.slice(0, w.length), max)));
+  }
+  const atWord = (hay, w) => hay.startsWith(w) || hay.includes(` ${w}`) || hay.includes(`'${w}`) || hay.includes(`-${w}`);
+  function score(e, words) {
+    let total = 0;
+    for (const w of words) {
+      let s = 0;
+      if (!e.s && atWord(e._t, w)) s = 11; // the page itself, before its sections
+      else if (e._s && atWord(e._s, w)) s = 10;
+      else if (atWord(e._t, w)) s = 9;
+      else if (e._s.includes(w)) s = 7;
+      else if (e._t.includes(w)) s = 6;
+      else if (atWord(e._x, w)) s = 3;
+      else if (e._x.includes(w)) s = 2;
+      else if (w.length >= 4 && fuzzy(w, e._w)) s = 4;
+      else if (w.length >= 5 && fuzzy(w, e._xw)) s = 1;
+      else return 0;
+      total += s;
+    }
+    // A page whose title is what you typed comes first.
+    if (!e.s && e._t === words.join(" ")) total += 20;
+    return total + (e.s ? 0 : 0.5);
+  }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   }
+  // Mark what matched, on the text as written (accents and all).
+  function marked(text, words) {
+    const f = foldText(text);
+    const spans = [];
+    for (const w of words) {
+      if (w.length < 2) continue;
+      let at = f.indexOf(w);
+      while (at >= 0) {
+        spans.push([at, at + w.length]);
+        at = f.indexOf(w, at + w.length);
+      }
+    }
+    if (!spans.length) return esc(text);
+    spans.sort((a, b) => a[0] - b[0]);
+    let out = "";
+    let pos = 0;
+    for (const [a, b] of spans) {
+      if (a < pos) continue;
+      out += esc(text.slice(pos, a)) + "<mark>" + esc(text.slice(a, b)) + "</mark>";
+      pos = b;
+    }
+    return out + esc(text.slice(pos));
+  }
   function snippet(text, words) {
-    const f = fold(text);
+    const f = foldText(text);
     let at = -1;
     for (const w of words) {
       at = f.indexOf(w);
       if (at >= 0) break;
     }
-    const start = Math.max(0, at - 50);
-    let s = (start ? "…" : "") + text.slice(start, start + 170);
-    s = esc(s);
-    for (const w of words) {
-      if (w.length < 2) continue;
-      // Mark on the folded text, map back by position (same length: NFD
-      // folding only removes accents, which this text keeps as one char).
-      const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
-      s = s.replace(re, (m) => `<mark>${m}</mark>`);
-    }
-    return s;
+    const start = Math.max(0, at - 60);
+    const piece = text.slice(start, start + 180);
+    return (start ? "…" : "") + marked(piece, words) + (start + 180 < text.length ? "…" : "");
   }
-  function score(e, words) {
-    let total = 0;
-    for (const w of words) {
-      let s = 0;
-      if (e._s.startsWith(w) || e._t.startsWith(w)) s = 9;
-      else if (e._s.includes(w)) s = 7;
-      else if (e._t.includes(w)) s = 6;
-      else if (e._x.includes(w)) s = 2;
-      else return 0;
-      total += s;
-    }
-    return total + (e.s ? 0 : 1);
+  function option(e, i, words) {
+    const title = e.s
+      ? `${marked(e.s, words)} <small>· ${esc(e.t)}</small>`
+      : marked(e.t, words);
+    return `<a class="pal-item" role="option" id="pal-o-${i}" href="${esc(e.u)}" aria-selected="${i === 0}" data-i="${i}">
+      <span class="pal-t">${title}</span><span class="pal-x">${snippet(e.x, words)}</span></a>`;
   }
-  const pebbleSvg = $(".brand .pebble")?.outerHTML || "";
   async function runSearch() {
     const q = input.value.trim();
-    const words = fold(q).split(/\s+/).filter(Boolean);
+    const words = foldText(q).split(/\s+/).filter(Boolean);
     const idx = await loadIndex();
     if (!words.length) {
-      // Nothing typed: the chapters, as a way in.
-      items = idx.filter((e) => !e.s).slice(0, 30);
+      // Nothing typed yet: where people usually start.
+      items = STARTS.map((u) => idx.find((e) => e.u === u && !e.s)).filter(Boolean);
+      results.innerHTML = `<div class="pal-group" role="presentation">Pour commencer</div>` + items.map((e, i) => option(e, i, [])).join("");
+      count.textContent = "";
     } else {
       items = idx
         .map((e) => ({ e, s: score(e, words) }))
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s)
-        .slice(0, 24)
+        .slice(0, 20)
         .map((x) => x.e);
+      if (!items.length) {
+        results.innerHTML = `<div class="pal-empty"><span class="mav" data-mav data-state="thinking" aria-hidden="true"></span>
+          <p>Rien pour « ${esc(q)} ».<br />Essayez un autre mot :
+          <button type="button" class="btn btn-quiet btn-sm" data-try="routine">routine</button>
+          <button type="button" class="btn btn-quiet btn-sm" data-try="sauvegarde">sauvegarde</button>
+          <button type="button" class="btn btn-quiet btn-sm" data-try="docker">docker</button></p></div>`;
+        M.mountAll(results);
+        count.textContent = "Aucun résultat";
+        input.removeAttribute("aria-activedescendant");
+        return;
+      }
+      let last = "";
+      results.innerHTML = items
+        .map((e, i) => {
+          const head = e.c !== last ? `<div class="pal-group" role="presentation">${esc(e.c)}</div>` : "";
+          last = e.c;
+          return head + option(e, i, words);
+        })
+        .join("");
+      count.textContent = `${items.length} résultat${items.length > 1 ? "s" : ""}`;
     }
     sel = 0;
-    if (!items.length) {
-      results.innerHTML = `<div class="pal-empty">${pebbleSvg}<p>Rien pour « ${esc(q)} ».<br>Essayez un autre mot : routine, budget, sauvegarde…</p></div>`;
-      count.textContent = "";
-      return;
-    }
-    let lastGroup = "";
-    results.innerHTML = items
-      .map((e, i) => {
-        const group = words.length ? e.c : e.c;
-        const head = group !== lastGroup ? `<div class="pal-group">${esc(group)}</div>` : "";
-        lastGroup = group;
-        const title = e.s ? `${esc(e.s)} <small>· ${esc(e.t)}</small>` : esc(e.t);
-        return `${head}<a class="pal-item" role="option" href="${esc(e.u)}" aria-selected="${i === 0}" data-i="${i}">
-          <span class="pal-t">${title}</span><span class="pal-x">${snippet(e.x, words)}</span></a>`;
-      })
-      .join("");
-    count.textContent = words.length ? `${items.length} résultat${items.length > 1 ? "s" : ""}` : "";
+    input.setAttribute("aria-activedescendant", "pal-o-0");
   }
   function move(d) {
     const els = $$(".pal-item", results);
     if (!els.length) return;
     sel = (sel + d + els.length) % els.length;
     els.forEach((el, i) => el.setAttribute("aria-selected", String(i === sel)));
+    input.setAttribute("aria-activedescendant", els[sel].id);
     els[sel].scrollIntoView({ block: "nearest" });
   }
-  function openSearch() {
+  function go(a) {
+    if (!a) return;
+    const url = new URL(a.href, location.href);
+    pal.close();
+    if (url.pathname === location.pathname && url.hash) {
+      history.pushState(null, "", url.hash);
+      document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth" });
+    } else location.href = a.href;
+  }
+  function openSearch(from) {
     if (!pal || pal.open) return;
+    opener = from || document.activeElement;
     pal.showModal();
     input.value = "";
     runSearch();
-    setTimeout(() => input.focus(), 10);
+    input.focus();
   }
   if (pal) {
-    $(".search-btn")?.addEventListener("click", openSearch);
+    $$(".search-btn").forEach((b) => b.addEventListener("click", () => openSearch(b)));
     let t = 0;
     input.addEventListener("input", () => {
       clearTimeout(t);
-      t = setTimeout(runSearch, 60);
+      t = setTimeout(runSearch, 50);
     });
     input.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown") {
@@ -448,32 +450,46 @@
         move(-1);
       } else if (e.key === "Enter") {
         e.preventDefault();
-        const a = $$(".pal-item", results)[sel];
-        if (a) location.href = a.href;
+        go($$(".pal-item", results)[sel]);
       }
     });
     results.addEventListener("pointermove", (e) => {
       const a = e.target.closest(".pal-item");
-      if (!a) return;
-      const i = Number(a.dataset.i);
-      if (i === sel) return;
-      sel = i - 0;
+      if (!a || Number(a.dataset.i) === sel) return;
+      sel = Number(a.dataset.i);
       $$(".pal-item", results).forEach((el, k) => el.setAttribute("aria-selected", String(k === sel)));
+      input.setAttribute("aria-activedescendant", a.id);
     });
+    results.addEventListener("click", (e) => {
+      const tryWord = e.target.closest("[data-try]");
+      if (tryWord) {
+        input.value = tryWord.dataset.try;
+        input.focus();
+        return runSearch();
+      }
+      const a = e.target.closest(".pal-item");
+      if (a) {
+        e.preventDefault();
+        go(a);
+      }
+    });
+    $(".pal-esc", pal).addEventListener("click", () => pal.close());
     pal.addEventListener("click", (e) => {
-      if (e.target === pal) pal.close(); // a click on the backdrop
+      if (e.target === pal) pal.close(); // the backdrop
     });
-    results.addEventListener("click", () => pal.close());
+    pal.addEventListener("close", () => {
+      if (opener && document.contains(opener)) opener.focus();
+    });
   }
   addEventListener("keydown", (e) => {
-    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable;
     if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       pal?.open ? pal.close() : openSearch();
-    } else if (e.key === "/" && !typing) {
+    } else if (e.key === "/" && !typing && !pal?.open) {
       e.preventDefault();
       openSearch();
-    } else if (e.key === "Escape" && side?.classList.contains("is-open")) drawer(false);
+    }
   });
   // "Ctrl K" where "⌘K" means nothing.
   if (!/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {

@@ -2,323 +2,669 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mav — l'assistant à qui l'on confie les choses</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Mav — dites-le une fois, Mav veille</title>
     <meta
       name="description"
-      content="Mav est un assistant libre qui tourne chez vous. Vous lui confiez une chose une fois : il répond, s'en occupe en arrière-plan, la refait chaque semaine, la surveille ou la retient. Open source, MIT, sans compte ni télémétrie."
+      content="Mav est un assistant personnel libre qui tourne chez vous. Confiez-lui une question, une tâche, une routine, une chose à surveiller ou à retenir : il s'en occupe, même quand vous n'êtes plus devant l'écran. Open source (MIT), auto-hébergé, avec le modèle de votre choix."
     />
-    <meta property="og:title" content="Mav — l'assistant à qui l'on confie les choses" />
-    <meta property="og:description" content="Libre, auto-hébergé, avec le modèle de votre choix. Il répond, délègue, surveille, retient — et ne revient vers vous que quand ça compte." />
+    <link rel="canonical" href="https://getmav.dev/" />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://getmav.dev/" />
+    <meta property="og:site_name" content="Mav" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="Mav — dites-le une fois, Mav veille" />
+    <meta property="og:description" content="Un assistant libre et auto-hébergé : il répond, travaille en arrière-plan, répète, surveille et retient, et ne vous dérange que quand ça compte." />
     <meta property="og:image" content="https://getmav.dev/assets/screenshots/today.png" />
-    <meta name="theme-color" content="#0f0e0b" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f0e0b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="text/plain" href="llms.txt" title="La documentation pour les modèles de langage" />
+    <link rel="preload" href="assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/fonts/instrument-sans-400.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="assets/theme.js"></script>
+    <link rel="stylesheet" href="assets/mav.css" />
     <link rel="stylesheet" href="styles.css" />
+    <script type="application/ld+json">
+      {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Mav", "url": "https://getmav.dev/",
+       "applicationCategory": "ProductivityApplication", "operatingSystem": "Linux, Docker",
+       "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true,
+       "codeRepository": "https://github.com/SoaOaoS/mav",
+       "description": "Un assistant personnel libre et auto-hébergé, avec le modèle de votre choix."}
+    </script>
   </head>
   <body>
-    <a class="skip" href="#formes">Aller au contenu</a>
+    <a class="skip" href="#main">Aller au contenu</a>
 
-    <header class="nav">
-      <div class="wrap">
+    <header class="site-nav" id="top">
+      <div class="nav-in">
         <a class="brand" href="./" aria-label="Mav, accueil">
-          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M58 34 C58 50 46 54 32 54 C18 54 6 50 6 34 C6 18 18 14 32 14 C46 14 58 18 58 34 Z" fill="#ff6a3d"/><circle cx="41" cy="26.5" r="5" fill="#f4efe4"/></svg>
-          mav
+          <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="assets/mark.svg#mark"/></svg>
+          <span class="brand-word">mav</span>
         </a>
-        <nav class="nav-links" id="navLinks" aria-label="Sections">
-          <a href="#formes">Comment ça marche</a>
-          <a href="#journee">Une journée</a>
-          <a href="#fiche">Fiche technique</a>
+        <nav class="nav-links" aria-label="Le site">
+          <a href="#intentions">Produit</a>
+          <a href="#chez-vous">Fonctionnement</a>
           <a href="docs/">Documentation</a>
           <a href="demo/">Démo</a>
           <a href="https://github.com/SoaOaoS/mav" rel="noopener">GitHub</a>
         </nav>
-        <a class="btn sm ember" href="#installer">Installer</a>
-        <button class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h16M4 16h16" /></svg>
-        </button>
+        <div class="nav-end">
+          <button class="icon-btn theme-btn" type="button" aria-label="Changer de thème">
+            <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M4.6 4.6 6 6M18 18l1.4 1.4M2.8 12h2M19.2 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+            <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+          </button>
+          <a class="btn btn-primary btn-sm nav-cta" href="#installer">Installer</a>
+          <button class="icon-btn menu-btn" type="button" aria-label="Ouvrir le menu" aria-haspopup="dialog" aria-controls="menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+          </button>
+        </div>
       </div>
     </header>
 
-    <main>
-      <!-- Ouverture -->
-      <section class="opening">
-        <canvas class="field" id="field" aria-hidden="true"></canvas>
-        <div class="wrap">
-          <p class="kicker mono">
-            <span>Logiciel libre · MIT</span><span>Chez vous, sans compte</span><span>Le modèle de votre choix</span>
+    <dialog class="menu" id="menu" aria-label="Menu">
+      <div class="menu-head">
+        <span class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="assets/mark.svg#mark"/></svg><span class="brand-word">mav</span></span>
+        <button class="icon-btn menu-close" type="button" aria-label="Fermer le menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <nav aria-label="Le site, en menu">
+        <a href="#intentions">Produit</a>
+        <a href="#journee">Une journée</a>
+        <a href="#chez-vous">Fonctionnement</a>
+        <a href="#installer">Installer</a>
+        <a href="docs/">Documentation</a>
+        <a href="demo/">Démo</a>
+        <a href="https://github.com/SoaOaoS/mav" rel="noopener">GitHub</a>
+      </nav>
+    </dialog>
+
+    <main id="main">
+      <!-- ============================================================ hero -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-text">
+          <h1 id="hero-title" class="hero-title">Dites-le une fois.<br /><span>Mav veille.</span></h1>
+          <p class="hero-lede">
+            Confiez-lui une question, une tâche, un rappel ou quelque chose à surveiller.
+            Mav s’en occupe, même quand vous n’êtes plus devant votre écran, et ne revient
+            vers vous que quand ça compte.
           </p>
-          <h1>Confiez-le <em>à Mav.</em></h1>
-          <p class="lede">
-            Un assistant qui tourne sur votre machine. Vous lui dites une chose une fois :
-            il <strong>répond</strong>, s'en <strong>occupe</strong> en arrière-plan, la
-            <strong>refait</strong> chaque semaine, la <strong>surveille</strong> ou la
-            <strong>retient</strong>. Et il ne revient vers vous que quand ça compte.
-          </p>
-          <div class="actions">
-            <div class="cmd">
-              <code><b>curl</b> -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash</code>
-              <button type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash">Copier</button>
-            </div>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#installer">Installer Mav <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             <a class="btn" href="demo/">Essayer la démo</a>
           </div>
+          <ul class="hero-facts" aria-label="En bref">
+            <li>Open source, licence MIT</li>
+            <li>Auto-hébergé, sans compte</li>
+            <li>Le modèle de votre choix</li>
+          </ul>
         </div>
-      </section>
 
-      <!-- 01 -->
-      <section class="part" id="formes">
-        <div class="wrap">
-          <header class="part-head">
-            <span class="part-num mono">01 — Comment ça marche</span>
-            <h2>Une phrase. <em>Cinq façons</em> de la confier.</h2>
-            <p>
-              Les assistants habituels transforment tout en conversation. Mav lit ce que vous
-              écrivez, en devine la forme et vous la montre avant d'agir. Un clic suffit pour
-              la corriger. Seules les vraies questions ouvrent une conversation.
-            </p>
-          </header>
-          <div class="forms">
-            <div class="bar" id="demoBar" aria-hidden="true">
-              <div class="bar-text"></div>
-              <div class="bar-chips">
-                <span data-form="ask">Demander</span><span data-form="task">Déléguer</span><span data-form="routine">Chaque…</span><span data-form="watch">Surveiller</span><span data-form="remember">Retenir</span>
-              </div>
-              <p class="bar-why mono"></p>
+        <figure class="watch-scene" id="heroScene" data-step="done" aria-labelledby="heroCaption">
+          <div class="ws-bar" aria-hidden="true">
+            <p class="ws-input"><span class="ws-typed">Préviens-moi quand le vol Paris → Lisbonne du 14 mai passe sous 100 €</span><i class="ws-caret"></i></p>
+            <div class="ws-forms">
+              <span>Demander</span><span>Déléguer</span><span>Chaque…</span><span class="is-on">Surveiller</span><span>Retenir</span>
             </div>
-            <ul class="form-list">
-              <li data-form="ask">
-                <h3>Demander<small>Une réponse, maintenant</small></h3>
-                <p class="say">« Combien de temps de train entre Lyon et Turin ? »</p>
-                <p class="does">Mav répond dans une conversation, cherche sur le web si vous l'avez activé, et vous montre chaque étape : les pages lues, les outils utilisés, le temps passé.</p>
-              </li>
-              <li data-form="task">
-                <h3>Déléguer<small>Un travail, en arrière-plan</small></h3>
-                <p class="say">« Compare les vélos électriques à moins de 2 000 € et fais-moi un tableau. »</p>
-                <p class="does">Pas d'attente devant l'écran. La tâche apparaît dans « En cours », le résultat arrive dans « Livré » avec une notification, et vous pouvez en discuter ensuite.</p>
-              </li>
-              <li data-form="routine">
-                <h3>Chaque…<small>Une routine</small></h3>
-                <p class="say">« Chaque vendredi à 18 h, rappelle-moi d'arroser les plantes. »</p>
-                <p class="does">Le formulaire s'ouvre déjà rempli : quoi, quand, avec quelle aide. Une routine peut être conditionnelle (« seulement s'il pleut ») et a sa propre conversation.</p>
-              </li>
-              <li data-form="watch">
-                <h3>Surveiller<small>Une alerte, au bon moment</small></h3>
-                <p class="say">« Préviens-moi quand ce téléviseur passe sous 400 €. »</p>
-                <p class="does">Une page, un prix, un flux ou un sujet d'actualité. Mav vérifie régulièrement et ne vous écrit que si quelque chose a vraiment changé.</p>
-              </li>
-              <li data-form="remember">
-                <h3>Retenir<small>Un fait sur vous</small></h3>
-                <p class="say">« Retiens que j'habite à Lyon jusqu'en juin, puis à Nantes. »</p>
-                <p class="does">Directement en mémoire, sans conversation. Mav s'en sert dans les échanges suivants, le corrige quand ça change, et vous pouvez tout relire ou effacer.</p>
-              </li>
-            </ul>
+            <p class="ws-why">Surveiller : Mav vérifie et vous prévient au bon moment.</p>
           </div>
-        </div>
-      </section>
 
-      <!-- 02 -->
-      <section class="part" id="journee">
-        <div class="wrap">
-          <header class="part-head">
-            <span class="part-num mono">02 — Une journée</span>
-            <h2>Ce que Mav fait <em>pendant que vous vivez.</em></h2>
-            <p>Un mardi ordinaire, avec trois routines, une surveillance de prix et une tâche déléguée la veille au soir.</p>
-          </header>
-          <ol class="day">
-            <li class="is-signal">
-              <time>06:52</time>
-              <h3>Parapluie</h3>
-              <p>Averses à Lyon à partir de 16 h, 80 % de risque. Mav le dit, puis se tait.</p>
-            </li>
-            <li class="is-signal">
-              <time>07:30</time>
-              <h3>Briefing</h3>
-              <p>Météo, deux rendez-vous, un brouillon à valider, une info sur la Formule 1.</p>
-            </li>
-            <li class="is-act">
-              <time>08:41</time>
-              <h3>Brouillon prêt</h3>
-              <p>Une réponse au propriétaire pour le plombier, jeudi entre 9 h et 11 h. À relire, puis envoyer.</p>
-            </li>
-            <li class="is-signal">
-              <time>12:17</time>
-              <h3>Vol en baisse</h3>
-              <p>Paris – Lisbonne du 14 mai : 89 € au lieu de 132 €, sous votre seuil de 100 €.</p>
-            </li>
-            <li class="is-act">
-              <time>15:05</time>
-              <h3>Tâche livrée</h3>
-              <p>Le comparatif des vélos : six modèles, un tableau, une recommandation argumentée.</p>
-            </li>
-            <li>
-              <time>19:00</time>
-              <h3>Récap du soir</h3>
-              <p>Les petites choses du jour, réunies en un seul message au lieu de dix.</p>
-            </li>
-          </ol>
-          <p class="day-note mono">Vous réglez le niveau : « Discret » ne dérange que pour l'urgent, « Bavard » envoie aussi les détails. Le reste attend le récap.</p>
-        </div>
-      </section>
-
-      <!-- 03 -->
-      <section class="part" id="appli">
-        <div class="wrap">
-          <header class="part-head">
-            <span class="part-num mono">03 — L'application</span>
-            <h2>Aujourd'hui, <em>sur une page.</em></h2>
-            <p>L'écran d'accueil n'est pas une boîte vide : ce qui attend votre décision, ce qui est en cours, ce qui a été livré, ce qui arrive. Sur ordinateur et sur téléphone, installable comme une application.</p>
-          </header>
-          <div class="screens">
-            <figure class="screen main">
-              <img src="assets/screenshots/today.png" alt="L'écran Aujourd'hui : la barre d'intention, deux brouillons à valider, trois rapports livrés" loading="lazy" width="1360" height="860" />
-              <figcaption class="mono"><b>Aujourd'hui</b> À décider, en cours, livré, à venir.</figcaption>
-            </figure>
-            <figure class="screen a">
-              <img src="assets/screenshots/chat.png" alt="Une réponse avec ses étapes : recherche, pages lues" loading="lazy" width="1360" height="860" />
-              <figcaption class="mono"><b>Réponse</b> Chaque étape visible, là où elle a eu lieu.</figcaption>
-            </figure>
-            <figure class="screen b">
-              <img src="assets/screenshots/routines.png" alt="La liste des routines avec leurs horaires" loading="lazy" width="1360" height="860" />
-              <figcaption class="mono"><b>Routines</b> Chacune avec sa conversation.</figcaption>
-            </figure>
-            <figure class="screen c">
-              <img src="assets/screenshots/mobile.png" alt="Mav sur un téléphone" loading="lazy" width="390" height="844" />
-              <figcaption class="mono"><b>Téléphone</b></figcaption>
-            </figure>
+          <div class="ws-watch" aria-hidden="true">
+            <span class="ws-watch-dot"></span>
+            <span class="ws-watch-what">Paris → Lisbonne · 14 mai</span>
+            <span class="ws-watch-cond mono">sous 100 €</span>
           </div>
-        </div>
-      </section>
 
-      <!-- 04 -->
-      <section class="part" id="modele">
-        <div class="wrap">
-          <header class="part-head">
-            <span class="part-num mono">04 — Le bon modèle</span>
-            <h2>Petit modèle pour les petites questions, <em>grand pour le vrai travail.</em></h2>
-            <p>Si vous l'activez, Mav choisit le modèle de chaque message selon des règles lisibles, et indique sous la réponse lequel a écrit et pourquoi. Les questions simples coûtent moins cher et arrivent plus vite.</p>
-          </header>
-          <div class="route">
-            <table>
-              <thead>
-                <tr><th>Message</th><th>Modèle</th><th>Raison affichée</th></tr>
-              </thead>
-              <tbody>
-                <tr><td>« Quelle heure est-il à Tokyo ? »</td><td><span class="tag fast">rapide</span></td><td class="mono">a short question</td></tr>
-                <tr><td>« Traduis "merci beaucoup" en espagnol »</td><td><span class="tag fast">rapide</span></td><td class="mono">a short question</td></tr>
-                <tr><td>« Compare ces trois forfaits mobiles »</td><td><span class="tag main">principal</span></td><td class="mono">real work</td></tr>
-                <tr><td>« Que dit cette page sur les remboursements ? » + un lien</td><td><span class="tag main">principal</span></td><td class="mono">a page to read</td></tr>
-                <tr><td>« Résume ce contrat » + un PDF</td><td><span class="tag main">principal</span></td><td class="mono">a file to read</td></tr>
-              </tbody>
-            </table>
-            <p class="route-note">Fonctionne avec Anthropic, OpenAI, OpenRouter, Ollama (sur votre machine ou dans son cloud) et toute API compatible OpenAI. Une conversation peut aussi garder son propre modèle.</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- 05 -->
-      <section class="part" id="fiche">
-        <div class="wrap">
-          <header class="part-head">
-            <span class="part-num mono">05 — Fiche technique</span>
-            <h2>Ce qu'il y a <em>sous le capot.</em></h2>
-          </header>
-          <div class="spec">
-            <dl>
-              <div><dt>Licence</dt><dd>MIT. Tout le code est public, aucune fonction réservée.</dd></div>
-              <div><dt>Installation</dt><dd>Docker Compose (images amd64 et arm64) ou installeur pour Linux avec systemd : Debian 12+, Ubuntu 22.04+, Arch et dérivés, Fedora.</dd></div>
-              <div><dt>Mémoire vive</dt><dd>Environ 400 Mo au repos. <span>Moteur 258 Mo, Postgres 43 Mo, application 35 Mo, worker 29 Mo, mesurés.</span></dd></div>
-              <div><dt>Raspberry Pi</dt><dd>Pi 4 ou 5 en 64 bits, données de préférence sur SSD. Testé à chaque modification sur une machine arm64.</dd></div>
-              <div><dt>Moteur</dt><dd>opencode 1.18.35, épinglé et réglé pour un assistant : réponses diffusées mot à mot, aides spécialisées, sans les outils de programmation dont il n'a pas besoin.</dd></div>
-              <div><dt>Vos données</dt><dd>Mémoire et historique dans votre Postgres, fichiers sur votre disque, clés lisibles par le seul propriétaire. Rien ne sort, sauf ce que vous envoyez au modèle choisi.</dd></div>
-              <div><dt>Connexions</dt><dd>Plus de 60 services prêts (MCP) avec un guide pas à pas : Notion, Todoist, Linear, GitHub, Home Assistant, météo, cartes, cours de bourse…</dd></div>
-              <div><dt>Notifications</dt><dd>Web Push sur téléphone et ordinateur, ntfy, Gotify, Discord, Slack. Heures calmes respectées.</dd></div>
-              <div><dt>Plusieurs personnes</dt><dd>Comptes famille : conversations, mémoire et routines séparées ; le propriétaire garde les réglages.</dd></div>
-              <div><dt>Sauvegarde</dt><dd>Tout dans un fichier .tar.gz, restauré en un clic, y compris vers une autre machine.</dd></div>
-            </dl>
-          </div>
-        </div>
-      </section>
-
-      <!-- 06 -->
-      <section class="part" id="installer">
-        <div class="wrap">
-          <header class="part-head">
-            <span class="part-num mono">06 — Installer</span>
-            <h2>Chez vous en <em>trois étapes.</em></h2>
-          </header>
-          <div class="install">
-            <ol class="steps">
-              <li>
-                <div>
-                  <h3>Lancez-le</h3>
-                  <p>Avec Docker, sur n'importe quelle machine qui le fait tourner :</p>
-                  <div class="term">
-                    <div class="term-head"><span class="mono">docker</span><button class="copy" type="button" data-copy="git clone https://github.com/SoaOaoS/mav.git && cd mav && docker compose up -d">Copier</button></div>
-                    <pre><b>git clone</b> https://github.com/SoaOaoS/mav.git &amp;&amp; cd mav
-<b>docker compose up -d</b>   <i># port 8787</i></pre>
-                  </div>
-                  <p>Ou avec l'installeur, sur Linux avec systemd :</p>
-                  <div class="term">
-                    <div class="term-head"><span class="mono">installeur</span><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash">Copier</button></div>
-                    <pre><b>curl</b> -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash</pre>
-                  </div>
-                </div>
-              </li>
-              <li>
-                <div>
-                  <h3>Ouvrez l'application</h3>
-                  <p>Sur <code>http://votre-machine:8787</code>, choisissez un mot de passe. L'accueil connecte votre modèle : un fournisseur, une clé vérifiée sur le champ, un modèle choisi dans sa liste.</p>
-                </div>
-              </li>
-              <li>
-                <div>
-                  <h3>Laissez-le travailler</h3>
-                  <p>Gardez les routines proposées selon votre usage, activez les notifications. Votre premier briefing arrive tout de suite.</p>
-                </div>
-              </li>
+          <div class="ws-chart" aria-hidden="true">
+            <svg viewBox="0 0 600 220" preserveAspectRatio="none">
+              <line class="ws-threshold" x1="0" x2="600" y1="128" y2="128" />
+              <path class="ws-curve" d="M8 62 C 60 58, 92 70, 140 74 S 220 60, 262 82 S 352 92, 398 108 S 470 112, 506 150" pathLength="1" />
+            </svg>
+            <span class="ws-hit"></span>
+            <span class="ws-th-label mono">100 €</span>
+            <ol class="ws-days mono">
+              <li>lun.</li><li>mar.</li><li>mer.</li><li>jeu.</li>
             </ol>
+            <span class="ws-price mono" data-price>89 €</span>
           </div>
+
+          <div class="ws-line" aria-hidden="true"></div>
+          <span class="mav ws-mav" data-mav data-state="idle"></span>
+          <p class="ws-clock mono" aria-hidden="true"><span data-clock>jeu. 12:17</span></p>
+
+          <div class="ws-note" role="status" aria-live="polite">
+            <span class="ws-note-dot" aria-hidden="true"></span>
+            <div>
+              <p class="ws-note-title">Vol en baisse</p>
+              <p class="ws-note-body">Paris → Lisbonne, 14 mai : <b>89 €</b> au lieu de 132 €, sous votre seuil de 100 €.</p>
+            </div>
+            <span class="ws-note-time mono">12:17</span>
+          </div>
+
+          <figcaption id="heroCaption" class="ws-caption">
+            <span>Démonstration : une surveillance de prix, du message à l’alerte. Prix fictifs.</span>
+            <button class="ws-replay" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>
+              <span data-label>Rejouer</span>
+            </button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ====================================================== intentions -->
+      <section class="intents" id="intentions" aria-labelledby="intents-title">
+        <div class="sec-head">
+          <h2 id="intents-title" class="sec-title">Une phrase. Mav en devine la forme.</h2>
+          <p class="sec-lede">
+            Vous écrivez comme vous parleriez. Mav reconnaît une question, un travail, une habitude,
+            une chose à surveiller ou à retenir, et vous la montre avant d’agir. Si elle est mal
+            devinée, un clic la corrige. Seules les vraies questions ouvrent une conversation.
+          </p>
+        </div>
+
+        <div class="intents-play">
+          <div class="intent-list" role="tablist" aria-label="Les cinq formes" aria-orientation="vertical">
+            <button class="intent" role="tab" id="it-ask" aria-controls="ip-ask" aria-selected="true" data-intent="ask">
+              <span class="intent-name">Demander</span>
+              <span class="intent-say">« Combien de temps faut-il pour aller de Lyon à Turin ? »</span>
+            </button>
+            <button class="intent" role="tab" id="it-task" aria-controls="ip-task" aria-selected="false" tabindex="-1" data-intent="task">
+              <span class="intent-name">Déléguer</span>
+              <span class="intent-say">« Compare ces six vélos électriques et prépare-moi un tableau. »</span>
+            </button>
+            <button class="intent" role="tab" id="it-routine" aria-controls="ip-routine" aria-selected="false" tabindex="-1" data-intent="routine">
+              <span class="intent-name">Routine</span>
+              <span class="intent-say">« Chaque dimanche, prépare les menus de la semaine. »</span>
+            </button>
+            <button class="intent" role="tab" id="it-watch" aria-controls="ip-watch" aria-selected="false" tabindex="-1" data-intent="watch">
+              <span class="intent-name">Surveiller</span>
+              <span class="intent-say">« Préviens-moi si ce produit passe sous 400 €. »</span>
+            </button>
+            <button class="intent" role="tab" id="it-remember" aria-controls="ip-remember" aria-selected="false" tabindex="-1" data-intent="remember">
+              <span class="intent-name">Retenir</span>
+              <span class="intent-say">« Retiens que je suis végétarien. »</span>
+            </button>
+          </div>
+
+          <div class="intent-stage" data-intent="ask">
+            <div class="is-bar" aria-hidden="true">
+              <p class="is-input"><span class="is-typed"></span><i class="is-caret"></i></p>
+              <div class="is-forms">
+                <span data-f="ask">Demander</span><span data-f="task">Déléguer</span><span data-f="routine">Chaque…</span><span data-f="watch">Surveiller</span><span data-f="remember">Retenir</span>
+              </div>
+            </div>
+            <span class="mav is-mav" data-mav data-state="idle" data-label="fixed" aria-label="Mav"></span>
+
+            <div class="intent-panel" role="tabpanel" id="ip-ask" aria-labelledby="it-ask">
+              <div class="ask">
+                <p class="ask-me">Combien de temps faut-il pour aller de Lyon à Turin ?</p>
+                <div class="ask-mav">
+                  <p class="ask-recap">Vous voulez savoir combien de temps prend le trajet de Lyon à Turin. Je regarde les trains et la route.</p>
+                  <ul class="ask-steps">
+                    <li><span class="step-ico" aria-hidden="true"></span>Recherche sur le web <span class="mono">1,2 s</span></li>
+                    <li><span class="step-ico" aria-hidden="true"></span>Lecture de deux pages d’horaires <span class="mono">0,8 s</span></li>
+                  </ul>
+                  <p class="ask-answer"><span class="ask-line"></span><span class="ask-line"></span><span class="ask-line short"></span></p>
+                  <p class="ask-note">La réponse s’écrit mot à mot, avec ses sources, et chaque chiffre est comparé aux pages lues.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="intent-panel" role="tabpanel" id="ip-task" aria-labelledby="it-task" hidden>
+              <div class="task">
+                <div class="task-col">
+                  <p class="col-name">En cours</p>
+                  <div class="task-card" data-task-card>
+                    <p class="task-title">Comparer six vélos électriques</p>
+                    <p class="task-meta"><span class="tag tag-act"><span class="dot"></span><span data-task-state>Lancée</span></span><span class="mono" data-task-steps>0 page lue</span></p>
+                    <div class="task-bar"><i></i></div>
+                  </div>
+                </div>
+                <div class="task-col">
+                  <p class="col-name">Livré</p>
+                  <div class="task-done" data-task-done>
+                    <span class="tag tag-signal"><span class="dot"></span>Prêt</span>
+                    <p class="task-title">Le comparatif des vélos</p>
+                    <p class="task-sum">Un tableau de six modèles et une recommandation, dans sa conversation pour en discuter.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="intent-panel" role="tabpanel" id="ip-routine" aria-labelledby="it-routine" hidden>
+              <form class="routine" onsubmit="return false" aria-label="Une routine, déjà remplie">
+                <div class="r-row"><span class="r-k">Quoi</span><span class="r-v">Préparer les menus de la semaine</span></div>
+                <div class="r-row"><span class="r-k">Quand</span><span class="r-v"><span class="r-days" aria-label="Jours"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i class="is-on">D</i></span><span class="mono">09:00</span></span></div>
+                <div class="r-row"><span class="r-k">Aide</span><span class="r-v">Assistant</span></div>
+                <div class="r-next"><span class="tag"><span class="dot"></span>Prochain lancement</span><span class="mono" data-next-sunday>dimanche, 09:00</span></div>
+              </form>
+            </div>
+
+            <div class="intent-panel" role="tabpanel" id="ip-watch" aria-labelledby="it-watch" hidden>
+              <div class="watch">
+                <div class="w-head">
+                  <span class="w-kind">Un prix</span>
+                  <span class="w-url mono">boutique.example/casque-sans-fil</span>
+                </div>
+                <div class="w-cond"><span>Prévenir si le prix passe</span><b class="mono">sous 400 €</b></div>
+                <ol class="w-checks mono" aria-label="Vérifications">
+                  <li><span>lun. 09:00</span><span>449 €</span></li>
+                  <li><span>mar. 09:00</span><span>449 €</span></li>
+                  <li><span>mer. 09:00</span><span>429 €</span></li>
+                  <li class="is-hit"><span>jeu. 09:00</span><span>389 €</span></li>
+                </ol>
+                <div class="w-alert"><span class="dot" aria-hidden="true"></span>Sous votre seuil : 389 €. Mav vous prévient une fois.</div>
+              </div>
+            </div>
+
+            <div class="intent-panel" role="tabpanel" id="ip-remember" aria-labelledby="it-remember" hidden>
+              <div class="mem">
+                <p class="col-name">Ce que Mav sait de vous</p>
+                <ul class="mem-list">
+                  <li class="mem-new" data-fact>
+                    <span class="mem-text" data-fact-text>Végétarien</span>
+                    <span class="mem-when">à l’instant</span>
+                    <span class="mem-acts">
+                      <button type="button" class="btn btn-quiet btn-sm" data-fact-edit>Modifier</button>
+                      <button type="button" class="btn btn-quiet btn-sm" data-fact-forget>Oublier</button>
+                    </span>
+                  </li>
+                  <li><span class="mem-text">Habite à Lyon jusqu’en juin</span><span class="mem-when">mardi</span></li>
+                  <li><span class="mem-text">Préfère les réponses courtes</span><span class="mem-when">la semaine dernière</span></li>
+                </ul>
+                <p class="mem-note">Sans conversation : le fait part en mémoire. Mav s’en sert ensuite, et vous pouvez tout relire, corriger ou effacer.</p>
+              </div>
+            </div>
+
+            <p class="stage-foot">
+              <span>Scénarios préparés à l’avance, pour montrer la forme : ce n’est pas Mav qui répond ici.</span>
+              <button class="stage-play" type="button" aria-pressed="false" data-intent-play>
+                <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
+                <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z"/></svg>
+                <span data-label>Pause</span>
+              </button>
+            </p>
+          </div>
+        </div>
+        <p class="intents-more">Deux autres formes existent : <strong>Rappel</strong> (« rappelle-moi demain à 9 h ») et <strong>Objectif</strong> (« mon objectif est de courir un semi en juin »). Voir <a href="docs/aujourdhui.html#la-barre-dintention">la barre d’intention</a>.</p>
+      </section>
+
+      <!-- ========================================================= a day -->
+      <section class="day" id="journee" data-sky="morning" aria-labelledby="day-title">
+        <div class="day-in">
+          <div class="sec-head">
+            <h2 id="day-title" class="sec-title">Une journée ordinaire, vue de son côté.</h2>
+            <p class="sec-lede">Trois routines, une surveillance de prix, une tâche confiée la veille au soir. Choisissez une heure.</p>
+          </div>
+
+          <div class="day-rail" role="tablist" aria-label="Les heures de la journée">
+            <span class="day-mav-track" aria-hidden="true"><span class="mav day-mav" data-mav data-state="notify"></span></span>
+            <button role="tab" class="hour" id="h-0652" aria-controls="hp-0652" aria-selected="true" data-sky="morning" data-state="notify"><span class="mono">06:52</span><span>Parapluie</span></button>
+            <button role="tab" class="hour" id="h-0730" aria-controls="hp-0730" aria-selected="false" tabindex="-1" data-sky="morning" data-state="success"><span class="mono">07:30</span><span>Briefing</span></button>
+            <button role="tab" class="hour" id="h-0841" aria-controls="hp-0841" aria-selected="false" tabindex="-1" data-sky="day" data-state="notify"><span class="mono">08:41</span><span>Brouillon</span></button>
+            <button role="tab" class="hour" id="h-1217" aria-controls="hp-1217" aria-selected="false" tabindex="-1" data-sky="day" data-state="notify"><span class="mono">12:17</span><span>Surveillance</span></button>
+            <button role="tab" class="hour" id="h-1505" aria-controls="hp-1505" aria-selected="false" tabindex="-1" data-sky="afternoon" data-state="success"><span class="mono">15:05</span><span>Tâche livrée</span></button>
+            <button role="tab" class="hour" id="h-1900" aria-controls="hp-1900" aria-selected="false" tabindex="-1" data-sky="evening" data-state="idle"><span class="mono">19:00</span><span>Récap</span></button>
+            <button role="tab" class="hour" id="h-2300" aria-controls="hp-2300" aria-selected="false" tabindex="-1" data-sky="night" data-state="sleeping"><span class="mono">23:00</span><span>Heures calmes</span></button>
+          </div>
+
+          <div class="day-scenes">
+            <article class="moment" role="tabpanel" id="hp-0652" aria-labelledby="h-0652">
+              <p class="m-when mono">06:52 · routine du matin</p>
+              <div class="m-card is-signal">
+                <span class="m-dot" aria-hidden="true"></span>
+                <div><p class="m-title">Parapluie</p><p class="m-body">Averses à Lyon à partir de 16 h. Mav le dit, puis se tait.</p></div>
+              </div>
+              <p class="m-says">Une routine « Ai-je besoin d’un parapluie ? », chaque matin. Elle peut n’écrire que s’il va pleuvoir.</p>
+            </article>
+            <article class="moment" role="tabpanel" id="hp-0730" aria-labelledby="h-0730" hidden>
+              <p class="m-when mono">07:30 · briefing</p>
+              <div class="m-card">
+                <div>
+                  <p class="m-title">Votre matinée</p>
+                  <ul class="m-list">
+                    <li>Gris, 14 °C, pluie l’après-midi</li>
+                    <li>Deux rendez-vous : 10 h et 16 h 30</li>
+                    <li>Un brouillon attend votre décision</li>
+                  </ul>
+                </div>
+              </div>
+              <p class="m-says">Le briefing réunit la météo, l’agenda et ce qui vous attend. À l’heure que vous choisissez, ou quand vous le demandez.</p>
+            </article>
+            <article class="moment" role="tabpanel" id="hp-0841" aria-labelledby="h-0841" hidden>
+              <p class="m-when mono">08:41 · à décider</p>
+              <div class="m-card is-act">
+                <span class="m-dot" aria-hidden="true"></span>
+                <div>
+                  <p class="m-title">Réponse au propriétaire</p>
+                  <p class="m-body">« Bonjour M. Duval, le plombier peut passer jeudi entre 9 h et 11 h. Cela vous convient ? »</p>
+                  <p class="m-acts"><span class="btn btn-sm btn-primary" aria-hidden="true">Relire et envoyer</span><span class="btn btn-sm" aria-hidden="true">Modifier</span></p>
+                </div>
+              </div>
+              <p class="m-says">Un brouillon préparé par Mav n’est jamais envoyé sans vous : il attend dans « À décider ».</p>
+            </article>
+            <article class="moment" role="tabpanel" id="hp-1217" aria-labelledby="h-1217" hidden>
+              <p class="m-when mono">12:17 · surveillance</p>
+              <div class="m-card is-signal">
+                <span class="m-dot" aria-hidden="true"></span>
+                <div><p class="m-title">Vol en baisse</p><p class="m-body">Paris → Lisbonne, 14 mai : 89 € au lieu de 132 €, sous votre seuil de 100 €.</p></div>
+              </div>
+              <p class="m-says">La surveillance tournait depuis lundi. Elle n’a rien dit tant que le prix ne passait pas sous le seuil.</p>
+            </article>
+            <article class="moment" role="tabpanel" id="hp-1505" aria-labelledby="h-1505" hidden>
+              <p class="m-when mono">15:05 · livré</p>
+              <div class="m-card is-ok">
+                <span class="m-dot" aria-hidden="true"></span>
+                <div><p class="m-title">Le comparatif des vélos</p><p class="m-body">Six modèles, un tableau, une recommandation argumentée. Confié hier soir, à lire quand vous voulez.</p></div>
+              </div>
+              <p class="m-says">Une tâche déléguée travaille en arrière-plan. Le résultat arrive dans « Livré », avec sa conversation pour en discuter.</p>
+            </article>
+            <article class="moment" role="tabpanel" id="hp-1900" aria-labelledby="h-1900" hidden>
+              <p class="m-when mono">19:00 · récap du soir</p>
+              <div class="m-card">
+                <div>
+                  <p class="m-title">Trois petites choses</p>
+                  <ul class="m-list">
+                    <li>Une nouvelle version de Home Assistant</li>
+                    <li>Un article sur la Formule 1</li>
+                    <li>Le marché de Noël ouvre samedi</li>
+                  </ul>
+                </div>
+              </div>
+              <p class="m-says">Ce qui ne méritait pas de vous déranger attend ici, réuni en un seul message plutôt que dix.</p>
+            </article>
+            <article class="moment" role="tabpanel" id="hp-2300" aria-labelledby="h-2300" hidden>
+              <p class="m-when mono">23:00 · heures calmes</p>
+              <div class="m-card is-quiet">
+                <div><p class="m-title">Jusqu’à 7 h</p><p class="m-body">Seul le critique passe. Les routines continuent ; leurs résultats vous attendront.</p></div>
+              </div>
+              <p class="m-says">Les heures calmes se règlent ; par défaut de 23 h à 7 h.</p>
+            </article>
+          </div>
+          <p class="day-foot">Exemple d’une journée, avec des données fictives.
+            <button class="day-play" type="button" data-day-play aria-pressed="false">
+              <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z"/></svg>
+              <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
+              <span data-label>Faire défiler la journée</span>
+            </button>
+          </p>
+        </div>
+      </section>
+
+      <!-- ======================================================= product -->
+      <section class="product" id="produit" aria-labelledby="product-title">
+        <div class="sec-head">
+          <h2 id="product-title" class="sec-title">Le vrai Mav, écran par écran.</h2>
+          <p class="sec-lede">
+            Ces images sont des captures de l’application, dans sa démo. Elle s’ouvre sur votre
+            journée, pas sur une conversation vide. Son interface est en anglais ; cette documentation,
+            en français.
+          </p>
+        </div>
+
+        <div class="screens">
+          <div class="screen-tabs" role="tablist" aria-label="Les écrans">
+            <button role="tab" id="sc-today" aria-controls="screenPanel" aria-selected="true" data-screen="today"><span>Aujourd’hui</span><small>Ce qui attend, ce qui est livré</small></button>
+            <button role="tab" id="sc-chat" aria-controls="screenPanel" aria-selected="false" tabindex="-1" data-screen="chat"><span>Conversation</span><small>Chaque étape visible</small></button>
+            <button role="tab" id="sc-routines" aria-controls="screenPanel" aria-selected="false" tabindex="-1" data-screen="routines"><span>Routines</span><small>Ce qu’il fait tout seul</small></button>
+            <button role="tab" id="sc-watch" aria-controls="screenPanel" aria-selected="false" tabindex="-1" data-screen="watch"><span>Surveiller</span><small>Une page, un prix, un flux</small></button>
+            <button role="tab" id="sc-memory" aria-controls="screenPanel" aria-selected="false" tabindex="-1" data-screen="memory"><span>Mémoire</span><small>Ce qu’il sait de vous</small></button>
+            <button role="tab" id="sc-connections" aria-controls="screenPanel" aria-selected="false" tabindex="-1" data-screen="connections"><span>Connexions</span><small>64 services prêts à brancher</small></button>
+            <button role="tab" id="sc-model" aria-controls="screenPanel" aria-selected="false" tabindex="-1" data-screen="model"><span>Modèle</span><small>Le fournisseur de votre choix</small></button>
+          </div>
+
+          <div class="screen-panel" role="tabpanel" id="screenPanel" aria-labelledby="sc-today">
+            <div class="screen-frame">
+              <img class="screen-img" src="assets/screens/today-light.webp" data-src-light="assets/screens/today-light.webp" data-src-dark="assets/screens/today-dark.webp"
+                   width="2048" height="1280" alt="L'écran Aujourd'hui de Mav : la barre d'intention, deux brouillons à valider, les rapports livrés des routines" loading="lazy" decoding="async" />
+              <ol class="screen-notes" aria-label="Sur cet écran"></ol>
+            </div>
+            <p class="screen-caption" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="phone-row">
+          <div class="phone">
+            <img src="assets/screens/phone-light.webp" data-src-light="assets/screens/phone-light.webp" data-src-dark="assets/screens/phone-dark.webp"
+                 width="780" height="1688" alt="Mav sur un téléphone : l'écran Aujourd'hui" loading="lazy" decoding="async" />
+            <div class="phone-push" aria-hidden="true">
+              <span class="push-app"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="assets/mark.svg#tile"/></svg>Mav · maintenant</span>
+              <b>Vol en baisse</b>
+              <span>Paris → Lisbonne : 89 €, sous votre seuil.</span>
+            </div>
+          </div>
+          <div class="phone-text">
+            <h3 class="sub-title">Dans la poche, sans magasin d’applications.</h3>
+            <p>Mav s’installe depuis le navigateur du téléphone, comme une application. Les notifications arrivent même quand il est fermé ; en toucher une ouvre Mav sur ce qu’elle annonce.</p>
+            <p><a href="docs/telephone.html">L’installer sur un téléphone</a></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== attention -->
+      <section class="attention" id="attention" aria-labelledby="attention-title">
+        <div class="att-head">
+          <h2 id="attention-title" class="sec-title">Il sait quand se taire.</h2>
+          <p class="sec-lede">
+            Chaque alerte reçoit une importance : critique, importante, utile ou pour info. Votre niveau
+            de proactivité décide de ce qui vous dérange. Le reste attend le récap du soir, et ce qui
+            n’a pas changé ne fait aucun bruit.
+          </p>
+          <div class="att-controls">
+            <div class="seg" role="radiogroup" aria-label="Niveau de proactivité">
+              <button role="radio" aria-checked="false" data-level="quiet"><b>Quiet</b><small>le critique</small></button>
+              <button role="radio" aria-checked="true" data-level="normal"><b>Normal</b><small>+ l’important</small></button>
+              <button role="radio" aria-checked="false" data-level="chatty"><b>Chatty</b><small>tout</small></button>
+            </div>
+            <label class="switch-row"><input type="checkbox" data-quiet-hours /><span class="switch" aria-hidden="true"></span><span>Heures calmes <span class="mono">23:00–07:00</span></span></label>
+          </div>
+          <p class="att-note">Les niveaux portent leur nom anglais, comme dans l’application. Événements d’exemple.</p>
+        </div>
+
+        <div class="lanes" aria-live="polite">
+          <div class="lane lane-now"><p class="lane-head"><span class="lane-dot" aria-hidden="true"></span>Tout de suite <span class="lane-n mono" data-n="now">0</span></p><ul data-lane="now"></ul></div>
+          <div class="lane lane-digest"><p class="lane-head">Dans le récap de 19 h <span class="lane-n mono" data-n="digest">0</span></p><ul data-lane="digest"></ul></div>
+          <div class="lane lane-none"><p class="lane-head">Aucun message <span class="lane-n mono" data-n="none">0</span></p><ul data-lane="none"></ul></div>
+        </div>
+        <ul class="events" hidden>
+          <li data-level="critical">Le site de l’association ne répond plus<small>surveillance d’une page · critique</small></li>
+          <li data-level="important">Dentiste demain à 9 h<small>agenda · importante</small></li>
+          <li data-level="important">Vol Paris → Lisbonne sous 100 €<small>surveillance d’un prix · importante</small></li>
+          <li data-level="useful">Le comparatif des vélos est prêt<small>tâche · utile</small></li>
+          <li data-level="useful">Nouvelle version de Home Assistant<small>versions · utile</small></li>
+          <li data-level="fyi">Un article sur la Formule 1<small>centres d’intérêt · pour info</small></li>
+          <li data-level="none">La page de la mairie n’a pas changé<small>surveillance · rien de neuf</small></li>
+          <li data-level="none">Le même titre, déjà annoncé ce matin<small>actualité · déjà dit</small></li>
+        </ul>
+      </section>
+
+      <!-- ======================================================= privacy -->
+      <section class="home" id="chez-vous" aria-labelledby="home-title">
+        <div class="sec-head">
+          <h2 id="home-title" class="sec-title">Chez vous. Avec vos règles.</h2>
+          <p class="sec-lede">
+            Mav tourne sur une machine à vous : un mini-PC, un NAS, un Raspberry Pi. Vos conversations,
+            votre mémoire et vos clés y restent. Ce qui en sort dépend de vos choix, et ce schéma montre
+            lesquels.
+          </p>
+        </div>
+
+        <div class="arch" data-model="remote">
+          <div class="arch-controls">
+            <div class="seg seg-sm" role="radiogroup" aria-label="Le modèle">
+              <button role="radio" aria-checked="true" data-model="remote"><b>Modèle distant</b></button>
+              <button role="radio" aria-checked="false" data-model="local"><b>Ollama, sur la machine</b></button>
+            </div>
+            <fieldset class="arch-opts">
+              <legend>Ce que vous activez</legend>
+              <label><input type="checkbox" data-flow="search" /><span class="check" aria-hidden="true"></span>Recherche web</label>
+              <label><input type="checkbox" data-flow="mcp" /><span class="check" aria-hidden="true"></span>Connexions</label>
+              <label><input type="checkbox" data-flow="notify" checked /><span class="check" aria-hidden="true"></span>Notifications</label>
+            </fieldset>
+          </div>
+
+          <div class="arch-map">
+            <div class="side-left">
+              <div class="node n-device" data-node="device"><b>Navigateur ou téléphone</b><span>l’application, chez vous ou en HTTPS</span></div>
+              <div class="node n-gh" data-node="gh"><b>GitHub</b><span>la vérification des versions</span></div>
+            </div>
+            <div class="machine" aria-label="Votre machine">
+              <p class="machine-label mono">votre machine</p>
+              <div class="node n-ollama" data-node="ollama"><b>Ollama</b><span>le modèle, en local</span></div>
+              <div class="node n-dash" data-node="dash"><b>mav-dashboard</b><span>application et API</span></div>
+              <div class="node n-engine" data-node="engine"><b>mav-server</b><span>moteur opencode</span></div>
+              <div class="node n-db" data-node="db"><b>Postgres et fichiers</b><span>mémoire, alertes, brouillons</span></div>
+              <div class="node n-worker" data-node="worker"><b>mav-worker</b><span>routines, surveillances, alertes</span></div>
+            </div>
+            <div class="outside">
+              <div class="node n-provider" data-node="provider"><b>Fournisseur de modèle</b><span>Anthropic, OpenAI, OpenRouter, Ollama cloud, API compatible</span></div>
+              <div class="node n-search" data-node="search"><b>Recherche web</b><span>le service que vous choisissez</span></div>
+              <div class="node n-mcp" data-node="mcp"><b>Connexions</b><span>Notion, Todoist, GitHub, Home Assistant…</span></div>
+              <div class="node n-notify" data-node="notify"><b>Canaux d’alerte</b><span>Web Push, ntfy, Gotify, Discord, Slack</span></div>
+            </div>
+            <svg class="arch-wires" aria-hidden="true"></svg>
+          </div>
+
+          <div class="arch-out" aria-live="polite">
+            <p class="arch-out-title">Ce qui quitte la machine</p>
+            <ul data-out></ul>
+          </div>
+        </div>
+
+        <dl class="arch-terms">
+          <div data-hl="db"><dt>Les données</dt><dd>Mémoire, conversations, brouillons et fichiers vivent dans votre Postgres et sur votre disque. Pas de compte, pas de télémétrie.</dd></div>
+          <div data-hl="dash engine worker"><dt>L’exécution</dt><dd>Les quatre services tournent chez vous, sous Docker ou systemd. Le moteur n’est joignable que par Mav.</dd></div>
+          <div data-hl="provider ollama"><dt>Le modèle</dt><dd>Avec un fournisseur distant, vos messages et le contexte utile lui sont envoyés. Avec Ollama sur la machine, rien ne part pour répondre.</dd></div>
+          <div data-hl="search mcp notify"><dt>Les outils</dt><dd>La recherche web, une connexion ou un canal d’alerte reçoivent ce dont ils ont besoin, et seulement si vous les activez.</dd></div>
+        </dl>
+      </section>
+
+      <!-- ======================================================= install -->
+      <section class="install" id="installer" aria-labelledby="install-title">
+        <div class="sec-head">
+          <h2 id="install-title" class="sec-title">Deux façons de l’installer.</h2>
+          <p class="sec-lede">Docker sur n’importe quelle machine, ou l’installeur pour Linux avec systemd. Comptez cinq minutes, plus une clé d’un fournisseur de modèles ou un serveur Ollama.</p>
+        </div>
+
+        <div class="inst" data-group="install">
+          <div class="inst-tabs" role="tablist" aria-label="Méthode d'installation">
+            <button role="tab" id="in-docker" aria-controls="ip-docker" aria-selected="true" data-tab="docker">Docker</button>
+            <button role="tab" id="in-linux" aria-controls="ip-linux" aria-selected="false" tabindex="-1" data-tab="installeur">Installeur Linux</button>
+          </div>
+
+          <div class="inst-panel" role="tabpanel" id="ip-docker" aria-labelledby="in-docker">
+            <dl class="inst-req">
+              <div><dt>Système</dt><dd>Linux 64 bits, un NAS, un Raspberry Pi 4 ou 5</dd></div>
+              <div><dt>Outils</dt><dd>Docker Compose v2</dd></div>
+              <div><dt>Mémoire</dt><dd>environ 400 Mo au repos</dd></div>
+              <div><dt>Disque</dt><dd>1,2 Go pour les images</dd></div>
+            </dl>
+            <div class="inst-run">
+              <div class="code-box">
+                <div class="code-top"><span>Terminal</span>
+                  <button class="copy-btn" type="button" data-copy-from="#cmd-docker"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><svg class="i-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg><span data-label>Copier</span></button>
+                </div>
+                <pre><code id="cmd-docker">git clone https://github.com/SoaOaoS/mav.git &amp;&amp; cd mav
+docker compose up -d</code></pre>
+              </div>
+              <ol class="inst-next">
+                <li>Ouvrez <code>http://votre-machine:8787</code> et choisissez un mot de passe.</li>
+                <li>L’accueil connecte votre modèle : le fournisseur, la clé vérifiée sur le champ, le modèle.</li>
+                <li>Gardez les routines proposées, activez les notifications.</li>
+              </ol>
+              <p class="inst-links"><a href="docs/demarrage-rapide.html">Le démarrage rapide</a><a href="docs/installer.html#docker">Le guide Docker complet</a><a href="docs/depannage.html">Si ça ne démarre pas</a></p>
+            </div>
+          </div>
+
+          <div class="inst-panel" role="tabpanel" id="ip-linux" aria-labelledby="in-linux" hidden>
+            <dl class="inst-req">
+              <div><dt>Système</dt><dd>Debian 12+, Ubuntu 22.04+, Arch et dérivés, Fedora</dd></div>
+              <div><dt>Outils</dt><dd>systemd et un accès root</dd></div>
+              <div><dt>Mémoire</dt><dd>environ 400 Mo au repos</dd></div>
+              <div><dt>Disque</dt><dd>moins de 1 Go</dd></div>
+            </dl>
+            <div class="inst-run">
+              <div class="code-box">
+                <div class="code-top"><span>Terminal</span>
+                  <button class="copy-btn" type="button" data-copy-from="#cmd-linux"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><svg class="i-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg><span data-label>Copier</span></button>
+                </div>
+                <pre><code id="cmd-linux">curl -fsSL https://raw.githubusercontent.com/SoaOaoS/mav/main/get.sh | sudo bash</code></pre>
+              </div>
+              <p class="inst-warn">Cette commande lance un script en root. Lisez-le d’abord : <a href="https://github.com/SoaOaoS/mav/blob/main/get.sh" rel="noopener"><code>get.sh</code></a> télécharge Mav et lance <a href="https://github.com/SoaOaoS/mav/blob/main/install.sh" rel="noopener"><code>install.sh</code></a>, qui accepte <code>--dry-run</code> pour montrer ce qu’il ferait sans rien changer.</p>
+              <ol class="inst-next">
+                <li>L’installeur demande le fournisseur, la clé (vérifiée sur le champ) et le modèle.</li>
+                <li>Il crée trois services systemd et la commande <code>mav</code>, et sert l’application en HTTPS.</li>
+                <li>Ouvrez Mav dans le navigateur, en HTTPS, et choisissez un mot de passe.</li>
+              </ol>
+              <p class="inst-links"><a href="docs/installer.html">Le guide de l’installeur</a><a href="docs/cli.html">La commande mav</a><a href="docs/depannage.html">Si ça ne démarre pas</a></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================== open source -->
+      <section class="libre" id="libre" aria-labelledby="libre-title">
+        <div class="libre-text">
+          <h2 id="libre-title" class="sec-title">Libre, et lisible.</h2>
+          <p class="sec-lede">
+            Tout le code de Mav est public, sous licence MIT, sans fonction réservée ni version payante.
+            Vous pouvez le lire, le modifier, le reprendre. Les agents qui y travaillent ont leur guide,
+            <a href="https://github.com/SoaOaoS/mav/blob/main/AGENTS.md" rel="noopener">AGENTS.md</a>.
+          </p>
+          <ul class="libre-links">
+            <li><a href="https://github.com/SoaOaoS/mav" rel="noopener">Le dépôt sur GitHub</a></li>
+            <li><a href="https://github.com/SoaOaoS/mav/blob/main/LICENSE" rel="noopener">La licence MIT</a></li>
+            <li><a href="https://github.com/SoaOaoS/mav/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li>
+            <li><a href="https://github.com/SoaOaoS/mav/releases" rel="noopener">Les versions</a></li>
+            <li><a href="https://github.com/SoaOaoS/mav/blob/main/docs/ROADMAP.md" rel="noopener">La feuille de route</a></li>
+            <li><a href="https://github.com/SoaOaoS/mav/issues" rel="noopener">Signaler un problème</a></li>
+            <li><a href="https://github.com/SoaOaoS/mav/blob/main/SECURITY.md" rel="noopener">Signaler une faille</a></li>
+          </ul>
+        </div>
+        <div class="tree" aria-label="Ce qu'il y a dans le dépôt">
+          <p class="tree-head mono">SoaOaoS/mav</p>
+          <ul class="mono">
+            <li><span>agents/</span><span>les aides : assistant, chercheur, rédacteur…</span></li>
+            <li><span>bot/</span><span>le worker : routines, surveillances, alertes</span></li>
+            <li><span>dashboard/</span><span>l’application web et son serveur</span></li>
+            <li><span>docs/</span><span>ce site et sa documentation</span></li>
+            <li><span>scripts/</span><span>installation, mise à jour, outils</span></li>
+            <li><span>tests/</span><span>les tests, jusque dans le navigateur</span></li>
+            <li><span>AGENTS.md</span><span>le guide pour modifier Mav</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ======================================================== ending -->
+      <section class="ending" aria-labelledby="end-title">
+        <div class="end-in">
+          <h2 id="end-title" class="end-title">Vous avez autre chose à faire.<br /><span>Mav peut s’occuper du reste.</span></h2>
+          <div class="end-actions">
+            <a class="btn btn-primary" href="#installer">Installer Mav</a>
+            <a class="btn" href="docs/">Lire la documentation</a>
+          </div>
+        </div>
+        <div class="end-scene" aria-hidden="true">
+          <span class="mav end-mav" data-mav data-state="sleeping"></span>
+          <div class="end-line"></div>
         </div>
       </section>
     </main>
 
-    <footer class="foot">
-      <div class="wrap">
+    <footer class="site-foot">
+      <div class="foot-in">
         <div class="foot-brand">
-          <a class="brand" href="./">
-            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M58 34 C58 50 46 54 32 54 C18 54 6 50 6 34 C6 18 18 14 32 14 C46 14 58 18 58 34 Z" fill="#ff6a3d"/><circle cx="41" cy="26.5" r="5" fill="#f4efe4"/></svg>
-            mav
-          </a>
-          <p>L'assistant à qui l'on confie les choses. Libre, chez vous.</p>
+          <a class="brand" href="./" aria-label="Mav, accueil"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="assets/mark.svg#mark"/></svg><span class="brand-word">mav</span></a>
+          <p>L’assistant à qui l’on confie les choses. Libre, chez vous.</p>
         </div>
-        <nav aria-label="Produit">
-          <span class="mono">Produit</span>
-          <a href="#formes">Comment ça marche</a>
-          <a href="#fiche">Fiche technique</a>
-          <a href="demo/">Démo</a>
-        </nav>
-        <nav aria-label="Documentation">
-          <span class="mono">Documentation</span>
-          <a href="docs/installer.html">Installer</a>
-          <a href="docs/aujourdhui.html">Aujourd'hui</a>
-          <a href="docs/depannage.html">Dépannage</a>
-        </nav>
-        <nav aria-label="Projet">
-          <span class="mono">Projet</span>
-          <a href="https://github.com/SoaOaoS/mav" rel="noopener">Code source</a>
-          <a href="https://github.com/SoaOaoS/mav/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a>
-          <a href="https://github.com/SoaOaoS/mav/blob/main/docs/FEATURES.md" rel="noopener">Fonctions à venir</a>
-        </nav>
-        <nav aria-label="Sécurité">
-          <span class="mono">Sécurité</span>
-          <a href="https://github.com/SoaOaoS/mav/blob/main/SECURITY.md" rel="noopener">Signaler une faille</a>
-          <a href="https://github.com/SoaOaoS/mav/releases" rel="noopener">Versions</a>
-        </nav>
-        <p class="foot-legal mono">MIT · Aucun traceur sur ce site · getmav.dev</p>
+        <nav aria-label="Produit"><p class="foot-h">Produit</p><a href="#intentions">Ce qu’il fait</a><a href="#produit">Les écrans</a><a href="demo/">Démo</a><a href="#installer">Installer</a></nav>
+        <nav aria-label="Documentation"><p class="foot-h">Documentation</p><a href="docs/demarrage-rapide.html">Démarrage rapide</a><a href="docs/fonctionnement.html">Fonctionnement</a><a href="docs/api.html">API</a><a href="docs/depannage.html">Dépannage</a></nav>
+        <nav aria-label="Projet"><p class="foot-h">Projet</p><a href="https://github.com/SoaOaoS/mav" rel="noopener">Code source</a><a href="https://github.com/SoaOaoS/mav/releases" rel="noopener">Versions</a><a href="https://github.com/SoaOaoS/mav/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a><a href="https://github.com/SoaOaoS/mav/blob/main/SECURITY.md" rel="noopener">Sécurité</a></nav>
+        <p class="foot-legal">MIT · Aucun traceur sur ce site · <a href="llms.txt">llms.txt</a></p>
       </div>
     </footer>
 
-    <script src="site.js"></script>
+    <script src="assets/mav.js"></script>
+    <script src="site.js" defer></script>
   </body>
 </html>

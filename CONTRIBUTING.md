@@ -33,7 +33,7 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r bot/requirements.txt playwright ruff shellcheck-py
 ruff check --select F bot dashboard tests
 shellcheck -S warning install.sh get.sh run-opencode.sh scripts/mav scripts/*.sh docker/entrypoint.sh tests/*.sh
-for f in dashboard/assets/js/*.js dashboard/sw.js docs/site.js; do node --check "$f"; done
+for f in dashboard/assets/js/*.js dashboard/sw.js docs/site.js docs/assets/*.js docs/docs/docs.js; do node --check "$f"; done
 bash tests/test_next_version.sh && bash tests/test_cli.sh && bash tests/test_install.sh
 python3 -m unittest discover -s tests
 ```

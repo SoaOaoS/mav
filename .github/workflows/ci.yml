@@ -62,7 +62,8 @@ jobs:
           done
           node --check docs/site.js
           node --check docs/docs/docs.js
-          node --check docs/docs/theme.js
+          node --check docs/assets/mav.js
+          node --check docs/assets/theme.js
 
       - name: JSON
         run: |
