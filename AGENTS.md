@@ -64,9 +64,13 @@ dashboard/
   server/mav_fs.py        same helpers as bot/ocfs.py, for the server and its CLIs
   tools/fake_engine.py    a stand-in for opencode, used by every test
   tools/mav_code.py mav_memory.py   stdio MCP servers Mav installs into the engine
-docs/                   website (index.html), demo copy, brand, roadmap
+docs/                   website (index.html, styles.css, site.js), demo copy, brand, roadmap
+  assets/mav.css|js       what the website and the docs share: tokens, fonts, buttons,
+                          the theme, copying, the living Mav (setMavState)
+  assets/screens/         real captures of the app (its demo), light and dark
   content/*.md            the documentation's sources (French); nav.json orders them
   docs/                   the built documentation (scripts/build-docs.py), docs.css/js by hand
+  SITE.md                 the website's design decisions
 scripts/                mav CLI, schema.sql, release helpers, demo build
 tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py)
 ```
@@ -140,6 +144,8 @@ tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py
 - The docs are built: edit `docs/content/*.md`, run `scripts/build-docs.py`,
   commit `docs/` (CI runs `scripts/build-docs.py --check`). Never edit
   `docs/docs/*.html` by hand; `docs/docs/docs.css|js` are hand-written.
+- The website never claims what Mav does not do: scenes are marked as
+  examples, screens are real captures (`docs/SITE.md`).
 - Comments say why, in full sentences, next to the code they explain.
 - Commits are Conventional Commits; the type decides the version
   (`feat!` major, `feat` minor, anything else patch; see `CONTRIBUTING.md`).
@@ -151,7 +157,7 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r bot/requirements.txt playwright ruff shellcheck-py
 ruff check --select F bot dashboard tests            # must stay clean
 shellcheck -S warning install.sh get.sh run-opencode.sh scripts/* docker/entrypoint.sh tests/*.sh
-for f in dashboard/assets/js/*.js dashboard/sw.js docs/site.js; do node --check "$f"; done
+for f in dashboard/assets/js/*.js dashboard/sw.js docs/site.js docs/assets/*.js docs/docs/docs.js; do node --check "$f"; done
 MAV_TEST_PG_DSN="host=127.0.0.1 user=… dbname=…" python3 -m unittest discover -s tests
 bash tests/test_next_version.sh && bash tests/test_cli.sh && bash tests/test_install.sh
 scripts/build-demo.sh && git diff --exit-code docs/demo

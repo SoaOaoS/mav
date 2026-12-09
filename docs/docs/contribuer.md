@@ -32,7 +32,7 @@ La CI lance les mêmes ; lancez-les avant d'ouvrir une pull request :
 
 ```bash
 ruff check --select F bot dashboard tests
-for f in dashboard/assets/js/*.js dashboard/sw.js docs/site.js docs/docs/docs.js; do node --check "$f"; done
+for f in dashboard/assets/js/*.js dashboard/sw.js docs/site.js docs/assets/*.js docs/docs/docs.js; do node --check "$f"; done
 python3 -m unittest discover -s tests          # dont les tests navigateur (Playwright)
 scripts/build-docs.py --check                  # la documentation est à jour
 ```

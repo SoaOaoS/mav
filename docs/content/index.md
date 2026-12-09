@@ -6,10 +6,32 @@ description: Mav est un assistant personnel libre que vous installez chez vous, 
 
 Mav répond à vos questions, mais surtout il **fait les choses à votre place** : il travaille en arrière-plan, recommence chaque semaine, surveille une page ou un prix, retient ce qui compte pour vous, et ne revient vers vous que lorsque c'est utile. Il tourne sur votre machine : vos conversations, votre mémoire et vos clés y restent.
 
-:::paths
-- [Démarrage rapide](demarrage-rapide.md): Installer Mav avec Docker et poser une première question. Cinq minutes.
-- [Comment Mav fonctionne](fonctionnement.md): Les quatre services, le trajet d'un message, ce qui sort de votre machine.
-- [API HTTP](api.md): Scripter Mav : démarrer une réponse, lire le flux, déclencher une routine.
+:::journeys
+@path Je découvre Mav | listening
+Ce qu'il fait, comment il marche, et ce qui reste chez vous.
+- [Comment Mav fonctionne](fonctionnement.md)
+- [Aujourd'hui et la barre d'intention](aujourdhui.md)
+- [La mémoire](memoire.md)
+@path Je veux l'installer | working
+Docker ou l'installeur Linux, un modèle à connecter, et c'est parti.
+- [Démarrage rapide](demarrage-rapide.md)
+- [Installer](installer.md)
+- [Sur téléphone](telephone.md)
+@path J'utilise déjà Mav | watching
+Routines, surveillances, tâches, notifications : en tirer le meilleur.
+- [Les routines](routines.md)
+- [Surveiller](surveiller.md)
+- [Notifications](notifications.md)
+@path Quelque chose ne marche pas | thinking
+Les vérifications à faire, les réglages, les messages d'erreur.
+- [Dépannage](depannage.md)
+- [Configuration](configuration.md)
+- [Mettre à jour, sauvegarder](mettre-a-jour.md)
+@path Je développe ou je contribue | idle
+Scripter Mav, lire son code, proposer une modification.
+- [API HTTP](api.md)
+- [Contribuer](contribuer.md)
+- [Pour les agents IA](agents-ia.md)
 :::
 
 ## Ce que Mav sait faire
