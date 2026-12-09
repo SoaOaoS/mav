@@ -73,6 +73,14 @@ function withoutNext(text) {
   return String(text || "").replace(/^\s*\[\[next:.*\]\]\s*$/gim, "").trim();
 }
 
+function taskCardHtml(task) {
+  const t = String(task).replace(/\s+/g, " ").trim();
+  return `<div class="md-task" data-task="${escapeHtml(t)}">
+    <span class="md-task-ico">${I("bolt")}</span>
+    <span class="md-task-main"><strong>Handed to a helper</strong><span>${esc(t.length > 160 ? `${t.slice(0, 157)}…` : t)}</span></span>
+  </div>`;
+}
+
 function fileCardHtml(raw) {
   const name = String(raw).trim();
   const base = name.split(/[\\/]/).pop() || name;
@@ -196,6 +204,13 @@ function mdToHtml(src) {
     codeBlocks.push(codeHtml(lang, code));
     return `\u0000CODE${codeBlocks.length - 1}\u0000`;
   });
+  // Work handed to a helper on a call ([[task: …]]): a card, not the raw
+  // line (one still being written is not shown yet).
+  text = text.replace(/\[\[task:\s*([\s\S]+?)\s*\]\]/gi, (_, task) => {
+    codeBlocks.push(taskCardHtml(task));
+    return `\n\u0000CODE${codeBlocks.length - 1}\u0000\n`;
+  });
+  text = text.replace(/\[\[task:[\s\S]*$/i, "");
 
   const renderTableAt = (lines, i) => {
     if (!/^\s*\|.*\|\s*$/.test(lines[i])) return null;

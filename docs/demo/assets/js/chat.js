@@ -283,9 +283,20 @@ function appendMessage(
     x.classList.remove("is-last"),
   );
   const el = document.createElement("div");
-  if (m.role === "me") {
-    el.className = "msg me";
+  if (m.role === "me" && m.via === "task") {
+    // Not the person: a helper's report, told during a call.
+    const r = helperReport(m.text);
+    el.className = "msg me via-task";
+    el.innerHTML = `<div class="helper-card">
+        <span class="hc-ico">${I("bolt")}</span>
+        <span class="hc-main"><strong>Helper's report</strong><span>${esc(r.title)}</span></span>
+        ${r.body ? `<button type="button" class="btn btn-ghost btn-sm" data-act="report">Show</button>` : ""}
+      </div>
+      <div class="helper-report md" hidden>${r.body ? safeMd(r.body) : ""}</div>`;
+  } else if (m.role === "me") {
+    el.className = `msg me${m.via ? ` via-${m.via}` : ""}`;
     el.innerHTML = `<div class="bubble"></div>
+      ${viaTagHtml(m.via)}
       <div class="msg-actions me-actions">
         <button class="icon-btn" data-act="copy" title="Copy">${I("copy")}</button>
         <button class="icon-btn" data-act="edit" title="Edit and send again">${I("edit")}</button>
@@ -324,6 +335,27 @@ function appendMessage(
   t.appendChild(el);
   if (scroll) scrollToBottom();
   return el;
+}
+
+/* How a message reached Mav (server/prompt_via.md), shown under it. Typed
+   in the app, the usual case, has no label. */
+const VIA_TAGS = {
+  voice: ["waves", "Said on a call"],
+  dictation: ["mic", "Dictated"],
+  share: ["share", "Shared from another app"],
+  suggestion: ["sparkle", "Suggestion"],
+  alert: ["bell", "From an alert"],
+  api: ["plug", "From a program"],
+};
+function viaTagHtml(via) {
+  const t = VIA_TAGS[via];
+  return t ? `<div class="via-tag" data-via="${esc(via)}">${I(t[0])}<span>${esc(t[1])}</span></div>` : "";
+}
+/* "[helper report] Title\n\nTask: …\n\nthe report" → its parts. */
+function helperReport(text) {
+  const m = String(text || "").match(/^\[helper report\]\s*(.*)\n*(?:Task: (.*)\n*)?([\s\S]*)$/);
+  if (!m) return { title: String(text || "").trim(), task: "", body: "" };
+  return { title: m[1].trim() || "Helper", task: (m[2] || "").trim(), body: (m[3] || "").trim() };
 }
 
 /* The figures of an answer, looked up in the pages it read (server side,
@@ -393,6 +425,7 @@ messagesEl.addEventListener("click", async (e) => {
     if (isStreaming(state.chat.id)) return;
     chatInput.value = chip.dataset.next;
     chatInput.dispatchEvent(new Event("input"));
+    chatInput.dataset.via = "suggestion";
     $("#chatForm").requestSubmit();
     return;
   }
@@ -411,6 +444,11 @@ messagesEl.addEventListener("click", async (e) => {
     } else if (act.dataset.act === "fork") {
       forkChat(msg);
     } else if (act.dataset.act === "speak") speak(withoutNext(msg.text), true);
+    else if (act.dataset.act === "report") {
+      const box = act.closest(".msg").querySelector(".helper-report");
+      box.hidden = !box.hidden;
+      act.textContent = box.hidden ? "Show" : "Hide";
+    }
     return;
   }
   const img = e.target.closest("img.md-img");
@@ -424,17 +462,18 @@ async function regenerate() {
   const i = msgs.map((m) => m.role).lastIndexOf("me");
   if (i < 0) return;
   const last = msgs[i];
+  const via = last.via ? { via: last.via } : {}; // asked again the way it came
   if (!LIVE || !state.chat.id) {
     state.chat.messages = msgs.slice(0, i);
     renderThread();
-    return send(last.text);
+    return send(last.text, via);
   }
   if (isStreaming(state.chat.id)) return toast("Wait for the answer to finish, or stop it first.");
   try {
     const res = await api.post("session/revert", { id: state.chat.id, message: last.id || "" });
     state.chat.messages = msgs.slice(0, i);
     renderThread();
-    send(res.text || last.text, res.files && res.files.length ? { files: res.files } : {});
+    send(res.text || last.text, { ...via, ...(res.files && res.files.length ? { files: res.files } : {}) });
   } catch (e) {
     toast(e.message || "Could not regenerate.", { error: true });
   }
@@ -486,7 +525,7 @@ $("#suggestions").addEventListener("click", (e) => {
   if (e.target.closest("[data-brief]")) return briefMe();
   const b = e.target.closest("[data-prompt], [data-fill]");
   if (!b) return;
-  if (b.dataset.prompt) return send(b.dataset.prompt);
+  if (b.dataset.prompt) return send(b.dataset.prompt, { via: "suggestion" });
   const ta = $("#chatInput");
   ta.value = b.dataset.fill;
   autoGrow(ta);
@@ -763,7 +802,10 @@ function autoGrow(ta) {
   ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.4) + "px";
 }
 const chatInput = $("#chatInput");
-chatInput.addEventListener("input", () => autoGrow(chatInput));
+chatInput.addEventListener("input", () => {
+  autoGrow(chatInput);
+  if (!chatInput.value.trim()) delete chatInput.dataset.via; // emptied: what comes next is typed
+});
 chatInput.addEventListener("keydown", (e) => {
   if (!$("#slashMenu").hidden && slashKey(e)) return;
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
@@ -787,6 +829,10 @@ $("#chatForm").addEventListener("submit", async (e) => {
   }
   const text = chatInput.value;
   if (!text.trim() && !state.pendingFiles.length) return;
+  // How it got into the box: dictated, shared from another app, a tapped
+  // suggestion (server/prompt_via.md); typed otherwise.
+  const via = chatInput.dataset.via || "";
+  delete chatInput.dataset.via;
   chatInput.value = "";
   autoGrow(chatInput);
   hideSlash();
@@ -795,7 +841,7 @@ $("#chatForm").addEventListener("submit", async (e) => {
   if (dispatchIntent(text)) return;
   // send() runs slash commands immediately and queues a normal message while
   // an answer is streaming (interrupt with "Send now").
-  send(text);
+  send(text, via ? { via } : {});
 });
 
 /* ---------- Slash commands ---------- */

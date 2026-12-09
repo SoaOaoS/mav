@@ -71,7 +71,9 @@ class PiperCase(unittest.TestCase):
         env = {"MAV_PIPER_DIR": str(self.tmp / "piper"), "FAKE_PIPER_LOG": str(self.log),
                "PATH": os.pathsep.join([str(self.tmp / "bin"), "/usr/bin", "/bin"]),
                # Never Hugging Face from a test: a list is served when a test needs one.
-               "MAV_PIPER_VOICES_URL": "http://127.0.0.1:9"}
+               "MAV_PIPER_VOICES_URL": "http://127.0.0.1:9",
+               # Nor PyPI: Mav does not get Piper ready by itself unless a test says so.
+               "MAV_PIPER_AUTO": "0"}
         if self.python:
             env["MAV_PIPER_PYTHON"] = fake_python(self.python)
         for p in (mock.patch.dict(os.environ, env), mock.patch.object(mav_core, "BOT_DIR", self.tmp),
@@ -91,6 +93,7 @@ class PiperCase(unittest.TestCase):
         mav_piper._catalog.update(at=0.0, voices=None, loading=False, error="", fetched=None)
         mav_piper._downloads.clear()
         mav_piper._install.update(state="idle", error="", hint="", log=[])
+        mav_piper._auto.update(state="idle", lang="", key="", step="", error="", hint="", at=0.0)
 
     @property
     def voices(self) -> Path:
@@ -462,6 +465,90 @@ class Installing(PiperCase):
         self.assertIn("does not start", st["error"])
 
 
+# ---------------------------------------------------------------- ready by itself
+class ReadyByItself(PiperCase):
+    """Piper is Mav's voice by default: Mav installs it and fetches a voice
+    of the app's language by itself (MAV_PIPER_AUTO, on unless a test or
+    the owner turns it off)."""
+
+    python = ""
+
+    def setUp(self):
+        super().setUp()
+        os.environ["MAV_PIPER_AUTO"] = "1"
+        self.list = VoiceList()
+        self.addCleanup(self.list.close)
+        os.environ["MAV_PIPER_VOICES_URL"] = self.list.url + "/"
+        self.list.add("fr_FR-tom-medium")
+        self.list.add("fr_FR-siwis-medium")
+        self.list.add("sv_SE-nst-medium")
+        self.list.add("sv_SE-lisa-low")
+
+    def fake_install(self):
+        """Installing Piper, without PyPI: the steps make a virtualenv whose
+        Python is the fake Piper."""
+        script = f'#!/bin/sh\nexec "{fake_python()}" "$@"\n'
+        at = str(mav_piper.venv_python())
+        make = (f"import os; os.makedirs(os.path.dirname({at!r}), exist_ok=True); "
+                f"open({at!r}, 'w').write({script!r}); os.chmod({at!r}, 0o755)")
+        return mock.patch.object(mav_piper, "_install_steps", return_value=[[sys.executable, "-c", make]])
+
+    def settled(self):
+        return wait_for(lambda: mav_piper.progress()["state"] not in ("installing", "downloading", "idle"), 30)
+
+    def test_off_it_waits_for_settings(self):
+        os.environ["MAV_PIPER_AUTO"] = "0"
+        self.assertEqual(mav_piper.prepare("fr-FR")["state"], "off")
+        self.assertEqual(mav_piper.install_state()["state"], "idle")
+
+    def test_it_installs_piper_then_fetches_a_mans_voice(self):
+        with self.fake_install():
+            first = mav_piper.prepare("fr-FR")
+            self.assertIn(first["state"], ("installing", "downloading", "ready"))
+            self.assertTrue(self.settled())
+        st = mav_piper.progress()
+        self.assertEqual((st["state"], st["key"]), ("ready", "fr_FR-tom-medium"), st)
+        self.assertEqual(mav_piper.runtime()["source"], "mav")
+        self.assertEqual([v["key"] for v in mav_piper.installed()], ["fr_FR-tom-medium"])
+        self.assertEqual(mav_piper.prepare("fr")["state"], "ready")
+        # The voice is loaded right away, for the first sentence.
+        self.assertTrue(wait_for(lambda: [c["model"] for c in self.calls("load")] == ["fr_FR-tom-medium.onnx"]))
+
+    def test_a_language_without_a_suggestion_gets_the_best_of_the_list(self):
+        self.assertEqual(mav_piper.voice_for("fr"), "fr_FR-tom-medium")
+        self.assertEqual(mav_piper.voice_for("sv"), "sv_SE-nst-medium")  # medium before low
+        self.assertEqual(mav_piper.voice_for("xx"), "")
+
+    def test_a_failure_says_why_and_is_not_tried_again_at_once(self):
+        with mock.patch.object(mav_piper, "_install_steps", return_value=[
+                [sys.executable, "-c", "import sys; print('No space left on device'); sys.exit(1)"]]):
+            mav_piper.prepare("fr")
+            self.assertTrue(self.settled())
+            st = mav_piper.progress()
+            self.assertEqual(st["state"], "failed")
+            self.assertIn("could not be installed", st["error"])
+            self.assertIn("disk is full", st["hint"])
+            self.assertEqual(mav_piper.prepare("fr")["state"], "failed")  # not again right away
+
+    def test_mavs_voice_says_how_far_it_is(self):
+        with self.fake_install():
+            st = mav_voice.status(lang="fr-FR")
+            self.assertEqual((st["engine"], st["speaks"]), ("piper", False))
+            self.assertIn(st["preparing"]["state"], ("installing", "downloading", "ready"))
+            self.assertTrue(self.settled())
+        st = mav_voice.status(lang="fr-FR")
+        self.assertEqual((st["speaks"], st["voices"]), (True, {"fr": "Tom"}))
+        self.assertNotIn("preparing", st)
+
+    def test_a_broken_virtualenv_is_made_again(self):
+        venv = mav_piper.venv_python()
+        venv.parent.mkdir(parents=True)
+        venv.write_text("#!/bin/sh\nexit 1\n")
+        venv.chmod(0o755)
+        steps = mav_piper._install_steps()
+        self.assertEqual(steps[0], [sys.executable, "-m", "venv", "--clear", str(mav_piper.venv_dir())])
+
+
 # ---------------------------------------------------------------- Mav's voice with Piper
 class MavsVoice(PiperCase):
     def setUp(self):
@@ -476,7 +563,16 @@ class MavsVoice(PiperCase):
         s = mav_voice.get_settings()
         self.assertEqual((s["engine"], s["speaks"]), ("server", True))
         (self.tmp / "voice.json").unlink()
+        self.assertEqual(mav_voice.get_settings()["engine"], "piper")  # nothing set up: Piper
+
+    def test_the_browser_saved_by_an_older_mav_gives_way_to_piper(self):
+        # "browser" was the default before Piper: not a choice the owner made.
+        mav_core.write_json(self.tmp / "voice.json", {"engine": "browser"})
+        self.assertEqual(mav_voice.get_settings()["engine"], "piper")
+        # Chosen now, it stays.
+        mav_voice.save_settings({"engine": "browser"})
         self.assertEqual(mav_voice.get_settings()["engine"], "browser")
+        self.assertEqual(mav_core.read_json(self.tmp / "voice.json", {})["v"], mav_voice.VERSION)
 
     def test_with_piper_mav_speaks_each_language_with_its_voice(self):
         self.assertTrue(mav_voice.save_settings({"engine": "piper"})["ok"])

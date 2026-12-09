@@ -34,6 +34,7 @@ import mav_chat
 import mav_stream
 import mav_projects
 import mav_voice
+import mav_helpers
 import mav_media
 
 # The server is split by area (mav_core, mav_engine, mav_routines, mav_store,
@@ -97,7 +98,7 @@ MEMBER_GET = frozenset({
     "/api/sessions", "/api/session", "/api/session/export", "/api/search", "/api/runs",
     "/api/stream", "/api/push/key", "/api/asset", "/api/chart", "/api/download", "/api/media",
     "/api/media/find", "/api/media/get", "/api/media/by-name", "/api/channels", "/api/calendar",
-    "/api/models", "/api/sessions/export", "/api/projects", "/api/voice",
+    "/api/models", "/api/sessions/export", "/api/projects", "/api/voice", "/api/helpers",
 })
 MEMBER_POST = frozenset({
     "/api/onboarding", "/api/onboarding/profile", "/api/onboarding/routines", "/api/briefing",
@@ -109,19 +110,21 @@ MEMBER_POST = frozenset({
     "/api/push/unsubscribe", "/api/push/test", "/api/push/ack",
     "/api/session/revert", "/api/session/fork", "/api/session/compact", "/api/session/model",
     "/api/run/start", "/api/projects/save", "/api/projects/delete", "/api/session/project",
-    "/api/voice/speech", "/api/voice/transcribe",
+    "/api/voice/speech", "/api/voice/transcribe", "/api/voice/call", "/api/helpers/stop",
 })
 MEMBER_POST_PREFIXES = ("/api/auth/", "/api/memory/")
 
 # Calls about one chat, and where they carry its id: only its owner may.
-SESSION_GET = {"/api/session": "id", "/api/session/export": "id", "/api/stream": "session"}
+SESSION_GET = {"/api/session": "id", "/api/session/export": "id", "/api/stream": "session",
+               "/api/helpers": "session"}
 SESSION_POST = {"/api/session/rename": "id", "/api/session/agent": "id", "/api/session/pin": "id",
                 "/api/session/delete": "id", "/api/session/abort": "id",
                 "/api/session/interrupt": "id", "/api/session/summary": "id",
                 "/api/run/stop": "id", "/api/ask": "session",
                 "/api/session/revert": "id", "/api/session/fork": "id",
                 "/api/session/compact": "id", "/api/session/model": "id",
-                "/api/run/start": "session", "/api/session/project": "id"}
+                "/api/run/start": "session", "/api/session/project": "id",
+                "/api/voice/call": "session", "/api/helpers/stop": "session"}
 
 
 # The largest request body read into memory (JSON with base64 uploads); a
@@ -401,10 +404,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, mav_projects.list_projects())
             if path == "/api/voice":
                 # The owner sets Mav's voice up; everyone may use it.
-                st = mav_voice.status(str(p.get("warm") or ""))
+                st = mav_voice.status(str(p.get("warm") or "")[:20], str(p.get("lang") or "")[:20])
                 return self._send(200, {**mav_voice.get_settings(), "status": st} if mav_core.is_owner() else st)
             if path == "/api/voice/piper":
                 return self._send(200, mav_voice.piper_state())
+            if path == "/api/helpers":
+                return self._send(200, {"helpers": mav_helpers.helpers_of(str(p.get("session") or ""))})
             if path == "/api/health":
                 return self._send(200, {"ok": True, "ts": int(time.time())})
             if path == "/api/briefing":
@@ -638,8 +643,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(409, {"ok": False, "error": "already running", "session": sid})
         files = [mav_media._guess_file(x if isinstance(x, dict) else {"url": x})
                  for x in payload.get("files") or [] if isinstance(x, (dict, str))]
-        mav_stream.start_run(prompt, sid, str(payload.get("agent") or ""), files,
-                             voice=bool(payload.get("voice")))
+        voice = bool(payload.get("voice"))
+        via = mav_chat.via_of(payload.get("via") or ("voice" if voice else ""))
+        if via == "task" and payload.get("task"):
+            # A helper's report, told now: its text comes from the helper, once.
+            prompt = mav_helpers.claim(sid, str(payload.get("task") or ""))
+            if prompt is None:
+                return self._send(409, {"ok": False, "error": "That report was already given.", "session": sid})
+        mav_stream.start_run(prompt, sid, str(payload.get("agent") or ""), files, voice=voice, via=via,
+                             cut=str(payload.get("cut") or "")[:400] if voice else "")
         return self._send(200, {"ok": True, "session": sid})
 
     def _stream(self, p: dict):
@@ -755,7 +767,10 @@ class Handler(BaseHTTPRequestHandler):
                 prompt = (payload.get("prompt") or "").strip()
                 if not prompt:
                     return self._send(400, {"error": "missing prompt"})
-                return self._send(200, {"answer": mav_stream.ask(prompt, payload.get("agent", ""), payload.get("session", ""), payload.get("files"))})
+                # A program asking (the command line, a script): tagged "api" unless it says.
+                via = mav_chat.via_of(payload.get("via") or "api")
+                return self._send(200, {"answer": mav_stream.ask(prompt, payload.get("agent", ""), payload.get("session", ""),
+                                                                 payload.get("files"), via=via)})
             if path == "/api/session/new":
                 res = mav_chat.create_session(payload.get("title", ""), payload.get("agent", ""))
                 if payload.get("project"):
@@ -771,6 +786,16 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(res, dict):
                     return self._send(400, {"ok": False, **res})
                 return self._send(200, res[0], ctype=res[1])
+            if path == "/api/voice/call":
+                # The call checks in: where the person is, and the helpers' news.
+                sid = str(payload.get("session") or "")
+                if payload.get("end"):
+                    return self._send(200, mav_helpers.hang_up(sid))
+                return self._send(200, mav_helpers.call(sid, str(payload.get("phase") or ""),
+                                                        bool(payload.get("heard"))))
+            if path == "/api/helpers/stop":
+                res = mav_helpers.stop(str(payload.get("session") or ""), str(payload.get("id") or ""))
+                return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/voice/piper/install":
                 return self._send(200, mav_voice.piper_install())
             if path in ("/api/voice/piper/download", "/api/voice/piper/remove"):
@@ -1133,6 +1158,8 @@ def main():
     threading.Thread(target=mav_engine.keep_engine_warm, name="engine-warm", daemon=True).start()
     # Follow the engine's events from the start: the first answer streams too.
     mav_stream.ENGINE_EVENTS.start()
+    # Piper speaks for Mav: installed now if it is not there yet.
+    threading.Thread(target=mav_voice.prepare_at_start, name="piper-ready", daemon=True).start()
 
     srv = ThreadedHTTPServer((mav_core.BIND, mav_core.PORT), Handler)
     print(f"mav-api listening on http://{mav_core.BIND}:{mav_core.PORT} (static: {mav_core.STATIC_DIR})", flush=True)

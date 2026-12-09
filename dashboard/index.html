@@ -1324,15 +1324,21 @@
 
     <!-- Talking with Mav, out loud (assets/js/voice.js) -->
     <div class="voice" id="voice" role="dialog" aria-modal="true" aria-labelledby="voiceTitle" data-phase="idle" hidden>
+      <div class="voice-aura" aria-hidden="true"><i></i><i></i><i></i></div>
       <header class="voice-top">
         <div class="voice-where">
           <strong id="voiceTitle">Talking with Mav</strong>
-          <span id="voiceChat"></span>
+          <span><span id="voiceTimer" class="voice-timer">0:00</span><span id="voiceChat"></span></span>
         </div>
         <button type="button" class="icon-btn" id="voiceClose" title="End (Esc)" aria-label="End the conversation"><i data-i="x"></i></button>
       </header>
       <div class="voice-main">
-        <button type="button" class="voice-stage" id="voiceStage" aria-label="Tap Mav to talk"></button>
+        <div class="voice-helpers" id="voiceHelpers" aria-live="polite" hidden></div>
+        <div class="voice-orb">
+          <canvas class="voice-wave" id="voiceWave" aria-hidden="true"></canvas>
+          <button type="button" class="voice-stage" id="voiceStage" aria-label="Tap Mav to talk"></button>
+        </div>
+        <p class="voice-prep" id="voicePrep" role="status" hidden><span></span><i></i></p>
         <p class="voice-status" id="voiceStatus" role="status" aria-live="polite">Tap Mav to talk</p>
         <div class="voice-lines">
           <p class="voice-you" id="voiceYou" hidden></p>
@@ -1357,11 +1363,17 @@
           <span><strong>Hands-free</strong><small>Mav listens again when it has answered.</small></span>
           <button class="switch" id="voiceHandsSwitch" role="switch" aria-checked="true" aria-label="Hands-free"></button>
         </div>
+        <div class="voice-field voice-row">
+          <span><strong>Cut in by talking</strong><small>Talk over Mav and it stops to listen, as on a call.</small></span>
+          <button class="switch" id="voiceBargeSwitch" role="switch" aria-checked="true" aria-label="Cut in by talking"></button>
+        </div>
         <button type="button" class="btn btn-ghost btn-sm" id="voiceTest"><i data-i="volume"></i> Hear it</button>
       </div>
       <footer class="voice-bar">
         <button type="button" class="icon-btn" id="voiceType" title="Type instead" aria-label="Type instead"><i data-i="keyboard"></i></button>
+        <button type="button" class="icon-btn" id="voiceMute" title="Mute" aria-label="Microphone off" aria-pressed="false"><i data-i="mic"></i></button>
         <button type="button" class="voice-mic" id="voiceMic" aria-label="Talk"><i data-i="mic"></i></button>
+        <button type="button" class="icon-btn voice-hangup" id="voiceHangup" title="Hang up" aria-label="Hang up"><i data-i="phone"></i></button>
         <button type="button" class="icon-btn" id="voiceTune" title="Voice and speed" aria-label="Voice and speed"><i data-i="settings"></i></button>
       </footer>
     </div>

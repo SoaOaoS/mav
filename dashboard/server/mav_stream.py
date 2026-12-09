@@ -20,6 +20,7 @@ import mav_store
 import mav_chat
 import mav_projects
 import mav_router
+import mav_helpers
 
 
 RUN_TTL = int(os.environ.get("MAV_RUN_TTL", "180"))  # keep finished runs this long
@@ -34,10 +35,13 @@ class Run:
 
     def __init__(self, sid: str, prompt: str, agent: str, files: list, *,
                  raw_session: bool = False, with_memory: bool = False, context: str = "",
-                 voice: bool = False):
+                 voice: bool = False, via: str = "", helper: bool = False, cut: str = ""):
         self.sid = sid or ""
         self.context = context
         self.voice = voice
+        self.via = via
+        self.helper = helper
+        self.cut = cut
         self.prompt = prompt
         self.agent = agent
         self.files = files or []
@@ -107,7 +111,7 @@ class Run:
             for chunk in stream_answer(
                 self.prompt, self.sid, self.agent, self.files,
                 raw_session=self.raw_session, with_memory=self.with_memory,
-                context=self.context, voice=self.voice,
+                context=self.context, voice=self.voice, via=self.via, helper=self.helper, cut=self.cut,
             ):
                 event, data = _parse_sse(chunk)
                 if event:
@@ -182,12 +186,16 @@ def _run_cleanup() -> None:
 
 def start_run(prompt: str, sid: str, agent: str = "", files: list | None = None, *,
               raw_session: bool = False, with_memory: bool = False,
-              context: str = "", voice: bool = False) -> Run:
+              context: str = "", voice: bool = False, via: str = "", helper: bool = False,
+              cut: str = "") -> Run:
     """Start (or restart) the answer for a session and return its Run.
-    `voice`: the person talks out loud, and the answer is read to them."""
+    `voice`: the person talks out loud, and the answer is read to them.
+    `via`: how the message came (mav_chat.VIAS). `helper`: a helper's own
+    chat (mav_helpers.py). `cut`: on a call, what Mav was saying when the
+    person talked over it."""
     _run_cleanup()
     run = Run(sid, prompt, agent, files or [], raw_session=raw_session,
-              with_memory=with_memory, context=context, voice=voice)
+              with_memory=with_memory, context=context, voice=voice, via=via, helper=helper, cut=cut)
     with _runs_lock:
         RUNS[sid] = run
     run.start()
@@ -557,6 +565,9 @@ def stream_answer(
     context: str = "",
     *,
     voice: bool = False,
+    via: str = "",
+    helper: bool = False,
+    cut: str = "",
     _fallback: str = "",
 ):
     """SSE answer, collected server-side: reliable and reasoning-free.
@@ -570,6 +581,10 @@ def stream_answer(
     own copy — never a stream signal, which can be lost.
     """
     sid = sid if raw_session else ensure_session(sid, agent)
+    # How the message came: on a call (`voice`) unless said otherwise.
+    via = mav_chat.via_of(via or ("voice" if voice else ""))
+    # On a call, Mav keeps talking and slow work goes to helpers.
+    helpers = voice and not raw_session and not helper and mav_helpers.enabled()
     # Consume any stale interrupt mark so it cannot kill this new answer.
     if not raw_session:
         mav_chat.INTERRUPTED.discard(sid)
@@ -595,13 +610,22 @@ def stream_answer(
     body.update(mav_chat._model_body(ref=meta.get("model", "")))
     # A person's chat (not one of Mav's own calls): every helper first says
     # back, in plain words, what is asked, then works (prompt_general.md).
-    if not raw_session:
+    if helper:
+        # A helper's chat: its own brief instead (prompt_helper.md).
+        body["system"] = mav_chat.helper_prompt()
+    elif not raw_session:
         # And, in a project's chat, what the project should keep in mind.
-        # Talking out loud: how to say it, so it can be heard (prompt_voice.md).
-        system = "\n\n".join(x for x in (mav_chat.general_prompt(), mav_chat.voice_prompt() if voice else "",
-                                          mav_projects.context_for(sid)) if x)
+        # Talking out loud: how to say it, so it can be heard (prompt_voice.md),
+        # and how to hand slow work to a helper (prompt_call_helpers.md).
+        # How the message came, when not typed (prompt_via.md).
+        system = "\n\n".join(x for x in (
+            mav_chat.general_prompt(), mav_chat.voice_prompt() if voice else "",
+            mav_chat.call_helpers_prompt() if helpers else "", mav_chat.via_prompt(via),
+            mav_projects.context_for(sid)) if x)
         if system:
             body["system"] = system
+    if helpers:
+        body["tools"] = mav_helpers.tools_off()  # a second to answer: the slow tools are the helpers'
 
     # The model that takes over (Settings → Usage): when the budget is used
     # up, and when the main model fails (below, after the error).
@@ -627,7 +651,7 @@ def stream_answer(
 
     # Instant keyword title while the real one is generated after the answer.
     needs_title = False
-    if not raw_session and prompt.strip():
+    if not raw_session and not helper and prompt.strip():
         try:
             current = mav_chat.session_title(sid)[len(mav_chat.PREFIX):]
             if current in mav_chat.LEGACY_TITLES:
@@ -657,8 +681,8 @@ def stream_answer(
     if forced:
         route = forced
         body.update(mav_chat._model_body(ref=forced["model"]))
-    elif not raw_session and not meta.get("model"):
-        route = route_for(prompt, files or [], before)
+    elif not raw_session and not helper and not meta.get("model"):
+        route = route_for(prompt, files or [], before, spoken=voice)
         if route.get("model"):
             body.update(mav_chat._model_body(ref=route["model"]))
 
@@ -674,6 +698,13 @@ def stream_answer(
     # Extra hidden context from the caller (e.g. the daily briefing's data).
     if context:
         body["parts"].insert(0, {"type": "text", "text": context, "synthetic": True})
+    # Talked over on a call: what Mav was saying when the person cut in.
+    if cut and voice:
+        body["parts"].insert(0, {"type": "text", "synthetic": True,
+                                 "text": f"[interrupted] They cut you off while you were saying: \"{cut[:300]}\""})
+    # How the message came, first, hidden (a reloaded chat shows it as a label).
+    if not raw_session and (tag := mav_chat.via_part(via)):
+        body["parts"].insert(0, tag)
 
     # Mirror this chat's events from now on: the prompt's first words may
     # come back before the request returns.
@@ -891,7 +922,7 @@ def stream_answer(
                 yield sse("check", check)
 
         if turn_info:
-            source = "routine" if raw_session else "chat"
+            source = "routine" if raw_session else "background" if helper else "chat"
             mav_store.record_usage(source, list(turn_info.values()))
             metrics = mav_store.answer_metrics(t_sent, t_first, time.time(), list(turn_info.values()))
             if route:
@@ -921,16 +952,19 @@ def stream_answer(
                         pass
                 ENGINE_EVENTS.unwatch(sid)
                 yield from stream_answer(prompt, sid, agent, files, raw_session, with_memory, context,
-                                         voice=voice, _fallback=fallback)
+                                         voice=voice, via=via, helper=helper, cut=cut, _fallback=fallback)
                 return
             yield sse("error", {"message": str(engine_error), "session": sid})
             return
 
         final = finished_text or last_text
+        # On a call: the helpers Mav handed work to start now.
+        started = mav_helpers.from_answer(sid, final, ag) if helpers and final else []
         yield sse("done", {"session": sid, "text": final, "agent": ag,
-                           "id": next(iter(texts), ""), "user_id": turn_user})
+                           "id": next(iter(texts), ""), "user_id": turn_user,
+                           **({"helpers": started} if started else {})})
 
-        if not raw_session and final:
+        if not raw_session and not helper and final:
             # Cheap, local work right away; model calls (title, learned facts) go
             # through one queue that waits for the engine to be idle, so they never
             # slow down the answer the person is waiting for.
@@ -941,9 +975,10 @@ def stream_answer(
         ENGINE_EVENTS.unwatch(sid)
 
 
-def route_for(prompt: str, files: list, before: list) -> dict:
+def route_for(prompt: str, files: list, before: list, spoken: bool = False) -> dict:
     """{kind, why, model} when Mav picks the model for this message; {} when
-    routing is off or there is no fast model to pick."""
+    routing is off or there is no fast model to pick. On a call (`spoken`)
+    the fast model talks, whatever is asked: slow work goes to helpers."""
     usage = mav_core.USAGE
     if usage is None:
         return {}
@@ -956,6 +991,8 @@ def route_for(prompt: str, files: list, before: list) -> dict:
     main = mav_core.DEFAULT_MODEL
     if not fast or "/" not in fast or fast == main:
         return {}
+    if spoken and mav_helpers.enabled() and not files:
+        return {"kind": mav_router.FAST, "why": "a call", "model": fast}
     turns = sum(1 for e in before if (e.get("info") or {}).get("role") == "assistant")
     kind, why = mav_router.choose(prompt, files, turns)
     return {"kind": kind, "why": why, "model": fast if kind == mav_router.FAST else ""}
@@ -969,11 +1006,12 @@ def ask(
     raw_session: bool = False,
     with_memory: bool = False,
     context: str = "",
+    via: str = "",
 ) -> str:
-    """Blocking version (routines, summaries, fallback)."""
+    """Blocking version (routines, summaries, fallback, /api/ask)."""
     last = ""
     for chunk in stream_answer(prompt, sid, agent, files, raw_session=raw_session,
-                               with_memory=with_memory, context=context):
+                               with_memory=with_memory, context=context, via=via):
         if chunk.startswith("event: reset"):
             try:
                 last = json.loads(chunk.split("data: ", 1)[1]).get("text") or ""

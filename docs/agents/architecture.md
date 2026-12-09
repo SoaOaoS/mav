@@ -35,8 +35,14 @@ How Mav works inside, for agents changing it. Start with the map in
    prompt** (`dashboard/server/prompt_general.md`) as the engine's
    per-message `system` text: every helper first says back, in plain words,
    what is asked, before any tool call. It goes with a person's chats only
-   (not Mav's own `raw_session` calls, not the routines). It checks the
-   budget, then `POST /session/{id}/prompt_async`.
+   (not Mav's own `raw_session` calls, not the routines). How the message
+   came (`via`: typed, voice, dictation, share…) adds a hidden `[via: …]`
+   part at the start of the message (a reloaded chat reads it back as
+   `msg.via`) and that channel's section of `prompt_via.md` to `system`. On
+   a call (`voice`), `prompt_voice.md` and `prompt_call_helpers.md` follow,
+   the slow tools are turned off for the turn (`tools`), and the fast model
+   speaks when routing is on. It checks the budget, then
+   `POST /session/{id}/prompt_async`.
 5. **Following the turn.** `ENGINE_EVENTS` keeps one connection to the
    engine's `/event` stream. Before the prompt is sent, the chat is
    `watch`ed: from then on the mirror applies `message.updated`,
@@ -136,11 +142,26 @@ Every row and file that belongs to a person carries their id (`chat_id`,
   with the browser's SpeechRecognition (or records for the voice server's
   transcription), sends with `send(text, {voice: turn})` so the run gets
   `voice: true` and `prompt_voice.md`, and speaks the answer a sentence at a
-  time as `applyEvent` hands it over (`voiceHeard`), with the browser's voice
-  (a man's by preference, `chooseVoice`) or the server's audio, whose
-  loudness drives the mouth. `turn` numbers make late events harmless.
+  time as `applyEvent` hands it over (`voiceHeard`), with Piper or a voice
+  server (the browser's voice only when chosen, or when Piper cannot be set
+  up), whose loudness drives the mouth and the ring of bars (`drawWave`).
+  `turn` numbers make late events harmless. Like a phone call: the first
+  words of a turn are said at once, a pre-made "hmm" fills a slow start
+  (`armFiller`), talking over Mav cuts it off (`watchForBargeIn`, the cut
+  sentence goes with the next words as `cut`), and the call checks in every
+  2.5 s (`POST /api/voice/call`) to hear about its helpers.
   Browser tests simulate both sides with `tests/voice_stub.js`.
-- **Piper** (`mav_piper.py`): the server's own voice, offline. Mav never
+- **Helpers on a call** (`mav_helpers.py`): Mav's call turns write
+  `[[task: …]]` for slow work; at the turn's end each one starts a helper in
+  a chat of its own (`dash: helper: …`, left out of the list) with
+  `prompt_helper.md`, the call so far and the person's memory. When it is
+  done, the app takes its report as soon as nobody is talking (a run with
+  `via: "task"` and its id, claimed once), and Mav tells it in a few words;
+  with no call open, the server posts it into the chat itself.
+- **Piper** (`mav_piper.py`): the server's own voice, offline, and the
+  default one: `prepare(lang)` installs it and fetches the suggested man's
+  voice for the app's language in the background (at start, and from
+  `GET /api/voice?lang=`), unless `MAV_PIPER_AUTO=0`. Mav never
   imports Piper: it runs `piper_worker.py` with the Python that has it (its
   own `BOT_DIR/piper/venv`, `MAV_PIPER_PYTHON`, or a `pipx` install found
   through the `piper` script's first line), one JSON line per sentence, WAV

@@ -14,14 +14,14 @@
 
 - [Comment Mav fonctionne](https://getmav.dev/docs/fonctionnement.md): Les quatre services de Mav, le trajet d'un message de la barre de saisie jusqu'au modèle et retour, et ce qui sort de votre machine.
 - [Aujourd'hui et la barre d'intention](https://getmav.dev/docs/aujourdhui.md): L'écran d'accueil montre votre journée, pas une conversation vide : ce qui attend, vos objectifs, ce que Mav a appris. La barre de saisie devine ce que vous voulez faire et le fait, sans tout transformer en chat.
-- [Les réponses](https://getmav.dev/docs/reponses.md): Comment une réponse s'ouvre, s'écrit, se vérifie et se retravaille. Le bilan d'ouverture et « Not quite », les étapes visibles, les suites proposées, les chiffres vérifiés, modifier, régénérer, et ce qui se passe quand le réseau lâche.
+- [Les réponses](https://getmav.dev/docs/reponses.md): Comment une réponse s'ouvre, s'écrit, se vérifie et se retravaille. Le bilan d'ouverture et « Not quite », les étapes visibles, les suites proposées, d'où vient chaque message, les chiffres vérifiés, modifier, régénérer, et ce qui se passe quand le réseau lâche.
 - [Les aides](https://getmav.dev/docs/aides.md): L'Assistant répond et appelle une aide spécialisée quand un gros morceau de travail le demande. Les aides livrées, comment en choisir une, et comment créer la vôtre.
 - [La mémoire](https://getmav.dev/docs/memoire.md): Ce que Mav retient de vous, quand il s'en sert, comment le corriger, la relecture de la semaine, et où c'est stocké.
 - [Modèles, routage et coûts](https://getmav.dev/docs/modeles.md): Choisir un fournisseur et un modèle, laisser Mav prendre le modèle rapide pour les questions simples, prévoir un modèle de secours, suivre la dépense et fixer un budget.
 
 ## Utiliser
 
-- [Parler à Mav](https://getmav.dev/docs/voix.md): Une conversation à voix haute. Vous parlez, Mav écoute, réfléchit et vous répond avec sa voix, une voix d'homme par défaut, pendant que le petit Mav s'anime. Sans rien installer, avec Piper sur votre machine, ou avec un serveur de voix.
+- [Parler à Mav](https://getmav.dev/docs/voix.md): Une conversation à voix haute, comme un coup de fil. Vous parlez, Mav réagit tout de suite, vous pouvez lui couper la parole, et pendant que vous discutez des aides font les recherches en arrière-plan. Sa voix, Piper, est faite sur votre machine et s'installe toute seule.
 - [Routines et briefing](https://getmav.dev/docs/routines.md): Une routine fait quelque chose seule, à l'heure ou quand un événement arrive, et ne vous dérange que s'il y a quelque chose à dire. Les rythmes, les rappels ponctuels, les objectifs suivis, les conditions, le briefing du matin et les niveaux de proactivité.
 - [Surveiller](https://getmav.dev/docs/surveiller.md): Mav garde un œil sur une page, un prix, un flux, les versions d'un dépôt ou un sujet d'actualité, et ne vous écrit que si quelque chose a vraiment changé.
 - [Tâches de fond et brouillons](https://getmav.dev/docs/taches.md): Confier un travail long qui se fait sans vous, et relire les brouillons que Mav prépare avant qu'ils partent.

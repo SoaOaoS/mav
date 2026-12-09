@@ -43,8 +43,11 @@ Démarre une réponse dans la conversation `session`. Le message voyage dans le 
 | `agent` | texte, facultatif | l'aide qui répond (`assistant`, `researcher`…) |
 | `files` | liste, facultatif | pièces jointes déjà envoyées par `/api/upload` : `{url, mime, filename}` |
 | `voice` | booléen, facultatif | la question est posée [à voix haute](voix.md) : la réponse est écrite pour être entendue |
+| `via` | texte, facultatif | [d'où vient le message](reponses.md#via) : `typed` (par défaut), `voice`, `dictation`, `share`, `suggestion`, `alert`, `task`, `api` |
+| `task` | texte, facultatif | avec `via: "task"` pendant un appel : l'identifiant d'une [aide](voix.md#aides-de-fond) qui a fini ; son rapport remplace `prompt`, une seule fois |
+| `cut` | texte, facultatif | pendant un appel : ce que Mav disait quand on lui a coupé la parole |
 
-`409` si cette conversation a déjà une réponse en cours.
+`409` si cette conversation a déjà une réponse en cours, ou si le rapport de cette aide a déjà été dit. Pendant un appel, l'événement `done` donne aussi `helpers`, les aides que Mav vient de lancer.
 :::
 
 :::endpoint GET /api/stream?session={id}&from={n} member
@@ -143,7 +146,7 @@ Déclenche les routines en mode *événement* dont le type correspond. Le jeton 
 ## Voix
 
 :::endpoint GET /api/voice member
-Pour tous : `{"speaks", "listens", "voice", "engine"}`, qui parle (`browser`, `piper`, `server`) et s'il sait écouter ; avec Piper, aussi `langs` (les langues qu'il parle) et `voices` (la voix de chacune). `?warm=fr-FR` fait charger tout de suite à Piper la voix de cette langue. Le propriétaire reçoit en plus les réglages du [serveur de voix](voix.md#serveur-de-voix) (sans la clé), les modèles prêts à l'emploi, et ce même état dans `status`.
+Pour tous : `{"speaks", "listens", "voice", "engine"}`, qui parle (`piper`, `server`, `browser`) et s'il sait écouter ; avec Piper, aussi `langs` (les langues qu'il parle) et `voices` (la voix de chacune). `?lang=fr-FR` : si Piper ne parle pas encore cette langue, Mav le prépare (installation, voix) et `preparing` dit où il en est (`state` : `installing`, `downloading`, `ready`, `failed`, `off` ; `done` et `total` pendant un téléchargement). `?warm=fr-FR` fait la même chose et charge tout de suite la voix de cette langue. Le propriétaire reçoit en plus les réglages du [serveur de voix](voix.md#serveur-de-voix) (sans la clé), les modèles prêts à l'emploi, et ce même état dans `status`.
 :::
 
 :::endpoint POST /api/voice/speech member
@@ -155,6 +158,14 @@ Pour tous : `{"speaks", "listens", "voice", "engine"}`, qui parle (`browser`, `p
 :::
 
 `POST /api/voice/save` (propriétaire) : `{"engine"}` choisit qui parle ; `{"base_url", "api_key", "speech_model", "voice", "speed", "transcribe_model"}`, donnés ensemble, règlent le serveur ; `api_key` absent garde la clé, vide l'efface.
+
+### Pendant un appel
+
+| Route | Ce qu'elle fait |
+| --- | --- |
+| `POST /api/voice/call` | `{"session", "phase", "heard"}`, toutes les quelques secondes pendant un appel : où en est la personne (`listening`, `speaking`…, `heard` si elle parle) ; répond `{"helpers": […]}`. `{"session", "end": true}` raccroche. |
+| `GET /api/helpers?session={id}` | Les aides de cette conversation : `id`, `session` (sa propre conversation), `title`, `task`, `state` (`running`, `done`, `error`, `stopped`), `delivered`, et `report` une fois fini |
+| `POST /api/helpers/stop` | `{"session", "id"}` : arrête une aide |
 
 ### Piper
 

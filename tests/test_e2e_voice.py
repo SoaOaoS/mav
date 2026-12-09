@@ -182,6 +182,67 @@ class VoiceE2E(unittest.TestCase):
           + "```py\\nprint(1)\\n```\\nSee https://x.org now.\\n[[next: Book it | More]]")""")
         self.assertEqual(said, "Plan. Train at 9:10 SNCF. Lunch. See now.")
 
+    def test_a_helper_works_while_the_call_goes_on(self):
+        page = self.page(locale="en-US")
+        self.talk(page)
+        page.evaluate("__hear('look up a ramen place near the station')")
+        # Mav answers at once and hands the search to a helper...
+        page.wait_for_function(SAID % "I'll look into it", timeout=15000)
+        self.assertFalse(any("[[task" in t or "ramen place near" in t for t in self.said(page)))
+        page.wait_for_selector("#voiceHelpers .vh", timeout=8000)
+        # ...whose report it tells, as soon as nobody is talking.
+        page.wait_for_function(SAID % "The helper found three good options", timeout=20000)
+        page.click("#voiceHangup")
+        page.wait_for_selector("#voice", state="hidden", timeout=3000)
+        # In the chat: how the question came, the work handed over, the report.
+        self.assertEqual(page.inner_text(".msg.me .via-tag"), "Said on a call")
+        self.assertEqual(page.text_content(".md-task-main strong"), "Handed to a helper")
+        card = page.locator(".msg.me.via-task")
+        self.assertEqual(card.locator(".hc-main strong").text_content(), "Helper's report")
+        card.locator("[data-act=report]").click()
+        self.assertIn("Ichiran", card.locator(".helper-report").inner_text())
+        page.reload()
+        page.wait_for_selector(".msg.me.via-task", timeout=8000)
+        self.assertEqual(page.locator(".msg.me .via-tag[data-via=voice]").count(), 1)
+
+    def test_talking_over_mav_cuts_it_off(self):
+        page = self.page()
+        self.talk(page)
+        page.evaluate("window.__sayMs = 6000")
+        page.evaluate("__hear('raconte-moi une longue histoire')")
+        page.wait_for_function(PHASE % "speaking", timeout=15000)
+        # What it was saying goes with the next words.
+        page.evaluate("interruptVoice()")
+        page.wait_for_function(PHASE % "listening", timeout=3000)
+        page.evaluate("window.__sayMs = 250")
+        sent = []
+        page.on("request", lambda r: sent.append(r.post_data_json) if r.url.endswith("/api/run/start") else None)
+        page.evaluate("__hear('non, plutôt une courte')")
+        page.wait_for_function(SAID % "You asked me: non, plutôt une courte", timeout=15000)
+        self.assertTrue(sent and sent[-1].get("cut", "").startswith("You asked me"), sent)
+        self.assertEqual(sent[-1]["via"], "voice")
+
+    def test_while_piper_gets_ready_mavs_words_are_written_not_said(self):
+        page = self.page()
+        prep = {"speaks": False, "listens": False, "voice": "", "engine": "piper", "langs": [],
+                "preparing": {"state": "downloading", "lang": "fr", "key": "fr_FR-tom-medium",
+                              "done": 30, "total": 60, "error": "", "hint": ""}}
+        page.route("**/api/voice?*", lambda route: route.fulfill(json={**prep, "status": prep}))
+        page.click("#chatVoice")
+        page.wait_for_function("document.querySelector('#voiceSaid').textContent.includes(\"t'écoute\")",
+                               timeout=5000)
+        self.assertIn("Je prépare ma voix… 50 %", page.inner_text("#voicePrep"))
+        page.wait_for_function("window.__listening === true", timeout=8000)
+        self.assertEqual(self.said(page), [])  # never the browser's voice meanwhile
+
+    def test_how_a_message_came_is_shown_under_it(self):
+        page = self.page()
+        page.evaluate("send('remind me to water the plants', { via: 'dictation' })")
+        page.wait_for_selector(".msg.mav:not(.is-streaming)", timeout=10000)
+        self.assertEqual(page.inner_text(".msg.me .via-tag"), "Dictated")
+        page.reload()
+        page.wait_for_selector(".msg.me .via-tag[data-via=dictation]", timeout=8000)
+
     def test_the_voice_server_speaks_when_there_is_one(self):
         httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), VoiceServer)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()

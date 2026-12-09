@@ -24,6 +24,11 @@ Where Piper comes from (runtime()), the first found wins:
 Voices are an .onnx model and its .onnx.json, in BOT_DIR/piper/voices. They
 come from the Piper voice list (MAV_PIPER_VOICES_URL for a mirror), checked
 against its sizes and MD5 sums, or are copied there by hand.
+
+Piper is Mav's voice unless the owner picks another one, so Mav gets it
+ready by itself (prepare()): the first time a language is asked for, it
+installs Piper and fetches a man's voice of that language, in the
+background. MAV_PIPER_AUTO=0 leaves that to Settings.
 """
 
 from __future__ import annotations
@@ -524,9 +529,26 @@ _install = {"state": "idle", "error": "", "hint": "", "log": [], "started": 0.0}
 _install_lock = threading.Lock()
 
 
+def _venv_works() -> bool:
+    """The virtualenv of an earlier install still runs, with its pip (a
+    system upgrade can leave it pointing at a Python that is gone)."""
+    if not venv_python().exists():
+        return False
+    try:
+        return subprocess.run([str(venv_python()), "-m", "pip", "--version"], capture_output=True,
+                              timeout=60, stdin=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def _install_steps() -> list[list[str]]:
     py = str(venv_python())
-    steps = [] if venv_python().exists() else [[sys.executable, "-m", "venv", str(venv_dir())]]
+    if _venv_works():
+        steps = []
+    elif venv_python().exists() or venv_dir().exists():  # broken: made again from scratch
+        steps = [[sys.executable, "-m", "venv", "--clear", str(venv_dir())]]
+    else:
+        steps = [[sys.executable, "-m", "venv", str(venv_dir())]]
     return steps + [
         [py, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", "--no-input", "pip"],
         [py, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", "--no-input", "piper-tts"],
@@ -877,6 +899,126 @@ def warm(key: str) -> None:
     threading.Thread(target=go, daemon=True, name="piper-warm").start()
 
 
+# ---------------------------------------------------------------- ready by itself
+AUTO_RETRY = 10 * 60  # after a failure, Mav tries again this long after
+AUTO_WAIT = 45 * 60  # the longest an install or a download is waited for
+_auto = {"state": "idle", "lang": "", "key": "", "step": "", "error": "", "hint": "", "at": 0.0}
+_auto_lock = threading.Lock()
+
+
+def auto_enabled() -> bool:
+    return os.environ.get("MAV_PIPER_AUTO", "1").strip().lower() not in ("0", "no", "off", "false")
+
+
+def family(lang: str) -> str:
+    return str(lang or "").replace("-", "_").split("_")[0].lower()
+
+
+def voice_for(fam: str) -> str:
+    """The voice Mav fetches for a language by itself: its suggestion (a
+    man's voice), else the best of the Piper list for it, else ""."""
+    if fam in SUGGESTED:
+        return SUGGESTED[fam]
+    # A man's voice first, then medium quality (natural and quick), then low.
+    order = {"medium": 0, "low": 1, "high": 2, "x_low": 3}
+    voices = sorted((v for v in catalog(wait=True)["voices"].values() if v["family"] == fam),
+                    key=lambda v: (not v["man"], order.get(v["quality"], 4), _rank(v)))
+    return voices[0]["key"] if voices else ""
+
+
+def prepare(lang: str = "") -> dict:
+    """Get Piper ready to speak `lang` ("fr", "fr-FR"…), in the background:
+    install it if it is not there, then fetch a voice of that language.
+    Without a language, only Piper itself. Says how far it is (progress())."""
+    fam = family(lang)
+    rt = runtime()
+    have = next((v for v in installed() if v["family"] == fam), None) if fam else None
+    if rt.get("kind") and (have or not fam):
+        return {"state": "ready", "lang": fam, "key": have["key"] if have else ""}
+    with _auto_lock:
+        running = _auto["state"] == "running"
+        failed = (_auto["state"] == "error" and _auto["lang"] == fam
+                  and time.time() - _auto["at"] < AUTO_RETRY)
+        if not running and not failed:
+            if not auto_enabled():
+                return {"state": "off", "lang": fam, "install": install_state()["state"]}
+            _auto.update(state="running", lang=fam, key="", step="", error="", hint="", at=time.time())
+            threading.Thread(target=_auto_run, args=(fam,), daemon=True, name="piper-auto").start()
+    return progress()
+
+
+def progress() -> dict:
+    """How far Mav is in getting Piper ready by itself: {"state":
+    "idle"|"installing"|"downloading"|"ready"|"failed", "lang", "key",
+    "done", "total", "error", "hint"}."""
+    with _auto_lock:
+        a = dict(_auto)
+    out = {"lang": a["lang"], "key": a["key"], "error": a["error"], "hint": a["hint"], "done": 0, "total": 0}
+    if a["state"] == "running" and a["step"] == "voice" and a["key"]:
+        d = downloads().get(a["key"]) or {}
+        out.update(state="downloading", done=d.get("done", 0), total=d.get("total", 0))
+    elif a["state"] == "running":
+        out["state"] = "installing"
+    else:
+        out["state"] = {"error": "failed", "done": "ready"}.get(a["state"], "idle")
+    return out
+
+
+class _NotReady(Exception):
+    def __init__(self, error: str, hint: str = ""):
+        super().__init__(error)
+        self.hint = hint
+
+
+def _wait(done, timeout: float) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        if done():
+            return True
+        time.sleep(0.25)
+    return done()
+
+
+def _auto_step(step: str, key: str = "") -> None:
+    with _auto_lock:
+        _auto.update(step=step, key=key)
+
+
+def _auto_run(fam: str) -> None:
+    try:
+        if not runtime().get("kind"):
+            _auto_step("install")
+            install()
+            _wait(lambda: install_state()["state"] != "running", AUTO_WAIT)
+            st = install_state()
+            forget()
+            if not runtime().get("kind"):
+                raise _NotReady(st["error"] or "Piper could not be installed.", st["hint"])
+        key = ""
+        if fam:
+            have = next((v for v in installed() if v["family"] == fam), None)
+            key = have["key"] if have else voice_for(fam)
+            if not key:
+                raise _NotReady(f"Piper has no voice for this language ({fam}).")
+            if not have:
+                _auto_step("voice", key)
+                res = download(key)
+                if not res.get("ok"):
+                    raise _NotReady(res.get("error") or "The voice could not be downloaded.")
+                if not res.get("already"):
+                    _wait(lambda: (downloads().get(key) or {}).get("state") != "running", AUTO_WAIT)
+                    d = downloads().get(key) or {}
+                    if d.get("state") != "done" or not find(key):
+                        raise _NotReady(d.get("error") or "The voice could not be downloaded.")
+        with _auto_lock:
+            _auto.update(state="done", key=key, at=time.time())
+        if key:
+            warm(key)
+    except Exception as exc:  # noqa: BLE001
+        with _auto_lock:
+            _auto.update(state="error", error=str(exc), hint=getattr(exc, "hint", ""), at=time.time())
+
+
 def state() -> dict:
     """All of it, for Settings."""
     rt = runtime()
@@ -893,12 +1035,13 @@ def state() -> dict:
         "catalog_loading": cat["loading"],
         "catalog_error": cat["error"],
         "downloads": downloads(),
+        "auto": {**progress(), "on": auto_enabled()},
         "suggested": SUGGESTED,
         "languages": LANGUAGES,
         "dir": str(voices_dir()),
     }
 
 
-__all__ = ['KEY_RE', 'LANGUAGES', 'MEN', 'SUGGESTED', 'WORKER_POOL', 'catalog', 'download', 'downloads',
-           'find', 'forget', 'install', 'install_state', 'installed', 'remove', 'runtime', 'say', 'speaker_id',
-           'state', 'voices_dir', 'warm']
+__all__ = ['KEY_RE', 'LANGUAGES', 'MEN', 'SUGGESTED', 'WORKER_POOL', 'auto_enabled', 'catalog', 'download',
+           'downloads', 'family', 'find', 'forget', 'install', 'install_state', 'installed', 'prepare', 'progress',
+           'remove', 'runtime', 'say', 'speaker_id', 'state', 'voice_for', 'voices_dir', 'warm']
