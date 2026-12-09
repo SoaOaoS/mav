@@ -1,7 +1,7 @@
 ---
 title: Les réponses
 nav: Réponses
-description: Comment une réponse s'ouvre, s'écrit, se vérifie et se retravaille. Le bilan d'ouverture et « Not quite », les étapes visibles, les suites proposées, les chiffres vérifiés, modifier, régénérer, et ce qui se passe quand le réseau lâche.
+description: Comment une réponse s'ouvre, s'écrit, se vérifie et se retravaille. Le bilan d'ouverture et « Not quite », les étapes visibles, les suites proposées, d'où vient chaque message, les chiffres vérifiés, modifier, régénérer, et ce qui se passe quand le réseau lâche.
 replaces: conversation>le-bilan-douverture
 ---
 
@@ -22,6 +22,22 @@ Vous voyez tout de suite s'il a compris. S'il s'est trompé, **Not quite**, à c
 ## Les suites proposées
 
 Une réponse se termine, quand c'est utile, par **une à trois suites** sous forme de boutons : *En faire une routine chaque semaine*, *Comparer avec l'an dernier*, *Rédiger le courriel*. Un clic envoie la suite comme un message. Mav les écrit sur une ligne à part, `[[next: … | … ]]`, que l'application transforme en boutons ; elle n'apparaît ni dans la copie, ni dans le Markdown téléchargé, ni à la lecture à voix haute.
+
+## D'où vient le message {#via}
+
+Mav sait **comment chaque message lui est parvenu**, et y adapte sa réponse. Sous votre message, une petite étiquette le rappelle ; un message tapé dans l'application, le cas habituel, n'en a pas.
+
+| Le message | L'étiquette | Ce que Mav en fait |
+| --- | --- | --- |
+| Dit pendant un **appel** | *Said on a call* | il parle au lieu d'écrire ([Parler à Mav](voix.md)) |
+| **Dicté** avec le micro de la boîte | *Dictated* | il lit au-delà de la ponctuation manquante et des mots mal compris |
+| **Partagé** depuis une autre application | *Shared from another app* | il dit ce que c'est, puis fait ce que vous voulez sans doute en faire |
+| Une **suite** ou une suggestion touchée | *Suggestion* | il va droit au but |
+| Une **alerte** ouverte (*Tell me more*) | *From an alert* | il commence par ce qui a changé et pourquoi ça compte |
+| Envoyé par **un programme** (`/api/ask`, la ligne de commande) | *From a program* | une réponse complète, sans suites proposées |
+| Le **rapport d'une aide** pendant un appel | une carte *Helper's report* | il vous dit ce qu'elle a trouvé |
+
+Le message porte une étiquette cachée, `[via: voice]`, que Mav voit dans tout l'historique : il sait, dix messages plus loin, que celui-là avait été dicté. La façon de traiter chaque canal est écrite dans `dashboard/server/prompt_via.md`, une section par canal (`## voice`, `## dictation`…) : la modifier change ce que Mav en fait. `MAV_VIA_PROMPT` désigne un autre fichier.
 
 ## Les chiffres vérifiés
 

@@ -129,8 +129,8 @@ def list_sessions() -> list[dict]:
             continue
         # Job runs create "dash: job: <name>": these are not
         # discussions, on ne les met pas dans la liste.
-        if title[len(PREFIX):].startswith("job:"):
-            continue
+        if title[len(PREFIX):].startswith(("job:", "helper:")):
+            continue  # a helper's chat is opened from the call it works for
         t = s.get("time", {})
         m = meta.get(s["id"], {})
         if session_owner(s["id"], title, m, jobs) != me:
@@ -480,7 +480,10 @@ def session_messages(sid: str, entries: list | None = None, revert_from: str = "
             continue
         ts = (info.get("time") or {}).get("created")
         if role == "user":
-            msgs.append({"role": "me", "text": text, "ts": ts, "id": info.get("id") or ""})
+            msg = {"role": "me", "text": text, "ts": ts, "id": info.get("id") or ""}
+            if via := _via_in(parts):
+                msg["via"] = via
+            msgs.append(msg)
             continue
         # The agent that actually answered (field name varies by version).
         agent = info.get("agent") or info.get("mode") or ""
@@ -811,6 +814,74 @@ def voice_prompt() -> str:
     return _prompt_text(VOICE_PROMPT_FILE)
 
 
+# On a call, Mav hands slow work to helpers working in the background
+# (mav_helpers.py): how to, in its voice turns (prompt_call_helpers.md); the
+# helpers' own brief (prompt_helper.md).
+CALL_HELPERS_PROMPT_FILE = Path(os.environ.get("MAV_CALL_HELPERS_PROMPT")
+                                or Path(__file__).with_name("prompt_call_helpers.md"))
+HELPER_PROMPT_FILE = Path(os.environ.get("MAV_HELPER_PROMPT")
+                          or Path(__file__).with_name("prompt_helper.md"))
+
+
+def call_helpers_prompt() -> str:
+    return _prompt_text(CALL_HELPERS_PROMPT_FILE)
+
+
+def helper_prompt() -> str:
+    return _prompt_text(HELPER_PROMPT_FILE)
+
+
+# ---------------------------------------------------------------- how a message came
+# "via": how a message reached Mav. Typed in the app is the usual case (no
+# tag). The others carry a hidden [via: …] tag at the start of the message,
+# so Mav (and a reloaded chat) knows how each one came, and that turn gets
+# the matching section of prompt_via.md in its instructions.
+VIAS = ("typed", "voice", "dictation", "share", "suggestion", "alert", "task", "api")
+VIA_PROMPT_FILE = Path(os.environ.get("MAV_VIA_PROMPT") or Path(__file__).with_name("prompt_via.md"))
+VIA_TAG_RE = re.compile(r"^\[via: ([a-z]+)\]")
+
+
+def via_of(value) -> str:
+    v = str(value or "").strip().lower()
+    return v if v in VIAS else "typed"
+
+
+def via_notes() -> dict:
+    """The sections of prompt_via.md, by name."""
+    out, name, lines = {}, "", []
+    for line in _prompt_text(VIA_PROMPT_FILE).splitlines():
+        m = re.match(r"^##\s+([a-z]+)\s*$", line)
+        if m:
+            if name:
+                out[name] = "\n".join(lines).strip()
+            name, lines = m.group(1), []
+        elif name:
+            lines.append(line)
+    if name:
+        out[name] = "\n".join(lines).strip()
+    return out
+
+
+def via_prompt(via: str) -> str:
+    """What this turn's instructions say about how the message came."""
+    note = via_notes().get(via) if via != "typed" else ""
+    return f"# How this message reached you: {via}\n\n{note}" if note else ""
+
+
+def via_part(via: str) -> dict | None:
+    """The hidden tag a message starts with (none when typed)."""
+    return None if via == "typed" else {"type": "text", "text": f"[via: {via}]", "synthetic": True}
+
+
+def _via_in(parts: list) -> str:
+    for p in parts or []:
+        if p.get("type") == "text" and p.get("synthetic"):
+            m = VIA_TAG_RE.match(p.get("text") or "")
+            if m and m.group(1) in VIAS:
+                return m.group(1)
+    return ""
+
+
 def _model_body(small: bool = False, ref: str = "") -> dict:
     """The model to use; `small` = background work (titles, facts, summaries),
     which goes to the cheaper model chosen in Settings → Usage, if any; `ref`:
@@ -920,4 +991,6 @@ def save_upload(name: str, data_b64: str, mime: str = "") -> dict:
 INTERRUPTED: set[str] = set()
 
 
-__all__ = ['QUICK_AGENT', 'check_figures', 'reading_outputs', 'general_prompt', 'GENERAL_PROMPT_FILE', 'voice_prompt', 'VOICE_PROMPT_FILE', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']
+__all__ = ['QUICK_AGENT', 'check_figures', 'reading_outputs', 'general_prompt', 'GENERAL_PROMPT_FILE', 'voice_prompt', 'VOICE_PROMPT_FILE',
+           'VIAS', 'VIA_PROMPT_FILE', 'via_of', 'via_notes', 'via_prompt', 'via_part', 'call_helpers_prompt',
+           'helper_prompt', 'CALL_HELPERS_PROMPT_FILE', 'HELPER_PROMPT_FILE', 'export_all', 'session_info', 'revert_to', 'last_user_message', 'fork_session', 'compact_session', 'set_session_model', '_migrated', 'can_access', 'session_owner', 'ABOUT_ME_RE', 'AFTER_IDLE_WAIT', 'DEFAULT_TITLE', 'INTERRUPTED', 'LEGACY_TITLES', 'PREFIX', '_after_cv', '_after_q', '_after_thread', '_after_worker', '_clean_title', '_drop_open_turn', '_engine_busy', '_list_raw_sessions', '_meta_lock', '_migrate_legacy', '_model_body', '_part_text', '_parts', '_ts', 'after_answer', 'create_session', 'delete_session', 'drop_session_meta', 'export_session_markdown', 'generate_title', 'learn_facts', 'learn_interests', 'list_sessions', 'memory_context', 'quick_completion', 'quick_title', 'remember_exchange', 'rename_session', 'save_learned_facts', 'save_upload', 'schedule_after_answer', 'session_messages', 'session_meta', 'session_title', 'set_session_meta', 'summarize_session', 'wants_facts']

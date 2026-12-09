@@ -4779,7 +4779,7 @@ body.is-voice {
   border: 0;
   background: none;
   padding: 0;
-  width: min(64vw, 44vh, 340px);
+  width: min(58vw, 38vh, 300px);
   aspect-ratio: 92 / 84;
   border-radius: 42%;
   cursor: pointer;
@@ -5411,5 +5411,549 @@ body.is-voice {
   .piper,
   .piper-run .piper-dot {
     animation: none;
+  }
+}
+
+/* ================================================================
+   A call with Mav: the light moves with the voice, a ring of bars
+   follows the sound, the words light up as they are said, the helpers
+   working in the background show above Mav.
+   ================================================================ */
+.voice-aura {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.voice-aura i {
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, color-mix(in oklab, var(--accent) 26%, transparent),
+    color-mix(in oklab, var(--accent) 12%, transparent) 45%, color-mix(in oklab, var(--accent) 4%, transparent) 75%,
+    transparent);
+  filter: blur(48px);
+  opacity: calc(0.32 + var(--talk) * 0.3 + var(--lvl) * 0.28);
+  transition: opacity 240ms linear, background 600ms var(--ease);
+  animation: aura-a 19s ease-in-out infinite alternate;
+}
+.voice-aura i:nth-child(1) {
+  left: -18vmax;
+  top: -22vmax;
+}
+.voice-aura i:nth-child(2) {
+  right: -24vmax;
+  top: 10vmax;
+  background: radial-gradient(circle closest-side, color-mix(in oklab, var(--signal) 26%, transparent), transparent);
+  animation-name: aura-b;
+  animation-duration: 23s;
+}
+.voice-aura i:nth-child(3) {
+  left: 12vmax;
+  bottom: -34vmax;
+  background: radial-gradient(circle closest-side, color-mix(in oklab, var(--accent) 22%, var(--ok) 8%), transparent);
+  animation-name: aura-c;
+  animation-duration: 27s;
+}
+.voice[data-phase="thinking"] .voice-aura i {
+  animation-duration: 7s;
+}
+.voice[data-phase="listening"] .voice-aura i:nth-child(1) {
+  transform: scale(calc(1 + var(--lvl) * 0.25));
+}
+@keyframes aura-a {
+  to {
+    transform: translate(16vmax, 12vmax) scale(1.15);
+  }
+}
+@keyframes aura-b {
+  to {
+    transform: translate(-14vmax, -10vmax) scale(0.9);
+  }
+}
+@keyframes aura-c {
+  to {
+    transform: translate(-10vmax, -14vmax) scale(1.2);
+  }
+}
+.voice-where > span {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.voice-timer {
+  flex: none;
+  font: 500 12px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+}
+.voice-timer::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  vertical-align: 1px;
+  animation: call-live 1.6s ease-in-out infinite;
+}
+@keyframes call-live {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+.voice-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 22px 0 18px;
+}
+.voice-wave {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 136%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -48%);
+  pointer-events: none;
+}
+.voice-orb .voice-stage {
+  position: relative;
+}
+.voice[data-phase="speaking"] .voice-stage {
+  filter: drop-shadow(0 0 calc(var(--talk) * 26px) color-mix(in oklab, var(--accent) 55%, transparent));
+}
+.voice-said .w {
+  display: inline-block;
+  opacity: 0.22;
+  animation: said-word 260ms var(--ease) forwards;
+  animation-delay: var(--d, 0s);
+}
+@keyframes said-word {
+  from {
+    opacity: 0.22;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.voice-helpers {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s2);
+  max-width: min(100%, 640px);
+}
+.voice-helpers[hidden] {
+  display: none;
+}
+.vh {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 300px;
+  padding: 7px 8px 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: color-mix(in oklab, var(--panel) 82%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--float);
+  animation: vh-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  position: relative;
+  overflow: hidden;
+}
+.vh.is-running::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: vh-work 1.6s linear infinite;
+}
+@keyframes vh-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.85);
+  }
+}
+@keyframes vh-work {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.vh-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.vh.is-running .vh-dot {
+  animation: call-live 1s ease-in-out infinite;
+}
+.vh.is-done .vh-dot {
+  background: var(--ok);
+  animation: vh-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.vh.is-error .vh-dot,
+.vh.is-stopped .vh-dot,
+.vh.is-lost .vh-dot {
+  background: var(--ink-3);
+}
+@keyframes vh-pop {
+  50% {
+    transform: scale(1.8);
+  }
+}
+.vh-text {
+  display: grid;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.2;
+}
+.vh-text strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vh-text small {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+.vh-stop {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-2);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.vh-stop i[data-i] {
+  width: 13px;
+  height: 13px;
+}
+.voice-prep {
+  position: relative;
+  margin: 0;
+  padding: 6px 14px 8px;
+  border-radius: var(--pill);
+  background: color-mix(in oklab, var(--panel) 80%, transparent);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow: hidden;
+  animation: vh-in 420ms var(--ease) both;
+}
+.voice-prep[hidden] {
+  display: none;
+}
+.voice-prep i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: var(--pct, 30%);
+  background: var(--accent);
+  transition: width 400ms var(--ease);
+}
+.voice-prep.is-busy i {
+  animation: vh-work 1.6s linear infinite;
+}
+.voice-hangup.icon-btn {
+  background: var(--danger);
+  border-color: transparent;
+  color: #fff;
+}
+.voice-hangup.icon-btn:hover {
+  background: color-mix(in oklab, var(--danger) 88%, #000);
+  color: #fff;
+}
+.voice-hangup i[data-i] {
+  transform: rotate(135deg);
+}
+#voiceMute[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.voice.is-muted .voice-stage {
+  opacity: 0.7;
+}
+.voice-bar .icon-btn {
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), background var(--dur) var(--ease);
+}
+.voice-bar .icon-btn:active {
+  transform: scale(0.9);
+}
+@media (max-width: 640px) {
+  .voice-bar {
+    gap: var(--s3);
+  }
+  .voice-bar .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .vh {
+    max-width: 100%;
+  }
+}
+
+/* How a message came, under it; a helper's report; work handed over. */
+.via-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 4px 0;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  animation: fade 300ms var(--ease) both 120ms;
+}
+.via-tag i[data-i] {
+  width: 12px;
+  height: 12px;
+}
+.via-tag[data-via="voice"] {
+  color: var(--accent-text);
+}
+.msg.me.via-task {
+  align-items: stretch;
+}
+.helper-card,
+.md-task {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  max-width: 460px;
+  padding: 10px var(--s3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  background: color-mix(in oklab, var(--panel) 70%, transparent);
+}
+.msg.me.via-task .helper-card {
+  align-self: center;
+  width: min(100%, 460px);
+  max-width: none;
+}
+.hc-ico,
+.md-task-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.hc-ico i[data-i],
+.md-task-ico i[data-i] {
+  width: 15px;
+  height: 15px;
+}
+.hc-main,
+.md-task-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.hc-main strong,
+.md-task-main strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.hc-main span,
+.md-task-main span {
+  font-size: 14px;
+  color: var(--ink);
+}
+.md-task {
+  margin: var(--s2) 0;
+  animation: rise 320ms var(--ease) both;
+}
+.helper-report {
+  align-self: center;
+  width: min(100%, 460px);
+  margin-top: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  animation: rise 240ms var(--ease) both;
+}
+.helper-report[hidden] {
+  display: none;
+}
+
+/* ================================================================
+   More life everywhere: buttons that answer the finger, lists that
+   come in one after the other, a light that drifts behind a new chat.
+   All of it gone with "reduce motion".
+   ================================================================ */
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .icon-btn,
+  .chip,
+  .send,
+  .nav-item {
+    transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background var(--dur) var(--ease),
+      color var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .btn:active,
+  .icon-btn:active,
+  .chip:active,
+  .nav-item:active {
+    transform: scale(0.94);
+  }
+  .send:not(:disabled):active {
+    transform: scale(0.88) rotate(-8deg);
+  }
+  .send:not(:disabled):not(.stop) {
+    animation: send-ready 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes send-ready {
+    from {
+      transform: scale(0.7);
+    }
+  }
+  .send.stop {
+    animation: send-stop 1.8s ease-in-out infinite;
+  }
+  @keyframes send-stop {
+    50% {
+      box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 22%, transparent);
+    }
+  }
+  .conv-list.is-entering .conv-item {
+    animation: list-in 380ms var(--ease) both;
+  }
+  .conv-list.is-entering .conv-item:nth-child(2) { animation-delay: 30ms; }
+  .conv-list.is-entering .conv-item:nth-child(3) { animation-delay: 60ms; }
+  .conv-list.is-entering .conv-item:nth-child(4) { animation-delay: 90ms; }
+  .conv-list.is-entering .conv-item:nth-child(5) { animation-delay: 120ms; }
+  .conv-list.is-entering .conv-item:nth-child(6) { animation-delay: 150ms; }
+  .conv-list.is-entering .conv-item:nth-child(7) { animation-delay: 180ms; }
+  .conv-list.is-entering .conv-item:nth-child(n + 8) { animation-delay: 210ms; }
+  @keyframes list-in {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+  }
+  .suggest > * {
+    animation: rise 420ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  }
+  .suggest > :nth-child(2) { animation-delay: 50ms; }
+  .suggest > :nth-child(3) { animation-delay: 100ms; }
+  .suggest > :nth-child(4) { animation-delay: 150ms; }
+  .suggest > :nth-child(n + 5) { animation-delay: 200ms; }
+  .suggest > *:hover,
+  .card:hover {
+    transform: translateY(-2px);
+  }
+  .card {
+    transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color var(--dur) var(--ease);
+  }
+  .msg-tools .tool-step {
+    animation: rise 300ms var(--ease) both;
+  }
+  .welcome {
+    position: relative;
+  }
+  .welcome::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    z-index: -1;
+    width: min(560px, 90vw);
+    aspect-ratio: 1.6;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 16%, transparent), transparent);
+    filter: blur(30px);
+    transform: translate(-50%, -50%);
+    animation: welcome-drift 14s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  @keyframes welcome-drift {
+    from {
+      transform: translate(-58%, -54%) scale(0.92);
+    }
+    to {
+      transform: translate(-42%, -46%) scale(1.08);
+    }
+  }
+  .welcome h1 {
+    animation: welcome-in 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes welcome-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(6px);
+    }
+  }
+  .msg.mav.is-streaming .bubble {
+    position: relative;
+  }
+  .msg.mav.is-streaming .md-part:last-child > :last-child {
+    animation: ink-in 500ms var(--ease) both;
+  }
+  @keyframes ink-in {
+    from {
+      opacity: 0.55;
+    }
+  }
+  .view.is-active {
+    animation: view-in 260ms var(--ease) both;
+  }
+  .toast {
+    animation: toast-spring 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  @keyframes toast-spring {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.92);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-aura i,
+  .voice-timer::before,
+  .vh,
+  .vh.is-running::after,
+  .vh-dot,
+  .voice-prep,
+  .voice-prep.is-busy i,
+  .md-task,
+  .helper-report,
+  .via-tag {
+    animation: none;
+  }
+  .voice-said .w {
+    animation: none;
+    opacity: 1;
   }
 }

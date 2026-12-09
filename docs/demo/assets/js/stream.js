@@ -60,9 +60,9 @@ function renderQueue() {
     )} Send now</button>`;
 }
 
-function enqueueMessage(sid, text, files) {
+function enqueueMessage(sid, text, files, via = "") {
   const q = queues.get(sid) || [];
-  q.push({ text, files: files || [] });
+  q.push({ text, files: files || [], ...(via && via !== "typed" ? { via } : {}) });
   queues.set(sid, q);
   renderQueue();
   toast("Queued — “Send now” to interrupt and send.");
@@ -329,7 +329,7 @@ async function send(raw, opts = {}) {
   // once the current answer settles, unless the user hits "Send now".
   const sidNow = state.chat.id;
   if (sidNow && isStreaming(sidNow) && !opts.force) {
-    enqueueMessage(sidNow, text, opts.files || state.pendingFiles.slice());
+    enqueueMessage(sidNow, text, opts.files || state.pendingFiles.slice(), opts.via);
     if (!opts.files) {
       state.pendingFiles = [];
       renderAttachments();
@@ -344,7 +344,9 @@ async function send(raw, opts = {}) {
   // A new chat: the little Mav leaves the box and will become the answer.
   if (!state.chat.id && typeof pebbleLaunch === "function") pebbleLaunch();
 
-  const shown = text || files.map((f) => f.filename).join(", ");
+  const shown = opts.shown || text || files.map((f) => f.filename).join(", ");
+  // How it came: typed (the usual), said on a call, dictated, shared…
+  const via = opts.via || (opts.voice ? "voice" : "typed");
   const userMsg = {
     role: "me",
     text:
@@ -353,6 +355,7 @@ async function send(raw, opts = {}) {
         ? `\n📎 ${files.map((f) => f.filename).join(", ")}`
         : ""),
     ts: Date.now(),
+    ...(via !== "typed" ? { via } : {}),
   };
   state.chat.messages.push(userMsg);
   const userEl = appendMessage(userMsg);
@@ -413,6 +416,9 @@ async function send(raw, opts = {}) {
   if (files.length)
     start.files = files.map((f) => ({ url: f.url, mime: f.mime, filename: f.filename }));
   if (st.voice) start.voice = true; // written to be heard
+  if (via !== "typed") start.via = via;
+  if (opts.task) start.task = opts.task; // a helper's report, told now
+  if (opts.cut) start.cut = opts.cut; // what Mav was saying when talked over
 
   showWaiting(st);
   attachStream(st, start, { wasNew, prompt: text, routineDraft, retry: { text, files } });
@@ -994,6 +1000,7 @@ function sendQueued(sid, item) {
   const start = { session: sid, prompt: item.text || "(see the attached files)", agent };
   if (item.files && item.files.length)
     start.files = item.files.map((f) => ({ url: f.url, mime: f.mime, filename: f.filename }));
+  if (item.via) start.via = item.via;
   attachStream(st, start, { prompt: item.text, retry: item });
 }
 

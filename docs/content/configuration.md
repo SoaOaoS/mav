@@ -44,9 +44,14 @@ Après une modification à la main : `mav restart`, ou `docker compose restart`.
 | `DIGEST_HOUR` | `19` | L'heure du récap quotidien |
 | `MAV_CODE_DIR` | `~/workspace/code` | Le dossier où le code s'exécute |
 | `MAV_GENERAL_PROMPT` | `prompt_general.md` | Un autre fichier de prompt général ; un fichier vide le désactive |
-| `MAV_VOICE_PROMPT` | `prompt_voice.md` | Un autre fichier de prompt de voix |
+| `MAV_VOICE_PROMPT` | `prompt_voice.md` | Un autre fichier de prompt d'appel |
+| `MAV_CALL_HELPERS` | `1` | `0` : pendant un appel, Mav fait tout lui-même au lieu de confier les tâches longues à des aides |
+| `MAV_CALL_HELPERS_PROMPT` | `prompt_call_helpers.md` | Un autre fichier pour la façon de confier une tâche pendant un appel |
+| `MAV_HELPER_PROMPT` | `prompt_helper.md` | Un autre brief pour les aides qui travaillent en arrière-plan |
+| `MAV_VIA_PROMPT` | `prompt_via.md` | Un autre fichier pour la façon de traiter chaque canal (dicté, partagé…) |
 | `MAV_VOICE_API_KEY` | | La clé du serveur de voix (le réglage l'écrit pour vous) |
 | `MAV_PIPER_DIR` | `~/bot/piper` | Le dossier de Piper : son installation et ses voix |
+| `MAV_PIPER_AUTO` | `1` | `0` : Mav n'installe pas Piper ni ne télécharge de voix tout seul (Réglages → Général → Mav's voice) |
 | `MAV_PIPER_PYTHON` | | Un Python qui a déjà Piper (`pip install piper-tts`) |
 | `MAV_PIPER_BIN` | `piper` du `PATH` | Une commande `piper` précise |
 | `MAV_PIPER_VOICES_URL` | Hugging Face | Un miroir de la liste des voix Piper (`voices.json` et les fichiers) |

@@ -281,6 +281,12 @@ function renderConvList() {
     c._new = false;
   }
   box.innerHTML = html;
+  // The first time the chats are there, they come in one after the other.
+  if (!renderConvList.shown) {
+    renderConvList.shown = true;
+    box.classList.add("is-entering");
+    setTimeout(() => box.classList.remove("is-entering"), 900);
+  }
 }
 $("#convFilter").addEventListener("input", renderConvList);
 $("#convList").addEventListener("click", (e) => {

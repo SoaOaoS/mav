@@ -20,6 +20,7 @@ function startDictation(btn, sel) {
   const input = $(sel);
   S.recog.onresult = (e) => {
     input.value = (input.value + " " + e.results[0][0].transcript).trim();
+    input.dataset.via = "dictation"; // the message says it was dictated
     autoGrow(input);
   };
   S.recog.onend = () => btn.classList.remove("is-on");
@@ -33,11 +34,14 @@ function startDictation(btn, sel) {
 $("#chatMic").addEventListener("click", () =>
   startDictation($("#chatMic"), "#chatInput"),
 );
-/* Read an answer aloud, with the voice chosen for talking with Mav
-   (voice.js), a sentence per utterance (long ones get cut by some browsers). */
+/* Read an answer aloud: with Mav's own voice (voice.js), else the browser's,
+   a sentence per utterance (long ones get cut by some browsers). */
 function speak(text, force = false) {
-  if (!text || !("speechSynthesis" in window) || (!S.speak && !force)) return;
+  if (!text || (!S.speak && !force)) return;
   const plain = spokenText(text).slice(0, 4000);
+  // Mav's own voice (Piper, a voice server) when it speaks this language.
+  if (typeof readAloudReady === "function" && readAloudReady()) return void readAloud(plain);
+  if (!("speechSynthesis" in window)) return;
   const v = chooseVoice();
   speechSynthesis.cancel();
   (plain.match(/[^.!?…]+(?:[.!?…]+|$)\s*/g) || [plain]).forEach((part) => {
@@ -60,6 +64,7 @@ $("#voiceSwitch").addEventListener("click", () => {
   store.set("mav-speak", S.speak ? "1" : null);
   setSwitch($("#voiceSwitch"), S.speak);
   if (!S.speak && "speechSynthesis" in window) speechSynthesis.cancel();
+  if (!S.speak && typeof stopReadAloud === "function") stopReadAloud();
 });
 
 /* ================================================================
@@ -477,5 +482,6 @@ async function openNotifById(id) {
   newChat();
   send(
     `Tell me more about this alert you sent me.\n\nTitle: ${n.title || ""}\nDetails: ${n.body || ""}\n\nWhat changed, why it matters, and what I could do. Be concrete and brief.`,
+    { via: "alert" },
   );
 }

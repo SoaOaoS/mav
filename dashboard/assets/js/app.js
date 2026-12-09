@@ -887,6 +887,8 @@ async function boot() {
     loadChannels,
     loadCalendars,
     loadFamily,
+    // Who speaks for Mav (and Piper got ready for this language, by itself).
+    () => typeof voiceBoot === "function" && voiceBoot(),
   ];
   await Promise.allSettled([loadAgentsList(), loadConvs(), loadRoutines(), loadProjects()]);
   later.forEach((load) => Promise.resolve().then(load).catch(() => {}));
@@ -923,6 +925,7 @@ async function takeIncoming() {
       box.value = text;
       box.dispatchEvent(new Event("input"));
     }
+    box.dataset.via = "share"; // Mav is told it was shared from another app
     if (share === "files" && "caches" in window) {
       try {
         const cache = await caches.open("mav-share");

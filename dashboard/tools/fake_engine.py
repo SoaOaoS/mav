@@ -89,7 +89,20 @@ def reply_for(body: dict) -> str:
     memory = any("<memory>" in t for t in texts)
     briefing = any("<daily-briefing>" in t for t in texts)
     agent = body.get("agent") or "default"
-    if "This is a spoken conversation" in str(body.get("system") or ""):
+    system = str(body.get("system") or "")
+    if "You are a helper, working in the background" in system:
+        # A helper's chat (mav_helpers.py): a report for Mav.
+        return (f"Found it: three good options for {prompt[:80].strip().rstrip('?.! ')}.\n\n"
+                "- Ichiran, 5 min away, open until 11 pm\n- Kodawari, 8 min away\n\nSources: two review sites."
+                + ("\n\n(I received your memory.)" if memory else ""))
+    if "This is a spoken conversation" in system:
+        if "How this message reached you: task" in system:
+            # A helper's report, told on the call.
+            return "Okay, got it! The helper found three good options. Want the closest one?"
+        if "helpers work, you keep talking" in system and "look up" in prompt.lower():
+            # On a call: slow work goes to a helper, the talk goes on.
+            return (f"Oh, good idea! I'll look into it, give me a minute.\n[[task: {prompt[:160].strip()}]]\n"
+                    "Meanwhile, anything else?")
         # Asked for out loud (the app's voice mode): plain sentences.
         return (f"You asked me: {prompt[:120].strip().rstrip('?.! ')}. I'll keep it short, since you're listening. "
                 "Here is the spoken answer, in two more sentences. That's all for now.")

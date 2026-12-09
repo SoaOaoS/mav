@@ -92,12 +92,13 @@ async function tellMeMore(n) {
     await openChat(decodeURIComponent(m[1]));
     send(
       "Tell me more about your latest report — what matters and what should I do?",
+      { via: "alert" },
     );
     return;
   }
   if (n.id) return openNotifById(n.id);
   newChat();
-  send(`Tell me more about this: ${n.title}\n\n${n.body}`);
+  send(`Tell me more about this: ${n.title}\n\n${n.body}`, { via: "alert" });
 }
 
 /* ================================================================

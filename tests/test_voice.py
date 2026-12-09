@@ -7,6 +7,7 @@ Run: python3 -m unittest tests.test_voice -v
 
 import http.server
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -81,7 +82,8 @@ class VoiceServer(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         env = self.tmp / "server.env"
         env.touch()
-        for p in (mock.patch.object(mav_core, "BOT_DIR", self.tmp), mock.patch.object(mav_core, "ENV_SERVER", env)):
+        for p in (mock.patch.object(mav_core, "BOT_DIR", self.tmp), mock.patch.object(mav_core, "ENV_SERVER", env),
+                  mock.patch.dict(os.environ, {"MAV_PIPER_AUTO": "0"})):
             p.start()
             self.addCleanup(p.stop)
         self.env = env
@@ -92,9 +94,10 @@ class VoiceServer(unittest.TestCase):
         return mav_voice.save_settings({"base_url": self.base, "speech_model": "tts-1", "voice": "onyx", **kw})
 
     # ------------------------------------------------------------ settings
-    def test_without_a_server_the_browser_does_it(self):
+    def test_without_a_server_piper_is_the_voice(self):
         s = mav_voice.get_settings()
-        self.assertEqual((s["speaks"], s["listens"]), (False, False))
+        self.assertEqual(s["engine"], "piper")
+        self.assertEqual((s["speaks"], s["listens"]), (False, False))  # until Piper is installed
         self.assertIn("openai", s["presets"])
         self.assertEqual(s["presets"]["openai"]["voice"], "onyx")  # a man's voice by default
         self.assertIn("error", mav_voice.speech("hello"))

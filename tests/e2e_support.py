@@ -75,6 +75,8 @@ class Stack:
                "OPENCODE_CONFIG": str(self.tmp / "cfg" / "opencode.json"),
                "MAV_ENV_SERVER": str(self.tmp / "server.env"),
                "PG_DSN": "host=127.0.0.1 port=1 user=x dbname=x connect_timeout=1",
+               # Piper is not installed by itself in tests (it would fetch it from PyPI).
+               "MAV_PIPER_AUTO": "0",
                **self.extra_env}
         self.log = open(self.tmp / "api.log", "w")  # noqa: SIM115
         self.procs.append(subprocess.Popen(

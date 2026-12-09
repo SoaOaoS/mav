@@ -49,8 +49,12 @@ dashboard/
   server/mav_chat.py      sessions, titles, facts, revert/fork/compact, export
   server/prompt_general.md  the general prompt sent with every chat message
                           (say back the request in plain words, then the tools)
-  server/prompt_voice.md  added to it when the person talks out loud
-  server/mav_voice.py     who speaks (browser, Piper, a voice server), and listens
+  server/prompt_voice.md  added to it on a call (talk at once, like a phone call)
+  server/prompt_call_helpers.md  on a call: hand slow work to a helper ([[task: …]])
+  server/prompt_helper.md the brief of a helper working in the background
+  server/prompt_via.md    how each channel is treated (dictated, shared…)
+  server/mav_helpers.py   helpers that work while Mav talks on a call
+  server/mav_voice.py     who speaks (Piper by default, a voice server, the browser)
   server/mav_piper.py     Piper on this computer: finding, installing, voices
   server/piper_worker.py  run with Piper's own Python; keeps the voice loaded
   server/mav_router.py    fast vs main model per message (pure rules)
@@ -100,6 +104,8 @@ tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py
 - Behaviour every helper shares in a person's chat (open by saying back the
   request, plain words) goes in `prompt_general.md`, sent as the message's
   `system`; not in each helper, and never in the owner's own `AGENTS.md`.
+  What depends on how the message came (a call, dictation, a share) goes in
+  `prompt_via.md`, one `## <via>` section each (`mav_chat.VIAS`).
 - Engine defaults are applied once and never override the owner's settings
   (`ensure_engine_defaults`).
 
