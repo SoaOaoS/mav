@@ -836,7 +836,7 @@ def helper_prompt() -> str:
 # tag). The others carry a hidden [via: …] tag at the start of the message,
 # so Mav (and a reloaded chat) knows how each one came, and that turn gets
 # the matching section of prompt_via.md in its instructions.
-VIAS = ("typed", "voice", "dictation", "share", "suggestion", "alert", "task", "api")
+VIAS = ("typed", "voice", "dictation", "share", "suggestion", "alert", "task", "api", "vscode")
 VIA_PROMPT_FILE = Path(os.environ.get("MAV_VIA_PROMPT") or Path(__file__).with_name("prompt_via.md"))
 VIA_TAG_RE = re.compile(r"^\[via: ([a-z]+)\]")
 

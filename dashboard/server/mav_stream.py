@@ -427,12 +427,23 @@ class EngineEvents:
 
     def _loop(self) -> None:
         backoff = 1.0
+        # /global/event carries every folder's events (a VS Code workspace runs
+        # its chats in its own folder, mav_ext), each wrapped as {directory,
+        # payload}; an engine without it only has /event, for its own folder.
+        path = "/global/event"
         while True:
             try:
                 req = urllib.request.Request(
-                    f"{self.base_url}/event", headers={"Accept": "text/event-stream"}
+                    f"{self.base_url}{path}", headers={"Accept": "text/event-stream"}
                 )
-                with urllib.request.urlopen(req, timeout=60) as r:
+                try:
+                    r = urllib.request.urlopen(req, timeout=60)
+                except urllib.error.HTTPError as exc:
+                    if exc.code == 404 and path != "/event":
+                        path = "/event"
+                        continue
+                    raise
+                with r:
                     self.connected = True
                     backoff = 1.0
                     data: list[str] = []
@@ -450,6 +461,8 @@ class EngineEvents:
                         data = []
                         if not isinstance(event, dict):
                             continue
+                        if isinstance(event.get("payload"), dict):
+                            event = event["payload"]
                         sid = self.session_of(event)
                         if sid:
                             self._mirror(sid, str(event.get("type") or ""), event.get("properties") or {})

@@ -346,6 +346,7 @@ const VIA_TAGS = {
   suggestion: ["sparkle", "Suggestion"],
   alert: ["bell", "From an alert"],
   api: ["plug", "From a program"],
+  vscode: ["branch", "From VS Code"],
 };
 function viaTagHtml(via) {
   const t = VIA_TAGS[via];

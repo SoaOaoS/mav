@@ -36,6 +36,7 @@ import mav_projects
 import mav_voice
 import mav_helpers
 import mav_media
+import mav_ext
 
 # The server is split by area (mav_core, mav_engine, mav_routines, mav_store,
 # mav_chat, mav_stream, mav_media); this module is its entry point and HTTP
@@ -72,6 +73,66 @@ def _int(value, default: int = 0) -> int:
         return int(value) if value not in (None, "") else default
     except (TypeError, ValueError):
         return default
+
+
+class _ExtEngine:
+    """The engine as the VS Code extension needs it (mav_ext): chats that run
+    in a workspace's own folder, and one-shot inline edits."""
+
+    def create_session(self, title: str, agent: str, directory: str, model: str = "") -> str:
+        res = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session", method="POST",
+                                 body={"title": mav_chat.PREFIX + title[:80]},
+                                 headers={"x-opencode-directory": directory}, timeout=10)
+        sid = res["id"]
+        agent = agent if agent in mav_engine.valid_agents() else ""
+        mav_chat.set_session_meta(sid, user=mav_core.uid(), titled=True, title_locked=True,
+                                  **({"agent": agent} if agent else {}))
+        if model:
+            mav_chat.set_session_model(sid, model)
+        return sid
+
+    def ask(self, prompt: str, agent: str, directory: str = "", timeout: float = mav_ext.INLINE_TIMEOUT_S) -> str:
+        """One answer in a throwaway chat: no memory, no routing, nothing listed."""
+        if mav_store.budget_blocked():
+            raise mav_ext.ExtError(429, "The monthly budget is used up.")
+        headers = {"x-opencode-directory": directory} if directory else {}
+        tmp = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session", method="POST",
+                                 body={"title": "mav-internal"}, headers=headers, timeout=10)["id"]
+        try:
+            body = {"parts": [{"type": "text", "text": prompt}], **mav_chat._model_body()}
+            if agent in mav_engine.valid_agents():
+                body["agent"] = agent
+            res = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{tmp}/message", method="POST",
+                                     body=body, headers=headers, timeout=timeout)
+            mav_store.record_usage("inline", [res or {}])
+            return mav_chat._part_text((res or {}).get("parts") or []).strip()
+        finally:
+            mav_chat.delete_session(tmp)
+
+
+_EXT: dict = {}
+
+
+def ext_api() -> mav_ext.ExtApi:
+    """Tokens and workspaces of the VS Code extension, under BOT_DIR (built
+    again when BOT_DIR changes, as tests do)."""
+    root = Path(mav_core.BOT_DIR)
+    if _EXT.get("root") != root:
+        _EXT["root"] = root
+        _EXT["api"] = mav_ext.ExtApi(root, engine=_ExtEngine(), meta_get=mav_chat.session_meta,
+                                     meta_set=mav_chat.set_session_meta)
+    return _EXT["api"]
+
+
+def _session_directory(sid: str) -> str:
+    try:
+        return ext_api().session_directory(sid)
+    except Exception:  # noqa: BLE001 — never break an engine call over this
+        return ""
+
+
+# Chats of a VS Code workspace run in that workspace's folder (mav_ext).
+mav_core.session_directory = _session_directory
 
 
 class ThreadedHTTPServer(ThreadingHTTPServer):
@@ -167,8 +228,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     # ---- sign-in -------------------------------------------------------
+    def _bearer(self) -> int | None:
+        """The account of a VS Code extension token (Authorization: Bearer
+        mavx_…), checked once per request; None without a valid one."""
+        if not hasattr(self, "_bearer_uid"):
+            ip = self.client_address[0] if self.client_address else ""
+            self._bearer_uid = ext_api().bearer_uid(self.headers, ip)
+        return self._bearer_uid
+
     def _guard(self, path: str) -> bool:
         """False (and a 401 sent) when this API call needs a session."""
+        # An extension token opens the API only, never the app's pages.
+        if path.startswith("/api/") and self.headers.get("Authorization") and self._bearer() is not None:
+            return True
         if mav_core.AUTH.allowed(path, self.headers.get("Cookie", "")):
             return True
         # A refused request may leave a body unread: never reuse this connection.
@@ -198,6 +270,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _who(self) -> int:
         """The account this request is for (the owner when sign-in is off)."""
+        if self.headers.get("Authorization") and self._bearer() is not None:
+            return self._bearer()
         uid = mav_core.AUTH.current(self.headers.get("Cookie", ""))
         return mav_core.DEFAULT_CHAT_ID if uid is None else uid
 
@@ -398,6 +472,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get(self, path: str, p: dict):
         try:
+            if path.startswith("/api/ext/"):
+                return self._ext("GET", path, p, {})
             if path == "/api/auth/state":
                 return self._send(200, mav_core.AUTH.state(self.headers.get("Cookie", "")))
             if path == "/api/projects":
@@ -701,6 +777,29 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
+    def _ext(self, method: str, path: str, params: dict, body: dict):
+        """The VS Code extension's calls (mav_ext): owner only, like every
+        path missing from MEMBER_GET/MEMBER_POST."""
+        status, payload, ctype = ext_api().dispatch(method, path, params, body, owner=mav_core.uid())
+        return self._send(status, payload, ctype)
+
+    def do_DELETE(self):
+        """Only the extension uses DELETE (a token, a workspace)."""
+        path, _, _ = self.path.partition("?")
+        p = self._params()
+        self.close_connection = True
+        if not self._guard(path) or self._cross_site(path):
+            return
+        with mav_core.as_user(self._who()):
+            if not self._permitted("DELETE", path, p):
+                return
+            if not path.startswith("/api/ext/"):
+                return self._send(405, {"error": "method not allowed"})
+            try:
+                return self._ext("DELETE", path, p, {})
+            except Exception as exc:  # noqa: BLE001
+                return self._send(500, {"error": str(exc)})
+
     def do_POST(self):
         path, _, _ = self.path.partition("?")
         if path == "/api/agent/memory":
@@ -727,6 +826,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post(self, path: str, payload: dict):
         try:
+            if path.startswith("/api/ext/"):
+                return self._ext("POST", path, self._params(), payload)
             if path.startswith("/api/auth/"):
                 return self._auth_post(path, payload)
             if path.startswith("/api/family/"):

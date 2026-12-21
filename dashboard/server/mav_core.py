@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import sys
 import threading
 import urllib.error
@@ -301,11 +302,40 @@ def _json_default(o):
     return str(o)
 
 
-def http_json(url: str, method: str = "GET", body=None, timeout: float = 8):
+# The working folder of a chat the engine runs somewhere else than its own
+# project (a VS Code workspace, mav_ext): "" for every ordinary chat. mav_api
+# plugs mav_ext in; until then nothing is redirected.
+def session_directory(sid: str) -> str:  # noqa: ARG001 — replaced at start-up
+    return ""
+
+
+_SESSION_IN_URL = re.compile(r"/session/(ses[^/?]+)")
+
+
+def _engine_directory(url: str, method: str, headers: dict) -> str:
+    """`url`, sent to the folder of its chat when that chat has one: opencode
+    takes it from `x-opencode-directory` (or `?directory=` on a GET)."""
+    if not url.startswith(OPENCODE_URL) or "x-opencode-directory" in headers:
+        return url
+    m = _SESSION_IN_URL.search(url)
+    folder = session_directory(m.group(1)) if m else ""
+    if not folder:
+        return url
+    if method == "GET":
+        return url + ("&" if "?" in url else "?") + "directory=" + urllib.parse.quote(folder, safe="")
+    headers["x-opencode-directory"] = folder
+    return url
+
+
+def http_json(url: str, method: str = "GET", body=None, timeout: float = 8, headers: dict | None = None):
+    headers = dict(headers or {})
+    url = _engine_directory(url, method, headers)
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     if data:
         req.add_header("Content-Type", "application/json")
+    for k, v in headers.items():
+        req.add_header(k, v)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read().decode("utf-8", "replace")
         return json.loads(raw) if raw else None
@@ -539,4 +569,4 @@ def _chown_user(path: Path) -> None:
         pass
 
 
-__all__ = ['inside', 'PG_POOL_MAX', '_pg_pool', '_pg_pool_dsn', '_pg_pool_lock', '_pg_run', '_pg_get_pool', '_pg_drop_pool', '_who', 'as_user', 'is_owner', 'mine', 'spawn', 'uid', 'ACTIONS', 'ATTACH_DIR', 'AUTH', 'Actions', 'BIND', 'BOT_DIR', 'CADENCES', 'CADENCE_DAYS', 'CATALOG_FILE', 'CATEGORIES', 'DEFAULT_AGENT', 'DEFAULT_CHAT_ID', 'DEFAULT_MODEL', 'DOCKER_UPDATE_HINT', 'DRAFTS', 'Drafts', 'ENGINE_STARTED', 'ENV_FILES', 'ENV_SERVER', 'INSTALL_LOG', 'INTERESTS', 'IN_DOCKER', 'Interests', 'JOBS_FILE', 'JOBS_STATE', 'MAV_CLI', 'MAV_REPO', 'MEMORY', 'MEMORY_ENABLED', 'MEMORY_FILE', 'MEMORY_TOP', 'Memory', 'OPENCODE_URL', 'PG_DSN', 'POLARITIES', 'PORT', 'PRIMARY_AGENTS', 'PUSH_FILE', 'RAG', 'RESTART_FLAG', 'ROUTINE_TEMPLATES', 'RUNTIME', 'SESSIONS_META', 'STATIC_DIR', 'TLS_CERT', 'TLS_KEY', 'TLS_PORT', 'USAGE', 'VERSION_FILE', 'WORKER_UNIT', '_RAG', '_chown_user', '_config_dir', '_json_default', '_opencode_config_path', '_p', '_run', 'agents_path', 'http_json', 'mav_auth', 'mav_backup', 'mav_provider', 'ocbriefing', 'occalendar', 'occhannels', 'ocroutine_nl', 'ocroutine_templates', 'ocselfinit', 'ocusage', 'pg_exec', 'pg_query', 'read_json', 'write_json']
+__all__ = ['session_directory', '_engine_directory', 'inside', 'PG_POOL_MAX', '_pg_pool', '_pg_pool_dsn', '_pg_pool_lock', '_pg_run', '_pg_get_pool', '_pg_drop_pool', '_who', 'as_user', 'is_owner', 'mine', 'spawn', 'uid', 'ACTIONS', 'ATTACH_DIR', 'AUTH', 'Actions', 'BIND', 'BOT_DIR', 'CADENCES', 'CADENCE_DAYS', 'CATALOG_FILE', 'CATEGORIES', 'DEFAULT_AGENT', 'DEFAULT_CHAT_ID', 'DEFAULT_MODEL', 'DOCKER_UPDATE_HINT', 'DRAFTS', 'Drafts', 'ENGINE_STARTED', 'ENV_FILES', 'ENV_SERVER', 'INSTALL_LOG', 'INTERESTS', 'IN_DOCKER', 'Interests', 'JOBS_FILE', 'JOBS_STATE', 'MAV_CLI', 'MAV_REPO', 'MEMORY', 'MEMORY_ENABLED', 'MEMORY_FILE', 'MEMORY_TOP', 'Memory', 'OPENCODE_URL', 'PG_DSN', 'POLARITIES', 'PORT', 'PRIMARY_AGENTS', 'PUSH_FILE', 'RAG', 'RESTART_FLAG', 'ROUTINE_TEMPLATES', 'RUNTIME', 'SESSIONS_META', 'STATIC_DIR', 'TLS_CERT', 'TLS_KEY', 'TLS_PORT', 'USAGE', 'VERSION_FILE', 'WORKER_UNIT', '_RAG', '_chown_user', '_config_dir', '_json_default', '_opencode_config_path', '_p', '_run', 'agents_path', 'http_json', 'mav_auth', 'mav_backup', 'mav_provider', 'ocbriefing', 'occalendar', 'occhannels', 'ocroutine_nl', 'ocroutine_templates', 'ocselfinit', 'ocusage', 'pg_exec', 'pg_query', 'read_json', 'write_json']

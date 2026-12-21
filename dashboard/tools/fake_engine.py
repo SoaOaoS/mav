@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import threading
 import time
 import urllib.parse
@@ -47,6 +48,7 @@ MESSAGES: dict[str, list] = {}
 PROMPTS: list[dict] = []  # every prompt body received (inspected by tests)
 LOCK = threading.Lock()
 LISTENERS: list = []  # queues of the /event subscribers
+DIRECTORY = os.getcwd()  # the engine's own folder (a session may run in another)
 OPTS = {"multi": False, "word_delay": 0.05, "legacy": False}
 
 
@@ -334,7 +336,9 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"providers": [{"id": "fake", "name": "Fake", "models": {
                 "fake-1": {"name": "Fake One"}, "fake-mini": {"name": "Fake Mini"}}}],
                 "default": {"fake": "fake-1"}})
-        if p == ["event"]:  # live events of the multi-step answers + heartbeat
+        if p in (["event"], ["global", "event"]):  # live events of the multi-step answers + heartbeat
+            # /global/event wraps each event with its folder, like opencode does.
+            wrap = p == ["global", "event"]
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
@@ -346,6 +350,8 @@ class H(BaseHTTPRequestHandler):
                 while True:
                     while q:
                         ev = q.pop(0)
+                        if wrap:
+                            ev = {"directory": DIRECTORY, "payload": ev}
                         self.wfile.write(f"data: {json.dumps(ev)}\n\n".encode())
                     if time.time() - last_beat > 10:
                         self.wfile.write(b'data: {"type":"server.heartbeat"}\n\n')
@@ -377,7 +383,8 @@ class H(BaseHTTPRequestHandler):
         body = self.body()
         if p == ["session"]:
             sid = "ses_" + uuid.uuid4().hex[:12]
-            SESSIONS[sid] = {"id": sid, "title": body.get("title", "New session"), "time": {"created": now_ms(), "updated": now_ms()}}
+            SESSIONS[sid] = {"id": sid, "title": body.get("title", "New session"), "time": {"created": now_ms(), "updated": now_ms()},
+                             "directory": self.headers.get("x-opencode-directory") or DIRECTORY}
             MESSAGES[sid] = []
             return self.send(200, SESSIONS[sid])
         if len(p) == 3 and p[0] == "session" and p[1] in SESSIONS:
