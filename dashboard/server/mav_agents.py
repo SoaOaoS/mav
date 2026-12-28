@@ -15,7 +15,6 @@ import json
 import re
 import time
 import urllib.parse
-from pathlib import Path
 
 import mav_chat
 import mav_core
@@ -268,8 +267,8 @@ def _files(files: list) -> list[dict]:
         if url.startswith("data:"):
             data = base64.b64decode(url.partition(",")[2] or "")
         elif url.startswith("file://"):
-            path = Path(url[len("file://"):]).resolve()
-            if not path.is_file() or not mav_media._within(path, [*mav_media.ASSET_ROOTS, mav_core.ATTACH_DIR]):
+            path = mav_media.chat_file(url)
+            if path is None or not path.is_file():
                 raise ValueError(f"“{name}” is not a file of this chat.")
             total += path.stat().st_size
             if total > MAX_FILES:

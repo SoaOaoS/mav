@@ -110,7 +110,11 @@ def connected(user: int, timeout: float = 3) -> dict[str, dict]:
 def _file(bot_dir, sid: str) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", sid or ""):
         raise ValueError("bad chat id")
-    return Path(bot_dir) / "cli_turns" / f"{sid}.json"
+    folder = os.path.realpath(os.path.join(bot_dir, "cli_turns"))
+    full = os.path.realpath(os.path.join(folder, f"{sid}.json"))
+    if not full.startswith(folder + os.sep):
+        raise ValueError("bad chat id")
+    return Path(full)
 
 
 def turns(bot_dir, sid: str) -> list[dict]:

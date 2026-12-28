@@ -970,7 +970,11 @@ def _attachment_part(f: dict) -> dict:
     url = f.get("url") or ""
     mime = (f.get("mime") or "application/octet-stream").split(";")[0].strip().lower()
     name = f.get("filename") or "fichier"
-    path = Path(url[len("file://"):]) if url.startswith("file://") else None
+    path = None
+    if url.startswith("file://"):
+        path = mav_media.chat_file(url)
+        if path is None:
+            return {"type": "text", "synthetic": True, "text": f"[The file \"{name}\" was not given: it is not a file of this chat.]"}
     try:
         size = path.stat().st_size if path else None
     except OSError:
