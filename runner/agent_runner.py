@@ -80,7 +80,7 @@ def put_config(c: Call) -> dict:
     if isinstance(b.get("global"), dict):
         c.owner_only()
         g = b["global"]
-        ar_git.set_gitlab(g.get("gitlab_url"), g.get("gitlab_ca"))
+        ar_git.set_gitlab(g.get("gitlab_url"), g.get("gitlab_ca"), g.get("gitlab_force") is True)
         if "github_client_id" in g:
             client = str(g["github_client_id"] or "").strip()
             if client and not re.fullmatch(r"[A-Za-z0-9._]{8,64}", client):

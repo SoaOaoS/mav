@@ -197,6 +197,7 @@ function renderCliGit() {
     return `<div class="card cli-card" data-git="${p}">
       <div class="cli-head"><span class="cm-icon sm">${I("branch")}</span>
         <div class="ltext"><strong>${GIT_NAMES[p]}</strong><span class="lmeta">${esc(host)}</span></div>
+        ${p === "gitlab" && CLI.info.owner ? `<button class="btn btn-ghost btn-sm" data-cli="git-server">Address</button>` : ""}
         <button class="btn btn-ghost btn-sm" data-cli="git-connect">${I("plus")} Connect</button></div>
       ${mine.length ? `<ul class="cli-list">${mine.map((c) => `<li data-id="${c.id}">
         <div class="ltext"><strong>${esc(c.label)}${c.label !== c.account ? ` <small>${esc(c.account)}</small>` : ""}</strong>
@@ -205,7 +206,7 @@ function renderCliGit() {
         <span class="badge ${c.status === "connected" ? "ok" : "warn"}">${{ connected: "Connected", expired: "Expired" }[c.status] || "Problem"}</span>
         ${c.mode === "oauth" ? "" : `<button class="icon-btn" data-cli="git-rotate" title="Replace the token" aria-label="Replace the token">${I("refresh")}</button>`}
         <button class="icon-btn danger" data-cli="git-disconnect" title="Disconnect" aria-label="Disconnect">${I("trash")}</button></li>`).join("")}</ul>`
-        : `<p class="hint">Not connected.</p>`}
+        : `<p class="hint">Not connected.${p === "gitlab" && CLI.info.owner && host === "gitlab.com" ? " Hosting your own GitLab? Give its address first." : ""}</p>`}
     </div>`;
   }).join("");
   $("#cliGitServer").hidden = !CLI.info.owner;
@@ -410,6 +411,7 @@ const cliActions = {
     toast("Model list saved.");
   },
   "git-connect": (el) => gitDialog(el.closest("[data-git]").dataset.git),
+  "git-server": () => gitServerDialog(),
   "git-rotate": (el) => gitDialog(el.closest("[data-git]").dataset.git, CLI.git.connections.find((c) => c.id === Number(el.closest("[data-id]").dataset.id))),
   "git-disconnect": async (el) => {
     const id = Number(el.closest("[data-id]").dataset.id);
@@ -473,7 +475,7 @@ function gitDialog(provider, replace = null) {
   const url = provider === "github" ? "https://github.com/settings/personal-access-tokens/new" : `${g.url || "https://gitlab.com"}/-/user_settings/personal_access_tokens`;
   const how = provider === "github"
     ? `Create a <a class="link" href="${url}" target="_blank" rel="noopener noreferrer">fine-grained token</a>: only the repositories needed, 90 days at most, with “Contents” and “Pull requests” (read, or read and write).`
-    : `Create a <a class="link" href="${esc(webLink(url))}" target="_blank" rel="noopener noreferrer">personal or project token</a> with the Developer role and 90 days at most: <code>read_api</code> and <code>read_repository</code> to read, <code>api</code> and <code>write_repository</code> to open merge requests.`;
+    : `Create a <a class="link" href="${esc(webLink(url))}" target="_blank" rel="noopener noreferrer">personal or project token</a> with the Developer role and 90 days at most: <code>read_api</code> and <code>read_repository</code> to read, <code>api</code> and <code>write_repository</code> to open merge requests.${/^https:\/\/gitlab\.com$/.test(g.url || "") ? "" : " Do you administer this GitLab? Create an ordinary account there for the agents, and use its token: an administrator's is refused."}`;
   const modes = [["pat", provider === "github" ? "A fine-grained token" : "A token"]];
   if (provider === "github") {
     if (g.oauth) modes.push(["oauth", "Sign in on GitHub"]);
@@ -560,7 +562,8 @@ async function gitDeviceDialog(provider, flow) {
 }
 
 /* The owner's part: which GitLab, and the GitHub App used to sign in. */
-$("#cliGitServer").addEventListener("click", async () => {
+$("#cliGitServer").addEventListener("click", () => gitServerDialog());
+async function gitServerDialog() {
   if (!needLive()) return;
   let cfg;
   try {
@@ -571,35 +574,56 @@ $("#cliGitServer").addEventListener("click", async () => {
   modal.open({
     title: "Git servers",
     size: "small",
-    body: `<div class="field"><label for="gsUrl">Address of your GitLab</label><input id="gsUrl" value="${esc(cfg.gitlab_url || "")}" placeholder="https://gitlab.com" />
-        <small class="hint">Only this server needs to reach it: it can stay on your private network.</small></div>
+    body: `<div class="field"><label for="gsUrl">Address of your GitLab</label><input id="gsUrl" value="${esc(cfg.gitlab_url || "")}" placeholder="https://gitlab.example.com" inputmode="url" autocapitalize="off" spellcheck="false" />
+        <small class="hint">Your own GitLab, or https://gitlab.com. Only this server needs to reach it: it can stay on your private network.</small>
+        <small class="hint warn" id="gsPlain" hidden>Without https, tokens cross your network in the clear. Accepted for a private address only.</small></div>
       <div class="field"><label for="gsCa">Its certificate authority (optional)</label><textarea id="gsCa" rows="3" spellcheck="false" placeholder="${cfg.gitlab_ca ? "One is in use. Paste another to replace it." : "-----BEGIN CERTIFICATE-----"}"></textarea>
         ${cfg.gitlab_ca ? `<label class="check"><input type="checkbox" id="gsCaDrop" /> Remove the one in use</label>` : ""}</div>
       <div class="field"><label for="gsClient">Client ID of your GitHub App (optional)</label><input id="gsClient" value="${esc(cfg.github_client_id || "")}" autocomplete="off" />
-        <small class="hint">Lets people sign in on GitHub with a code instead of pasting a token. Turn on “Device flow” in the App.</small></div>`,
+        <small class="hint">Lets people sign in on GitHub with a code instead of pasting a token. Turn on “Device flow” in the App.</small></div>
+      <p class="status-text" id="gsState" role="status"></p>`,
     actions: [
       { label: "Cancel" },
       {
         label: "Save",
         kind: "btn-primary",
-        run: async () => {
+        run: async (btn) => {
           const g = { gitlab_url: $("#gsUrl").value.trim(), github_client_id: $("#gsClient").value.trim() };
+          if (btn.dataset.force) g.gitlab_force = true;
           const ca = $("#gsCa").value.trim();
           if (ca) g.gitlab_ca = `${ca}\n`;
           else if ($("#gsCaDrop") && $("#gsCaDrop").checked) g.gitlab_ca = "";
+          btn.disabled = true;
+          setStatus("gsState", "Checking…");
           try {
-            await cliApi.post("/config", { global: g });
-            toast("Saved.");
+            const r = await cliApi.post("/config", { global: g });
+            toast(r.global.gitlab_url !== cfg.gitlab_url && !g.gitlab_force ? `GitLab answers at ${r.global.gitlab_url}.` : "Saved.");
             loadCli();
           } catch (e) {
-            cliError(e);
+            setStatus("gsState", e.message, "err");
+            btn.disabled = false;
+            // It may only be off for now: the owner can keep the address anyway.
+            if (e.data && e.data.kind === "unreachable") {
+              btn.dataset.force = "1";
+              btn.textContent = "Save anyway";
+            }
             return false;
           }
         },
       },
     ],
   });
-});
+  const plain = () => ($("#gsPlain").hidden = !/^http:/i.test($("#gsUrl").value.trim()));
+  plain();
+  ["gsUrl", "gsCa"].forEach((id) => $(`#${id}`).addEventListener("input", () => {
+    plain();
+    const btn = $("#modal [data-force]");
+    if (btn) {
+      delete btn.dataset.force;
+      btn.textContent = "Save";
+    }
+  }));
+}
 
 /* Fill a box with a connection's repositories, as ticks (several) or as a list. */
 async function repoPicker(box, connection, chosen, name = "repo") {

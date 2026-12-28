@@ -8,6 +8,7 @@ Run: python3 -m unittest tests.test_agent_runner -v
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -23,7 +24,7 @@ import ar_cli  # noqa: E402
 import ar_core  # noqa: E402
 import ar_git  # noqa: E402
 import ar_runs  # noqa: E402
-from agents_support import OTHER_PAT, PAT, GitHub, Runner  # noqa: E402
+from agents_support import GITLAB_PAT, OTHER_PAT, PAT, GitHub, GitLab, Runner  # noqa: E402
 
 READY = agents_support.sandbox_works()
 
@@ -97,6 +98,27 @@ class PartsTest(unittest.TestCase):
                 told = ar_runs._instructions("claude", ws, None, "agent/x", "workspace_write",
                                              [{"provider": "github", "url": "https://github", "repos": ["a/b"], "mode": mode}])
                 self.assertEqual(("do not push" in told, "to read only" in told, "You may push" in told), (mode == "read", mode == "read", mode == "write"))
+
+    def test_the_address_of_a_gitlab(self):
+        for typed, kept in (("gitlab.lan", "https://gitlab.lan"), (" https://GitLab.Lan:8443/ ", "https://gitlab.lan:8443"), ("", "https://gitlab.com"),
+                            ("http://192.168.1.20/git", "http://192.168.1.20/git"), ("https://[fd00::1]:8443", "https://[fd00::1]:8443")):
+            self.assertEqual(ar_git.clean_gitlab_url(typed), kept)
+        for bad in ("ftp://gitlab.lan", "https://", "https://u:p@gitlab.lan", "https://a/?x=1", "https://a/#x", "https://a b", 'https://a"b', "https://a:port", "https://a/../b c"):
+            with self.assertRaises(ar_core.RunnerError, msg=bad):
+                ar_git.clean_gitlab_url(bad)
+
+    def test_no_token_in_the_clear_on_the_internet(self):
+        def at(*ips):
+            return mock.patch.object(ar_git.socket, "getaddrinfo", lambda *a, **k: [(0, 0, 0, "", (ip, 80)) for ip in ips])
+
+        for ips in (("192.168.1.20",), ("10.0.0.2", "fd00::1"), ("100.64.0.7",), ("fe80::1%eth0",)):
+            with at(*ips):
+                ar_git.refuse_plain("http://gitlab.lan")
+        for ips in (("93.184.215.14",), ("192.168.1.20", "2606:4700::1111")):
+            with at(*ips), self.assertRaises(ar_core.RunnerError):
+                ar_git.refuse_plain("http://gitlab.example.com")
+        with at("93.184.215.14"):
+            ar_git.refuse_plain("https://gitlab.example.com")
 
     def test_the_vault(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -490,6 +512,61 @@ class RestartTest(unittest.TestCase):
             self.assertEqual(r.call("POST", "/runs/start", {"provider": "claude", "prompt": "SAY: x"})[0], 503)
         finally:
             r.close()
+
+
+
+@unittest.skipUnless(READY, "needs bubblewrap, git and cryptography")
+class OwnGitLabTest(unittest.TestCase):
+    """A GitLab at home, from its address to a pushed branch."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.gl = GitLab(Path(cls.tmp.name))
+        cls.r = Runner()
+        cls.r.sign_in("claude")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.r.close()
+        cls.gl.close()
+        cls.tmp.cleanup()
+
+    def server(self, **g):
+        return self.r.call("PUT", "/config", {"global": g})
+
+    def test_from_its_address_to_a_branch(self):
+        # What does not work is said, and not kept.
+        code, res = self.server(gitlab_url=self.gl.url)
+        self.assertEqual((code, res["kind"]), (502, "unreachable"))
+        self.assertIn("certificate authority", res["error"])
+        root = self.gl.url.removesuffix("/gitlab")
+        self.assertIn("not like a GitLab", self.server(gitlab_url=root, gitlab_ca=self.gl.ca)[1]["error"])
+        self.assertIn("private key", self.server(gitlab_url=self.gl.url, gitlab_ca="-----BEGIN PRIVATE KEY-----")[1]["error"])
+        self.assertEqual(self.r.get("/config")["global"], {"gitlab_url": "https://gitlab.com", "gitlab_ca": False, "github_client_id": ""})
+        off = "https://127.0.0.1:1"
+        self.assertEqual(self.server(gitlab_url=off)[0], 502)
+        self.assertEqual(self.server(gitlab_url=off, gitlab_force=True)[1]["global"]["gitlab_url"], off)
+        res = self.server(gitlab_url=self.gl.url + "/", gitlab_ca=self.gl.ca)[1]
+        self.assertEqual((res["global"]["gitlab_url"], res["global"]["gitlab_ca"]), (self.gl.url, True))
+
+        # An administrator's token is refused, even at home.
+        ask = {"mode": "pat", "token": GITLAB_PAT}
+        self.gl.admin = True
+        self.assertIn("administers GitLab", self.r.post("/integrations/gitlab/connect/start", ask)["error"])
+        self.gl.admin = False
+        self.assertEqual(self.r.post("/integrations/gitlab/connect/start", ask)["connection"]["account"], "sam")
+        self.assertEqual(self.server(gitlab_url="https://gitlab.com")[0], 409)
+        self.assertTrue(self.r.post("/grants", {"agent": "claude-code", "provider": "gitlab", "repos": ["sam/app"], "mode": "write"})["ok"])
+
+        res = self.r.run("ENV: \nBASH: git commit -q --allow-empty -m a && git push -q origin HEAD:refs/heads/mine 2>&1; "
+                         "curl -sS $GITLAB_HOST/api/v4/version 2>&1\nRULES: ", workspace="gitlab:sam/app")
+        self.assertEqual(res["kind"], "done", res["last"])
+        self.assertTrue(self.gl.git("sam/app", "rev-parse", "--verify", "mine"), res["tools"])
+        if shutil.which("curl"):  # the tools trust the home authority too
+            self.assertIn("401 Unauthorized", res["tools"][-1]["output"])
+        self.assertIn(f"{self.gl.url}/api/v4", res["text"])
+        self.assertNotIn(GITLAB_PAT, res["text"])
 
 
 if __name__ == "__main__":

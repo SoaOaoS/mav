@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "bot"), str(Path(__file__).resolve().parent)]
 
 import agents_support  # noqa: E402
-from agents_support import PAT, GitHub, Runner  # noqa: E402
+from agents_support import GITLAB_PAT, PAT, GitHub, GitLab, Runner  # noqa: E402
 from e2e_support import Stack, launch, signed_in, sync_playwright, watch_errors  # noqa: E402
 
 SHOTS = os.environ.get("MAV_E2E_SHOTS")  # a folder, to look at the screens
@@ -143,6 +143,40 @@ class AgentsE2E(unittest.TestCase):
         page.click(".msg.is-last [data-fallback=mav]")
         page.wait_for_selector(".msg.mav.is-last .bubble:has-text('You said')")
         self.assertEqual(page.locator(".msg.me").count(), 3)
+
+    def test_a_gitlab_at_home(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        gl = GitLab(Path(tmp.name))
+        self.addCleanup(gl.close)
+        page = self.page
+        page.goto(self.stack.url + "#settings/cli")
+        card = page.locator('[data-git="gitlab"]')
+        card.locator(":text('Hosting your own GitLab?')").wait_for()
+        card.locator('[data-cli="git-server"]').click()
+        page.fill("#gsUrl", "http://gitlab.lan")
+        self.assertTrue(page.is_visible("#gsPlain"))
+        # Its certificate is not known: said there, and it can be given.
+        page.fill("#gsUrl", gl.url)
+        self.assertFalse(page.is_visible("#gsPlain"))
+        page.click("#modalFoot .btn-primary")
+        page.wait_for_selector("#gsState:has-text('certificate authority')")
+        page.wait_for_selector("#modalFoot .btn-primary:has-text('Save anyway')")
+        self.shot("gitlab")
+        page.fill("#gsCa", gl.ca)
+        page.wait_for_selector("#modalFoot .btn-primary:text-is('Save')")
+        page.click("#modalFoot .btn-primary")
+        page.wait_for_selector("#modal", state="hidden")
+        card.locator(f":text('{gl.url.removeprefix('https://')}')").wait_for()
+
+        card.locator('[data-cli="git-connect"]').click()
+        page.wait_for_selector("#modalBody :text('Do you administer this GitLab?')")
+        self.assertTrue(page.get_attribute("#modalBody a", "href").startswith(gl.url))
+        page.fill("#gitToken", GITLAB_PAT)
+        page.click("#modalFoot .btn-primary")
+        card.locator(".badge.ok").wait_for()
+        page.locator('[data-git="gitlab"]').scroll_into_view_if_needed()
+        self.shot("gitlab-connected")
 
     def test_on_a_phone(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
