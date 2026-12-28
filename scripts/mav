@@ -17,6 +17,8 @@ MAV_CHANNEL="${MAV_CHANNEL:-release}"          # release | main
 MAV_SERVER_UNIT="${MAV_SERVER_UNIT:-mav-server}"
 MAV_WORKER_UNIT="${MAV_WORKER_UNIT:-mav-worker}"
 MAV_DASH_UNIT="${MAV_DASH_UNIT:-mav-dashboard}"
+MAV_AGENTS_UNIT="${MAV_AGENTS_UNIT:-mav-agent-runner}"
+MAV_ENV_AGENTS="${MAV_ENV_AGENTS:-/etc/mav-agent-runner.env}"
 MAV_ENV_DASH="${MAV_ENV_DASH:-/etc/mav-dashboard.env}"
 MAV_ENV_BOT="${MAV_ENV_BOT:-/etc/mav.env}"
 MAV_ENV_SERVER="${MAV_ENV_SERVER:-/etc/mav-server.env}"
@@ -68,13 +70,19 @@ engine_health() {  # the engine's /global/health JSON (with its password)
   curl -fsS --max-time "${1:-4}" ${pw:+-u "opencode:$pw"} "http://127.0.0.1:$MAV_OPENCODE_PORT/global/health" 2>/dev/null || true
 }
 
+# The agent runner is optional: its unit when it is installed, else nothing.
+agents_unit() {
+  if [[ -f "${MAV_UNIT_DIR:-/etc/systemd/system}/$MAV_AGENTS_UNIT.service" ]]; then echo "$MAV_AGENTS_UNIT"; fi
+}
+
 unit_for() {  # friendly name → systemd unit(s)
   case "${1:-all}" in
     engine|server|assistant|opencode) echo "$MAV_SERVER_UNIT" ;;
     worker|routines|bot) echo "$MAV_WORKER_UNIT" ;;
     web|dashboard|app) echo "$MAV_DASH_UNIT" ;;
-    all|"") echo "$MAV_SERVER_UNIT $MAV_WORKER_UNIT $MAV_DASH_UNIT" ;;
-    *) die "Unknown service: $1 (engine, worker, web or all)" 2 ;;
+    agents|runner) echo "$MAV_AGENTS_UNIT" ;;
+    all|"") echo "$MAV_SERVER_UNIT $MAV_WORKER_UNIT $MAV_DASH_UNIT $(agents_unit)" ;;
+    *) die "Unknown service: $1 (engine, worker, web, agents or all)" 2 ;;
   esac
 }
 
@@ -148,9 +156,9 @@ ${B}mav${R} — control your Mav assistant  ${DIM}($(installed_version))${R}
       --to v2.1.0              install that version (also to go back)
       --force                  reinstall even if already up to date
   ${B}mav version${R}              installed and latest available version
-  ${B}mav restart${R} [service]    restart the assistant (engine, worker, web or all)
+  ${B}mav restart${R} [service]    restart the assistant (engine, worker, web, agents or all)
   ${B}mav start${R} | ${B}stop${R} [service]
-  ${B}mav logs${R} [service]       follow the logs (engine, worker, web, install)
+  ${B}mav logs${R} [service]       follow the logs (engine, worker, web, agents, install)
       -n N                     show the last N lines, then exit
   ${B}mav backup${R} [file]        save memory, routines and settings to a file
   ${B}mav password${R}             set or reset the password of the web app
@@ -176,7 +184,7 @@ cmd_version() {
 cmd_status() {
   local u state health model
   printf "${B}Mav${R} %s  ·  %s\n\n" "$(installed_version)" "$(dashboard_url)"
-  for u in $MAV_SERVER_UNIT $MAV_WORKER_UNIT $MAV_DASH_UNIT; do
+  for u in $MAV_SERVER_UNIT $MAV_WORKER_UNIT $MAV_DASH_UNIT $(agents_unit); do
     state="$(systemctl is-active "$u" 2>/dev/null || true)"
     case "$state" in
       active) ok "$u" ;;
@@ -200,7 +208,7 @@ cmd_doctor() {
   local problems=0 u state free cert end days bin port
   printf "${B}Checking Mav${R} %s\n\n" "$(installed_version)"
 
-  for u in $MAV_SERVER_UNIT $MAV_WORKER_UNIT $MAV_DASH_UNIT; do
+  for u in $MAV_SERVER_UNIT $MAV_WORKER_UNIT $MAV_DASH_UNIT $(agents_unit); do
     state="$(systemctl is-active "$u" 2>/dev/null || true)"
     if [[ "$state" == "active" ]]; then ok "service $u is running"
     else bad "service $u is ${state:-missing}"; info "→ journalctl -u $u -n 30   then: mav restart"; problems=$((problems + 1)); fi
@@ -233,11 +241,23 @@ cmd_doctor() {
     bad "memory database is not ready"; info "→ docker start $MAV_PG_CONTAINER   or: mav update --local"; problems=$((problems + 1))
   fi
 
+  # Can the agents' box be made on this machine? The runner says why not.
+  if [[ -n "$(agents_unit)" ]]; then
+    local token box
+    token="$(env_get "$MAV_ENV_AGENTS" MAV_RUNNER_TOKEN)"
+    box="$(printf 'header = "X-Mav-Runner-Token: %s"\n' "$token" |
+      curl -fsS --max-time 20 -K - -H "X-Mav-User: 0" "$(env_get "$MAV_ENV_AGENTS" MAV_RUNNER_URL)/health" 2>/dev/null |
+      python3 -c 'import json,sys; print(json.load(sys.stdin).get("sandbox",""))' 2>/dev/null || true)"
+    if [[ "$box" == ok ]]; then ok "coding agents ready (Settings → Agents)"
+    elif [[ $EUID -ne 0 && -z "$token" ]]; then info "coding agents not checked (run this as root)"
+    else warn "coding agents cannot run: ${box:-the runner does not answer}"; info "→ mav logs agents"; fi
+  fi
+
   free="$(df -P / | awk 'NR==2 {print 100 - $5}')"
   if [[ "${free:-100}" -lt 10 ]]; then bad "disk almost full (${free}% free)"; problems=$((problems + 1))
   else ok "disk space (${free}% free)"; fi
 
-  for f in "$MAV_ENV_DASH" "$MAV_ENV_BOT" "$MAV_ENV_SERVER"; do
+  for f in "$MAV_ENV_DASH" "$MAV_ENV_BOT" "$MAV_ENV_SERVER" "$MAV_ENV_AGENTS"; do
     [[ -e "$f" ]] || continue
     if [[ "$(stat -c %a "$f")" == "600" ]]; then ok "$f is private"
     else warn "$f is readable by others"; info "→ chmod 600 $f"; fi
@@ -453,7 +473,7 @@ cmd_backup() {
   [[ -n "$home" && -d "$home/.config/opencode" ]] && cp -a "$home/.config/opencode" "$tmp/mav/opencode"
   if [[ -n "$bot" && -d "$bot" ]]; then
     mkdir -p "$tmp/mav/bot"
-    cp -a "$bot"/jobs.json "$bot"/jobs_state.json "$bot"/push_subs.json "$bot"/vapid_* "$bot"/dash_sessions.json "$bot"/auth.json "$bot"/usage.json \
+    cp -a "$bot"/jobs.json "$bot"/jobs_state.json "$bot"/push_subs.json "$bot"/vapid_* "$bot"/dash_sessions.json "$bot"/auth.json "$bot"/usage.json "$bot"/cli_turns \
       "$tmp/mav/bot/" 2>/dev/null || true
   fi
   cat >"$tmp/mav/README.txt" <<EOF

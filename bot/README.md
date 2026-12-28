@@ -66,6 +66,7 @@ ocnotify.py         # Web Push + notification history/dedup
 ocprogress.py       # session progress tracking
 ocwatch.py          # keep an eye on: page, price, news
 ocrag.py            # full-text document search (RAG)
+occli.py            # the coding agents (runner/): client, their turns in a chat, routines
 ocfs.py             # atomic writes + cross-process lock (use for every shared file)
 jobs.json           # routines (empty by default)
 ```

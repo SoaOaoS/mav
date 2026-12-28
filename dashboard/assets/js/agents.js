@@ -115,7 +115,7 @@ function renderCli() {
     $("#cliOff").innerHTML = `<strong>${setUp ? "The agents are not set up on this Mav" : "The agent runner does not answer"}</strong>
       ${setUp
         ? isOwner()
-          ? "Update Mav on its server, then come back: with the installer, run <code>mav update</code>; with Docker, start the <code>agents</code> profile. <a class=\"link\" href=\"https://soaoaos.github.io/mav/agents-cli.html\" target=\"_blank\" rel=\"noopener\">How it works</a>"
+          ? "Update Mav on its server, then come back: with the installer, run <code>mav update</code>; with Docker, set <code>MAV_RUNNER_TOKEN</code> and start the <code>agents</code> profile. <a class=\"link\" href=\"https://getmav.dev/docs/agents-abonnement.html\" target=\"_blank\" rel=\"noopener\">How it works</a>"
           : "Ask the person who runs this Mav."
         : `${esc(CLI.info.error || "")} ${isOwner() ? "On the server: <code>mav logs agents</code>" : ""}`}`;
     return;

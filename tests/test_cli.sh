@@ -88,6 +88,11 @@ check "--channel bad"        "--channel takes release or main" "$MAV" update --c
 check "--to bad"             "needs a version like"         "$MAV" update --to latest
 check "restart worker"       "systemctl restart mav-worker" "$MAV" restart worker
 check "restart bad service"  "Unknown service"              "$MAV" restart toaster
+check "restart agents"       "systemctl restart mav-agent-runner" "$MAV" restart agents
+check "all, without agents"  "systemctl restart mav-server mav-worker mav-dashboard
+" env MAV_UNIT_DIR="$T/units" "$MAV" restart
+mkdir -p "$T/units"; touch "$T/units/mav-agent-runner.service"
+check "all, with agents"     "systemctl restart mav-server mav-worker mav-dashboard mav-agent-runner" env MAV_UNIT_DIR="$T/units" "$MAV" restart
 check "logs engine -n 5"     "journalctl -u mav-server -n 5 --no-pager" "$MAV" logs engine -n 5
 check "logs all"             "-u mav-server -u mav-worker -u mav-dashboard" "$MAV" logs -n 1
 exit "$fail"

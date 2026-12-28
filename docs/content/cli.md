@@ -30,10 +30,10 @@ Après l'installation, `mav update` vérifie que Mav répond, et revient à la v
 ## Services et journaux
 
 ```bash
-mav restart                # tout : engine, worker et web
+mav restart                # tout : engine, worker, web et agents
 mav restart engine         # seulement le moteur
 mav stop worker            # arrêter un service ; mav start pour le relancer
-mav logs engine            # suivre les journaux (engine, worker, web, install)
+mav logs engine            # suivre les journaux (engine, worker, web, agents, install)
 mav logs worker -n 50      # les 50 dernières lignes, puis rendre la main
 ```
 

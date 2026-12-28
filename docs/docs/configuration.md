@@ -31,6 +31,7 @@ Après une modification à la main : `mav restart`, ou `docker compose restart`.
 | `POSTGRES_PASSWORD` | à changer | Le mot de passe de la base (lettres et chiffres) |
 | `TZ` | `UTC` | Le fuseau horaire, pour les heures des routines |
 | `MAV_PROVIDER`, `MAV_MODEL`, `MAV_BASE_URL`, `MAV_PROVIDER_APIKEY` | | Connecter un modèle au premier démarrage |
+| `MAV_RUNNER_TOKEN` | | Le secret entre Mav et le service des [agents de code](agents-abonnement.md) (profil `agents`) |
 
 ## Variables utiles
 
@@ -58,4 +59,8 @@ Après une modification à la main : `mav restart`, ou `docker compose restart`.
 | `MAV_STREAM_IDLE` | `240` | Secondes sans progrès du moteur avant d'abandonner une réponse |
 | `MAV_MAX_BODY` | `64 Mio` | Taille maximale d'une requête (pièces jointes) |
 | `MAV_STOP_GRACE` | `10` | Docker : secondes laissées au moteur pour s'arrêter avant d'être forcé |
+| `MAV_NO_AGENTS` | | `1` à l'installation : sans le service des [agents de code](agents-abonnement.md) |
+| `MAV_RUNNER_URL`, `MAV_RUNNER_TOKEN` | écrits par l'installeur | Où joindre ce service, et son secret (`/etc/mav-agent-runner.env`) |
+| `MAV_AGENT_MAX_RUNS`, `MAV_AGENT_MAX_RUNS_PER_USER` | `4`, `2` | Tâches d'agents en même temps, en tout et par personne |
+| `MAV_SANDBOX_TOOLS` | | Dossiers d'outils en plus pour les agents, en lecture seule, séparés par `:` |
 | `OPENCODE_ENABLE_EXA` | | `1` active la recherche web intégrée (le réglage le fait pour vous) |

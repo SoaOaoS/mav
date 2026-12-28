@@ -192,6 +192,9 @@ function openAgentMenu(anchor, current, onPick) {
         </button>`,
       )
       .join("") +
+    (LIVE && !state.agents.some(isCliAgent)
+      ? `<button class="agent-opt" data-goto="settings:cli">${I("key")}<span class="meta"><strong>Connect Claude Code or Codex…</strong></span></button>`
+      : "") +
     `<button class="agent-opt" data-goto="settings:helpers">${I("plus")}<span class="meta"><strong>Create a helper…</strong></span></button>`;
   menu.hidden = false;
   const r = anchor.getBoundingClientRect();

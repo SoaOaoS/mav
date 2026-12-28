@@ -205,6 +205,8 @@ function agentColor(name) {
     writer: "#a14a6b", // plum
     planner: "#8a6a1f", // ochre
     money: "#2f7d57", // green
+    "claude-code": "#7a4f9a", // violet
+    codex: "#4a5568", // graphite
   };
   if (fixed[name]) return fixed[name];
   let h = 0;

@@ -8,6 +8,7 @@ Run: python3 -m unittest tests.test_agents_chat -v
 """
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -197,8 +198,6 @@ class AgentsChatTest(unittest.TestCase):
 
     def test_a_routine(self):
         sid = self.chat()
-        import os
-
         keep = {k: os.environ.get(k) for k in ("MAV_RUNNER_URL", "MAV_RUNNER_TOKEN")}
         os.environ.update(MAV_RUNNER_URL=self.runner.url, MAV_RUNNER_TOKEN=agents_support.TOKEN)
         try:
@@ -229,6 +228,18 @@ class AgentsChatTest(unittest.TestCase):
         self.assertTrue(folder.exists())
         self.assertEqual(self.owner.post("/api/family/remove", {"id": res["member"]["id"]})[0], 200)
         self.assertFalse(folder.exists())
+
+
+class TurnsTest(unittest.TestCase):
+    @unittest.skipUnless(os.geteuid() == 0, "needs root")
+    def test_the_worker_can_open_what_the_web_app_wrote(self):
+        """With the installer the web app runs as root, the worker does not."""
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chown(tmp, 1234, 1234)
+            occli.begin_turn(tmp, "ses_1", "codex", "hi", "")
+            for p in [Path(tmp) / "cli_turns", *(Path(tmp) / "cli_turns").iterdir()]:
+                self.assertEqual(p.stat().st_uid, 1234, p)
+            self.assertEqual((Path(tmp) / "cli_turns" / "ses_1.json").stat().st_mode & 0o777, 0o600)
 
 
 class WithoutRunnerTest(unittest.TestCase):

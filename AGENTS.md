@@ -17,6 +17,7 @@ processes on the person's own machine:
 | `mav-dashboard` (web) | `dashboard/server/` + `dashboard/assets/` | the web app and its HTTP API (Python stdlib server, plain JS, no bundler) |
 | `mav-server` (engine) | `run-opencode.sh` | the [opencode](https://opencode.ai) agent engine, **pinned** (`OPENCODE_VERSION` in `Dockerfile` and `install.sh`) |
 | `mav-worker` | `bot/` | routines, watches, digests, notifications (asyncio + httpx) |
+| `mav-agent-runner` (optional) | `runner/` | Claude Code and Codex with each person's own subscription, their Git tokens, the sandbox (Python stdlib + cryptography, SQLite) |
 
 Postgres holds memory, notifications, drafts, actions, events. JSON files in
 `BOT_DIR` hold routines, accounts, usage, chat metadata. Install paths:
@@ -33,13 +34,22 @@ bot/                    worker; shared modules imported by the web app too
   ocjobs.py ocroutine_*   schedules, templates, natural-language routines
   ocmemory.py ocrag.py    memory and document search (Postgres)
   ocnotify.py occhannels.py  Web Push and other channels
+  occli.py                the agent runner's client, and the chat turns its agents answered
   ocfs.py                 atomic writes + cross-process lock (use them)
+runner/                 the agent runner: a service and an account of its own; imports nothing from Mav
+  agent_runner.py         its HTTP API (local, one shared secret)
+  ar_core.py              folders, database, encrypted secrets, what is hidden from logs
+  ar_sandbox.py           the bubblewrap box: every command goes through it, or does not run
+  ar_cli.py               the two programs: install, sign-in, arguments, what they print
+  ar_git.py               GitHub and GitLab: connections, grants, workspaces, what a run is handed
+  ar_runs.py              settings, the common AGENTS.md, one run from start to end
 dashboard/
   index.html              the whole app shell (ids are contracts, see below)
   assets/js/*.js          classic scripts, one global scope, loaded in order
                           (util.js: apiFetch + net, the only way to call the API;
                           pebble.js: the little Mav of a new chat;
-                          voice.js: talking with Mav out loud, the big Mav)
+                          voice.js: talking with Mav out loud, the big Mav;
+                          agents.js: Settings → Agents)
   assets/css/style.css    the only style sheet (tokens and bundled fonts at the top)
   assets/fonts/           the three typefaces (OFL), never a font CDN
   server/mav_api.py       HTTP entry point and routes (a facade over the modules)
@@ -59,6 +69,7 @@ dashboard/
   server/piper_worker.py  run with Piper's own Python; keeps the voice loaded
   server/mav_router.py    fast vs main model per message (pure rules)
   server/mav_routines.py  routines, briefing, onboarding, actions, watch
+  server/mav_agents.py    the coding agents: /api/agents/cli routes, a chat answered by one
   server/mav_store.py     memory, drafts, mail, usage, channels, calendars, backups
   server/mav_auth.py      sign-in, family accounts
   server/mav_fs.py        same helpers as bot/ocfs.py, for the server and its CLIs
@@ -112,6 +123,15 @@ tests/                  unittest + Playwright browser tests (tests/test_e2e_*.py
   `prompt_via.md`, one `## <via>` section each (`mav_chat.VIAS`).
 - Engine defaults are applied once and never override the owner's settings
   (`ensure_engine_defaults`).
+
+**Agent runner (`runner/`)**
+- It alone holds people's sign-ins and Git tokens. Mav passes requests on and
+  never reads, stores or logs them; what an account may do is decided there.
+- An agent's sign-in is the official program's own, in its own folder: never
+  read it, copy it, or use it as an API key.
+- Every command runs through `ar_sandbox`; no sandbox, no run. A token
+  reaches a run by its environment and the credential helper, never by the
+  prompt; everything an agent prints goes through `Redactor`.
 
 **Front-end**
 - No framework, no bundler. Scripts share one global scope and are loaded

@@ -629,6 +629,7 @@
               </button>
               <button class="tab owner-only" data-stab="helpers">Helpers</button>
               <button class="tab owner-only" data-stab="connections">Connections</button>
+              <button class="tab" data-stab="cli">Agents</button>
               <button class="tab owner-only" data-stab="usage">Usage</button>
               <button class="tab" data-stab="general">General</button>
             </div>
@@ -893,6 +894,84 @@
                 </div>
               </div>
               <p class="hint">Costs come from your model provider's prices as reported by the engine; a local model (Ollama) costs nothing here.</p>
+            </div>
+
+            <!-- Agents: Claude Code and Codex with a subscription (agents.js) -->
+            <div class="spanel" id="spanel-cli">
+              <p class="hint">
+                Claude Code and Codex, with your own subscription, for work on
+                code and repositories. Once connected, choose one in a chat or
+                a routine like any helper.
+              </p>
+              <div class="empty-state" id="cliOff" hidden></div>
+              <div id="cliBody" hidden>
+                <p class="hint warn" id="cliSandbox" hidden></p>
+                <div class="cli-grid" id="cliProviders"></div>
+
+                <div class="panel-bar">
+                  <h3 class="sub">Your Git accounts</h3>
+                  <button class="btn btn-ghost btn-sm" id="cliGitServer" hidden>Git servers</button>
+                </div>
+                <div class="cli-grid" id="cliGit"></div>
+
+                <div class="panel-bar">
+                  <h3 class="sub">What the agents may open</h3>
+                  <button class="btn btn-ghost btn-sm" id="cliGrantAdd"><i data-i="plus"></i> Allow</button>
+                </div>
+                <ul class="list" id="cliGrants"></ul>
+
+                <div class="panel-bar">
+                  <h3 class="sub">Repositories on this server</h3>
+                  <button class="btn btn-ghost btn-sm" id="cliSpaceAdd"><i data-i="plus"></i> Copy one here</button>
+                </div>
+                <ul class="list" id="cliSpaces"></ul>
+
+                <h3 class="sub">Run a task</h3>
+                <p class="hint" id="cliRunNone">Connect an agent first.</p>
+                <form class="card" id="cliRunForm" autocomplete="off">
+                  <div id="cliRunCard">
+                    <div class="field">
+                      <label for="cliRunPrompt">Task</label>
+                      <textarea id="cliRunPrompt" rows="3" placeholder="e.g. Fix the failing test in the login form and open a pull request"></textarea>
+                    </div>
+                    <div class="field-grid">
+                      <div class="field"><label for="cliRunAgent">Agent</label><select id="cliRunAgent"></select></div>
+                      <div class="field"><label for="cliRunModel">Model</label><select id="cliRunModel"></select></div>
+                      <div class="field"><label for="cliRunSpace">Works in</label><select id="cliRunSpace"></select></div>
+                    </div>
+                    <button class="btn btn-primary" type="submit" id="cliRunGo"><i data-i="play"></i> Start</button>
+                  </div>
+                </form>
+                <div class="card cli-console" id="cliConsole" hidden>
+                  <div class="cli-head">
+                    <strong id="cliConsoleName"></strong>
+                    <span class="badge" id="cliConsoleState"></span>
+                    <span class="lmeta" id="cliConsoleInfo"></span>
+                    <button class="btn btn-ghost btn-sm" id="cliConsoleStop" type="button">Stop</button>
+                  </div>
+                  <div class="cli-log" id="cliConsoleOut" role="log" aria-label="What the agent does" tabindex="0"></div>
+                </div>
+
+                <h3 class="sub">Recent tasks</h3>
+                <ul class="list" id="cliRuns"></ul>
+
+                <div class="panel-bar">
+                  <h3 class="sub">Common instructions (AGENTS.md)</h3>
+                  <div class="segmented" id="cliMdSeg">
+                    <button class="is-active" data-v="edit">Text</button>
+                    <button data-v="preview">Preview</button>
+                  </div>
+                </div>
+                <p class="hint">Every agent reads this before a repository's own rules. Agents cannot change it.</p>
+                <textarea class="code-editor prose" id="cliMd" spellcheck="true" aria-label="Common instructions"></textarea>
+                <div class="card md" id="cliMdPreview" hidden></div>
+                <div class="row wrap cli-md-foot">
+                  <button class="btn btn-primary" id="cliMdSave">Save</button>
+                  <select id="cliMdOld" aria-label="Earlier versions" hidden></select>
+                  <span class="status-text" id="cliMdState"></span>
+                  <span class="hint" id="cliMdInfo"></span>
+                </div>
+              </div>
             </div>
 
             <div class="spanel" id="spanel-general">
@@ -1397,6 +1476,7 @@
     <script src="assets/js/pebble.js"></script>
     <script src="assets/js/projects.js"></script>
     <script src="assets/js/voice.js"></script>
+    <script src="assets/js/agents.js"></script>
     <script src="assets/js/app.js"></script>
   </body>
 </html>

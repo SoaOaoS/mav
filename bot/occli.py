@@ -135,6 +135,13 @@ def _change(bot_dir, sid: str, fn) -> None:
     path.parent.mkdir(mode=0o700, exist_ok=True, parents=True)
     with ocfs.locked(path):
         save_turns(bot_dir, sid, fn(turns(bot_dir, sid)))
+        if os.geteuid() == 0:
+            # With the installer the web app is root and the worker is not:
+            # these private files belong to the owner of Mav's folder.
+            own = Path(bot_dir).stat()
+            for p in (path.parent, path, path.with_name(f".{path.name}.lock")):
+                if p.exists():
+                    os.chown(p, own.st_uid, own.st_gid)
 
 
 def begin_turn(bot_dir, sid: str, agent: str, prompt: str, run: str, **more) -> dict:

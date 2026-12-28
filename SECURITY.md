@@ -43,6 +43,12 @@ drafts) behind a password-protected web app. The most valuable reports are:
   (`OPENCODE_SERVER_PASSWORD`). Only Mav's services can talk to it, not the
   assistant's own web fetch.
 - **Webhooks.** A webhook needs its token (Settings → General → Webhook).
+- **Coding agents.** Claude Code and Codex (optional) run in a service with
+  its own account, each command in a bubblewrap sandbox that shows one
+  person's folder and the chosen repository. Git tokens are encrypted at
+  rest, handed to a run by explicit grant, and removed from its output. An
+  agent does have network access, and a run with a *write* grant holds the
+  token: scope tokens narrowly and protect your main branch.
 - **Family accounts.** Members reach only an allow-list of routes, and
   someone else's chat is "not found". A member's watch items may only fetch
   the public internet. The model API key never reaches the browser.

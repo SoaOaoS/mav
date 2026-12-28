@@ -32,7 +32,16 @@ jobs:
           python-version: "3.12"
 
       - name: Python dependencies (worker)
-        run: python -m pip install -q -r bot/requirements.txt
+        run: python -m pip install -q -r bot/requirements.txt -r runner/requirements.txt
+
+      # The agent runner's tests run its pretend agents in the real sandbox.
+      # Ubuntu 24.04 asks for a profile first: the installer adds one for the
+      # runner's service (checked here); the tests lift the rule instead.
+      - name: Sandbox (bubblewrap)
+        run: |
+          sudo apt-get install -y -qq bubblewrap
+          sudo apparmor_parser -Q -K systemd/mav-agent-runner.apparmor
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       # The browser tests (tests/test_e2e_*.py) drive the real web app in
       # Chromium against the fake engine.
@@ -47,13 +56,13 @@ jobs:
             scripts/next-version.sh scripts/agent-hashes.sh scripts/build-demo.sh scripts/migrate-to-docker.sh docker/entrypoint.sh dashboard/tools/make_certs.sh tests/*.sh
 
       - name: Python (compile)
-        run: python3 -m py_compile bot/*.py dashboard/server/*.py dashboard/tools/*.py scripts/build-docs.py
+        run: python3 -m py_compile bot/*.py dashboard/server/*.py dashboard/tools/*.py runner/*.py scripts/build-docs.py
 
       # Undefined names, unused imports, shadowed variables: pyflakes rules.
       - name: Python (lint)
         run: |
           python -m pip install -q ruff
-          ruff check --select F bot dashboard tests
+          ruff check --select F bot dashboard runner tests
 
       - name: JavaScript (syntax)
         run: |
@@ -147,6 +156,18 @@ jobs:
           done
           [ "$now" != "$before" ] || { echo "::error::the engine did not restart"; exit 1; }
 
+      - name: The agent runner (optional profile)
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          echo "MAV_RUNNER_TOKEN=$(openssl rand -hex 32)" >>.env
+          docker compose --profile agents up -d --wait --wait-timeout 240
+          docker compose exec -T web python3 -c "
+          import json, os, urllib.request as r
+          q = r.Request(os.environ['MAV_RUNNER_URL'] + '/health', headers={'X-Mav-Runner-Token': os.environ['MAV_RUNNER_TOKEN'], 'X-Mav-User': '0'})
+          h = json.load(r.urlopen(q, timeout=30)); print(h); assert h['sandbox'] == 'ok', h"
+          # The engine, where the assistant runs, does not have the token.
+          docker compose exec -T engine sh -c 'test -z "$MAV_RUNNER_TOKEN"'
+
       - name: Installer (dry checks)
         run: bash tests/test_install.sh
 
@@ -159,4 +180,4 @@ jobs:
 
       - name: Logs
         if: always()
-        run: docker compose logs --no-color | tail -n 200
+        run: docker compose --profile agents logs --no-color | tail -n 200

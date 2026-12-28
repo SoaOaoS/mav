@@ -69,6 +69,9 @@ progress, what was delivered, what comes next.
   plus mail (IMAP/SMTP), CalDAV/iCal calendars, ntfy/Gotify/Discord/Slack.
 - **Your model**: Anthropic, OpenAI, OpenRouter, Ollama (local or cloud), any
   OpenAI-compatible API. Built-in web search (Exa, keyless) if you want it.
+- **Claude Code and Codex, with your own subscription** (optional): hand
+  code to them from a chat or a routine, on the GitHub and GitLab
+  repositories you allow, each run in a sandbox.
 - **Costs and budget**, family accounts, one-file backups, a code sandbox
   you can turn on, Prometheus metrics, an installable phone app.
 

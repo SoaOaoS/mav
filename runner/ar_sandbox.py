@@ -53,7 +53,7 @@ def _system() -> list[str]:
         if os.path.isabs(extra) and not str(ROOT.resolve()).startswith(real) and not real.startswith(str(ROOT.resolve())):
             out += ["--ro-bind-try", extra, extra]
     for name in ("SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS"):
-        if os.environ.get(name):
+        if os.access(os.environ.get(name) or "", os.R_OK):  # one it cannot read would stop the box
             out += ["--ro-bind-try", os.environ[name], os.environ[name]]
     return out
 
