@@ -209,8 +209,10 @@ def asking_user() -> int | None:
     it; otherwise the engine's busy chats do. Several people at once, or
     nobody: None, and the tool says it could not tell."""
     with _runs_lock:
-        # Not the agents' answers: they do not have Mav's memory tools.
-        users = {r.user for r in RUNS.values() if r.status == "running" and not mav_agents.is_cli(r.agent_out)}
+        busy = [(r.user, getattr(r, "agent_out", "")) for r in RUNS.values() if r.status == "running"]
+    # Not the coding agents' answers: they do not have Mav's memory tools.
+    # (Asked outside the lock: it may have to list the engine's helpers.)
+    users = {user for user, agent in busy if not mav_agents.is_cli(agent)}
     if len(users) == 1:
         return users.pop()
     if users:
