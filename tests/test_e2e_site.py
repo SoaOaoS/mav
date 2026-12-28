@@ -116,6 +116,16 @@ class Site(unittest.TestCase):
         self.assertEqual(page.get_attribute("#journee", "data-sky"), "evening")
         self.assertEqual(page.get_attribute("[data-day-play]", "aria-pressed"), "false")
 
+    def test_an_hour_chosen_first_is_not_played_over(self):
+        page = self.page()
+        # Chosen before the section is ever seen: scrolling to it later must
+        # not start the day over it.
+        page.evaluate("document.querySelector('#h-2300').click()")
+        self.scroll_to(page, "#journee")
+        page.wait_for_timeout(600)
+        self.assertTrue(page.is_visible("#hp-2300"))
+        self.assertEqual(page.get_attribute("[data-day-play]", "aria-pressed"), "false")
+
     def test_the_screens_switch_and_follow_the_theme(self):
         page = self.page(color_scheme="light")
         self.scroll_to(page, "#produit")
