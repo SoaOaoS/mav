@@ -21,6 +21,7 @@ import mav_chat
 import mav_projects
 import mav_router
 import mav_helpers
+import mav_agents
 
 
 RUN_TTL = int(os.environ.get("MAV_RUN_TTL", "180"))  # keep finished runs this long
@@ -208,7 +209,8 @@ def asking_user() -> int | None:
     it; otherwise the engine's busy chats do. Several people at once, or
     nobody: None, and the tool says it could not tell."""
     with _runs_lock:
-        users = {r.user for r in RUNS.values() if r.status == "running"}
+        # Not the agents' answers: they do not have Mav's memory tools.
+        users = {r.user for r in RUNS.values() if r.status == "running" and not mav_agents.is_cli(r.agent_out)}
     if len(users) == 1:
         return users.pop()
     if users:
@@ -611,6 +613,11 @@ def stream_answer(
     def sse(event: str, data: dict) -> str:
         return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
+    if not raw_session and not helper and mav_agents.is_cli(ag):
+        # Claude Code or Codex, with the person's subscription: not the engine.
+        yield from mav_agents.stream_chat(prompt, sid, ag, files, via=via, context=context)
+        return
+
     if ag:
         known = mav_engine.valid_agents()
         if known and ag not in known:
@@ -707,6 +714,11 @@ def stream_answer(
         if ctx:
             recalled = ctx.count("] Q:") + ctx.count("\n- ")
             body["parts"].insert(0, {"type": "text", "text": ctx, "synthetic": True})
+
+    # What a coding agent said in this chat since (mav_agents): the engine
+    # does not have it.
+    if not raw_session and (said := mav_agents.context_for_engine(sid, before)):
+        body["parts"].insert(0, {"type": "text", "text": said, "synthetic": True})
 
     # Extra hidden context from the caller (e.g. the daily briefing's data).
     if context:

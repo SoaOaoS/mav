@@ -786,6 +786,13 @@ def metrics_text() -> str:
     g("memory_percent", st.get("mem_pct"), "Memory use of the machine.")
     g("disk_percent", st.get("disk_pct"), "Disk use of the machine.")
     g("pending_changes", len(st.get("pending") or []), "Changes waiting for a restart.")
+    import mav_agents  # noqa: PLC0415
+
+    runs = mav_agents.stats()
+    g("agent_runs_total", runs.get("total"), "Runs of the coding agents (Claude Code, Codex) kept in the history.")
+    g("agent_runs_running", runs.get("running"), "Runs of the coding agents going on now.")
+    g("agent_runs_failed", runs.get("failed"), "Runs of the coding agents that failed.")
+    g("agent_run_average_seconds", runs.get("average_s"), "How long a run of a coding agent takes, on average.")
     if mav_core.USAGE is not None:
         try:
             g("cost_month_usd", mav_core.USAGE.month_cost(), "What the model cost this month (USD).")
@@ -1355,7 +1362,16 @@ def get_connections() -> list[dict]:
 
 
 def get_agents() -> dict:
-    """Agents offered in the chat picker, with their description."""
+    """Helpers offered in the chat picker: the engine's, then Claude Code and
+    Codex when this person is signed in to them (mav_agents)."""
+    import mav_agents  # noqa: PLC0415
+
+    res = _engine_helpers()
+    more = {n: d for n, d in mav_agents.helpers().items() if n not in res["agents"]}
+    return {**res, "agents": [*res["agents"], *more], "details": {**res["details"], **more}}
+
+
+def _engine_helpers() -> dict:
     # Internal agents we do not offer in the selector.
     hidden = {"compaction", "title", "summary", "plan", "build", "quick"}
     try:

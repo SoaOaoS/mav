@@ -20,6 +20,7 @@ import mav_routines
 import mav_store
 import mav_stream
 import mav_media
+import mav_agents
 
 
 PREFIX = "dash: "
@@ -122,6 +123,7 @@ def list_sessions() -> list[dict]:
     jobs = mav_core.read_json(mav_core.JOBS_FILE, []) or []
     active = {r["session"] for r in mav_stream.runs_view() if r["status"] == "running"}
     me = mav_core.uid()
+    by_agents = mav_agents.updated()
     out = []
     for s in raw:
         title = str(s.get("title", ""))
@@ -144,7 +146,7 @@ def list_sessions() -> list[dict]:
             "id": s["id"],
             "title": title[len(PREFIX):] or DEFAULT_TITLE,
             "created": t.get("created"),
-            "updated": t.get("updated") or t.get("created"),
+            "updated": max(t.get("updated") or t.get("created") or 0, by_agents.get(s["id"], 0)),
             "agent": agent,
             "model": m.get("model", ""),
             "project": m.get("project", ""),
@@ -413,6 +415,7 @@ def delete_session(sid: str) -> bool:
     try:
         mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}", method="DELETE")
         drop_session_meta(sid)
+        mav_agents.erase(sid)
         return True
     except Exception:
         return False
@@ -507,7 +510,8 @@ def session_messages(sid: str, entries: list | None = None, revert_from: str = "
             check = check_figures(m["text"], read)
             if check:
                 m["check"] = check
-    return msgs
+    # The turns of the agents (Claude Code, Codex) are kept beside the engine.
+    return mav_agents.merge(sid, msgs)
 
 
 # ---------------------------------------------------------------- figures
@@ -602,6 +606,15 @@ def revert_to(sid: str, message_id: str) -> dict:
     run = mav_stream.get_run(sid)
     if run and run.status == "running":
         return {"ok": False, "error": "Wait for the answer to finish, or stop it first."}
+    if mine := mav_agents.find_turn(sid, message_id):
+        # An agent's turn: it goes, with everything that came after it.
+        after = _first_question(sid, mine["ts"])
+        if after:
+            res = revert_to(sid, after)
+            if not res.get("ok"):
+                return res
+        mav_agents.take_back(sid, mine["ts"])
+        return {"ok": True, "text": mine["prompt"], "files": mine.get("files") or []}
     try:
         entries = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/message", timeout=12) or []
     except Exception as exc:  # noqa: BLE001
@@ -614,14 +627,34 @@ def revert_to(sid: str, message_id: str) -> dict:
                            body={"messageID": message_id}, timeout=15)
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"Could not take it back: {exc}"}
+    asked = ((target.get("info") or {}).get("time") or {}).get("created") or 0
+    if asked:
+        mav_agents.take_back(sid, asked)
     parts = target.get("parts") or []
     files = [{"url": p.get("url"), "mime": p.get("mime"), "filename": p.get("filename")}
              for p in parts if p.get("type") == "file" and p.get("url")]
     return {"ok": True, "text": _part_text(parts), "files": files}
 
 
+def _first_question(sid: str, after_ts: int) -> str:
+    """The id of the first question put to the engine after a moment."""
+    try:
+        entries = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/message", timeout=12) or []
+    except Exception:  # noqa: BLE001
+        return ""
+    for e in entries:
+        info = e.get("info") or {}
+        if (info.get("role") == "user" and ((info.get("time") or {}).get("created") or 0) > after_ts
+                and _part_text(e.get("parts") or [])):
+            return info.get("id") or ""
+    return ""
+
+
 def last_user_message(sid: str) -> str:
     """The id of the last message the person wrote in this chat."""
+    mine = mav_agents.turns(sid)
+    if mine and not _first_question(sid, mine[-1]["ts"]):
+        return mine[-1]["user_id"]
     try:
         entries = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/message?limit=60", timeout=12) or []
     except Exception:  # noqa: BLE001
@@ -639,8 +672,11 @@ def fork_session(sid: str, message_id: str = "") -> dict:
     messages before the one it is given: the next question after that turn."""
     if not sid:
         return {"ok": False, "error": "missing id"}
-    until = ""
-    if message_id:
+    until, until_ts = "", 0
+    mine = mav_agents.find_turn(sid, message_id) if message_id else None
+    if mine:
+        until, until_ts = _first_question(sid, mine["ts"]), mine["ts"] + 1
+    elif message_id:
         try:
             entries = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/message", timeout=12) or []
         except Exception as exc:  # noqa: BLE001
@@ -652,7 +688,12 @@ def fork_session(sid: str, message_id: str = "") -> dict:
             info = e.get("info") or {}
             if info.get("role") == "user" and _part_text(e.get("parts") or []):
                 until = info.get("id") or ""
+                until_ts = (info.get("time") or {}).get("created") or 0
                 break
+        if not until_ts:
+            # Nothing was asked of the engine after it, but maybe of an agent.
+            said = ((entries[ids.index(message_id)].get("info") or {}).get("time") or {}).get("created") or 0
+            until_ts = next((t["ts"] for t in mav_agents.turns(sid) if t["ts"] > said), 0)
     try:
         res = mav_core.http_json(f"{mav_core.OPENCODE_URL}/session/{sid}/fork", method="POST",
                                  body={"messageID": until} if until else {}, timeout=30) or {}
@@ -664,7 +705,8 @@ def fork_session(sid: str, message_id: str = "") -> dict:
     title = f"{(session_title(sid)[len(PREFIX):] or DEFAULT_TITLE)[:70]} (copy)"
     rename_session(new, title)
     src = session_meta(sid)
-    keep = {k: src[k] for k in ("agent", "model") if src.get(k)}
+    keep = {k: src[k] for k in ("agent", "model", "cli_model", "cli_workspace") if src.get(k)}
+    mav_agents.copy_turns(sid, new, until_ts)
     set_session_meta(new, user=mav_core.uid(), titled=True, title_locked=True, **keep)
     return {"ok": True, "id": new, "title": title}
 
@@ -690,9 +732,24 @@ def compact_session(sid: str) -> dict:
     return {"ok": True}
 
 
-def set_session_model(sid: str, ref: str) -> dict:
-    """Answer this chat with another model than the default ("" = default)."""
+def set_session_model(sid: str, ref: str, workspace: str | None = None) -> dict:
+    """Answer this chat with another model than the default ("" = default).
+    `claude-code/<model>`, `codex/<model>`: the model of that agent in this
+    chat; `workspace`: the repository it works in ("github:owner/name", "none",
+    "" = as in Settings)."""
     ref = (ref or "").strip()
+    if workspace is not None:
+        if not re.fullmatch(r"(|none|(github|gitlab):[\w.-]+(/[\w.-]+)+)", workspace):
+            return {"ok": False, "error": "That is not a repository (owner/name)."}
+        set_session_meta(sid, cli_workspace=workspace)
+    agent, _, model = ref.partition("/")
+    if mav_agents.is_cli(agent):
+        chosen = dict(session_meta(sid).get("cli_model") or {})
+        chosen[agent] = model
+        set_session_meta(sid, cli_model=chosen)
+        return {"ok": True, "model": ref, "workspace": session_meta(sid).get("cli_workspace", "")}
+    if workspace is not None and not ref:
+        return {"ok": True, "workspace": workspace}
     if ref and "/" not in ref:
         return {"ok": False, "error": "Use provider/model, e.g. anthropic/claude-haiku-4-5."}
     set_session_meta(sid, model=ref)

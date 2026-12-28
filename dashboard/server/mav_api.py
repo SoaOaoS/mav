@@ -36,6 +36,7 @@ import mav_projects
 import mav_voice
 import mav_helpers
 import mav_media
+import mav_agents
 import mav_ext
 
 # The server is split by area (mav_core, mav_engine, mav_routines, mav_store,
@@ -174,6 +175,9 @@ MEMBER_POST = frozenset({
     "/api/voice/speech", "/api/voice/transcribe", "/api/voice/call", "/api/helpers/stop",
 })
 MEMBER_POST_PREFIXES = ("/api/auth/", "/api/memory/")
+# Everyone signs in to the agents with their own account; what is the owner's
+# (AGENTS.md, installing, the lists of models) is refused by the runner.
+AGENTS_API = "/api/agents/cli"
 
 # Calls about one chat, and where they carry its id: only its owner may.
 SESSION_GET = {"/api/session": "id", "/api/session/export": "id", "/api/stream": "session",
@@ -282,6 +286,7 @@ class Handler(BaseHTTPRequestHandler):
         if not mav_core.is_owner():
             allowed = (path in MEMBER_GET) if method == "GET" else (
                 path in MEMBER_POST or path.startswith(MEMBER_POST_PREFIXES))
+            allowed = allowed or path == AGENTS_API or path.startswith(AGENTS_API + "/")
             if not allowed:
                 self._send(403, {"error": "Only the owner of this Mav can do that."})
                 return False
@@ -474,6 +479,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path.startswith("/api/ext/"):
                 return self._ext("GET", path, p, {})
+            if path == AGENTS_API or path.startswith(AGENTS_API + "/"):
+                return self._agents("GET", path, p, {})
             if path == "/api/auth/state":
                 return self._send(200, mav_core.AUTH.state(self.headers.get("Cookie", "")))
             if path == "/api/projects":
@@ -574,6 +581,8 @@ class Handler(BaseHTTPRequestHandler):
                     "title": str(info.get("title", ""))[len(mav_chat.PREFIX):],
                     "agent": meta.get("agent", ""),
                     "model": meta.get("model", ""),
+                    "cli_model": meta.get("cli_model") or {},
+                    "cli_workspace": meta.get("cli_workspace", ""),
                     "messages": msgs,
                     "running": running,
                 })
@@ -800,6 +809,36 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 return self._send(500, {"error": str(exc)})
 
+    def _agents(self, method: str, path: str, params: dict, payload: dict):
+        """Claude Code and Codex (mav_agents): passed on to their runner."""
+        rest = path[len(AGENTS_API):]
+        rid = mav_agents.stream_path(rest)
+        if rid and method == "GET":
+            found = mav_agents.run_stream(rid, max(0, _int(params.get("from"))))
+            try:
+                first = next(found, "")  # a run that is not theirs: a 404, not a stream
+            except mav_agents.occli.RunnerError as exc:
+                return self._send(exc.status, {"ok": False, "error": str(exc)})
+            self._sse_open()
+            try:
+                self.wfile.write(first.encode())
+                for chunk in found:
+                    self.wfile.write(chunk.encode())
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError, mav_agents.occli.RunnerError):
+                pass  # the page left, or the runner stopped: the page asks again
+            return None
+        status, answer = mav_agents.handle(method, rest, params, payload)
+        return self._send(status, answer)
+
+    def do_PUT(self):
+        """Only the agents' settings use PUT (POST does the same)."""
+        path, _, _ = self.path.partition("?")
+        if not path.startswith(AGENTS_API + "/"):
+            self.close_connection = True
+            return self._send(405, {"error": "method not allowed"})
+        return self.do_POST()
+
     def do_POST(self):
         path, _, _ = self.path.partition("?")
         if path == "/api/agent/memory":
@@ -828,6 +867,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path.startswith("/api/ext/"):
                 return self._ext("POST", path, self._params(), payload)
+            if path.startswith(AGENTS_API + "/"):
+                return self._agents(self.command, path, self._params(), payload)
+            if self.command != "POST":
+                return self._send(405, {"error": "method not allowed"})
             if path.startswith("/api/auth/"):
                 return self._auth_post(path, payload)
             if path.startswith("/api/family/"):
@@ -957,7 +1000,8 @@ class Handler(BaseHTTPRequestHandler):
                 res = mav_chat.compact_session(payload.get("id", ""))
                 return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/session/model":
-                res = mav_chat.set_session_model(payload.get("id", ""), str(payload.get("model") or ""))
+                res = mav_chat.set_session_model(payload.get("id", ""), str(payload.get("model") or ""),
+                                                 None if payload.get("workspace") is None else str(payload["workspace"]))
                 return self._send(200 if res.get("ok") else 400, res)
             if path == "/api/config/routing":
                 if mav_core.USAGE is None:
