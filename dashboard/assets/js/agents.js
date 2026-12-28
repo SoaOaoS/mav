@@ -658,12 +658,20 @@ function grantDialog(g = null) {
       },
     ],
   });
-  const note = () => ($("#grNote").textContent = $("#grMode").value === "write"
-    ? "While it works, the agent holds this account's token: what the token itself allows is the real limit. Keep your main branch protected."
-    : "The agent works on a copy and never holds your token.");
+  const note = () => {
+    const c = CLI.git.connections.find((x) => x.id === Number($("#grConn").value)) || {};
+    $("#grNote").textContent = $("#grMode").value === "write"
+      ? "While it works, the agent holds this account's token: what the token itself allows is the real limit. Keep your main branch protected."
+      : !c.read_token ? "The agent works on a copy and is not given this account's token, which could write."
+      : c.mode === "github_app" ? "The agent works on a copy, with a token that only reads these repositories."
+      : "The agent works on a copy, and holds this account's token: it only reads, but every project it opens.";
+  };
   note();
   $("#grMode").addEventListener("change", note);
-  $("#grConn").addEventListener("change", (e) => repoPicker($("#grRepos"), e.target.value, []));
+  $("#grConn").addEventListener("change", (e) => {
+    note();
+    repoPicker($("#grRepos"), e.target.value, []);
+  });
   repoPicker($("#grRepos"), first, g ? g.repos : []);
 }
 $("#cliGrantAdd").addEventListener("click", () => needLive() && grantDialog());

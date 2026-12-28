@@ -122,8 +122,9 @@ engine is never given that secret.
 - **Git tokens**: AES-256-GCM files, the key beside them, readable by the
   runner only. A *write* grant puts the token in the run's environment, with
   a credential helper that answers for the granted repositories only. A
-  *read* grant gives the agent no token that could write: the runner fetches
-  for it.
+  *read* grant, or a run in `read_only` mode, never gets a token that could
+  write: the runner fetches for it. When the connection can give a token that
+  only reads (`_can_only_read`), the agent gets that one.
 - **Sign-in**: the program's own login runs in the box; the runner shows its
   link and passes the code on. Tests use pretend programs and a pretend
   GitHub (`tests/agents_support.py`).

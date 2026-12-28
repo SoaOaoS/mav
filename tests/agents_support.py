@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -125,6 +126,7 @@ class GitHub:
         self.tokens = {PAT: ("sam", ["sam/app"], True), OTHER_PAT: ("lee", ["lee/secret"], True)}
         self.expires = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(time.time() + 30 * 86400))
         self.device_ok = False
+        self.client = ""  # the client ID of the GitHub App
         self.hits: list[str] = []
         for repo in ("sam/app", "lee/secret"):
             self._create(repo)
@@ -148,6 +150,10 @@ class GitHub:
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 if ".git/" in self.path:
                     return self._git(body)
+                if self.path.startswith("/login/"):  # documented with a form, not JSON
+                    asked = dict(urllib.parse.parse_qsl(body.decode()))
+                    if self.headers.get("Content-Type") != "application/x-www-form-urlencoded" or asked.get("client_id") != gh.client:
+                        return self._json(404, {"error": "Not Found"})
                 if self.path == "/login/device/code":
                     return self._json(200, {"device_code": "dev", "user_code": "WXYZ-1234", "verification_uri": "https://github.com/login/device",
                                             "interval": 1, "expires_in": 900})

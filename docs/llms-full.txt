@@ -1124,8 +1124,10 @@ Rien n'est ouvert aux agents tant que vous ne l'avez pas permis, **agent par age
 
 | Droit | Ce que l'agent peut faire |
 | --- | --- |
-| **Read** | Travailler sur une copie locale et proposer des changements. Il ne reçoit pas de jeton capable d'écrire. |
+| **Read** | Travailler sur une copie locale et proposer des changements. Il ne reçoit jamais de jeton capable d'écrire ; une GitHub App ou un jeton GitLab limité à la lecture lui donnent un jeton qui sait seulement lire. |
 | **Read and write** | Aussi pousser une branche et ouvrir une demande de fusion. |
+
+Avec le réglage **Read only** (sous *More options*), un agent ne change rien, ni dans la copie ni sur le serveur : même avec le droit d'écrire, il ne reçoit pas de jeton qui le permette.
 
 Un agent travaille sur une branche `agent/…`. Il ne pousse pas sur la branche principale et ne réécrit pas l'historique, mais ce garde-fou est dans sa copie : **protégez la branche principale** sur GitHub ou GitLab, c'est la vraie serrure.
 

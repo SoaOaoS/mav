@@ -158,7 +158,11 @@ def _instructions(provider: str, ws: dict | None, folder: Path | None, branch: s
                          f"${var}). Never force push, never delete a branch, never change CI variables, members, tokens or "
                          "runners. Never print a token.")
         else:
-            facts.append("- You have no access to the server: do not push. The person will see the diff.")
+            facts.append("- You cannot write on the server: do not push. The person will see the diff.")
+    for g in given:
+        var = "GITHUB_TOKEN" if g["provider"] == "github" else "GITLAB_TOKEN"
+        facts.append(f"- ${var} opens {', '.join(g['repos'])} on {g['url']}" + (
+            "." if g["mode"] == "write" else ", to read only (issues, merge requests, code). It cannot change anything there."))
     parts.append("\n".join(facts))
     # Claude Code reads CLAUDE.md, Codex reads AGENTS.md: a repository that has
     # only one of them is understood by both.
@@ -262,15 +266,14 @@ class Run:
         folder = ar_core.ROOT / "state" / f"run-{self.id}"
         folder.mkdir(mode=0o700)
         try:
-            ws, path = None, ar_core.user_dir(self.user, "workspaces", "scratch")
-            wid = "scratch"
+            ws = path = None
             if self.opts["workspace"]:
                 gp, repo = ar_git.parse_workspace(self.opts["workspace"])
                 wid = ar_git.ws_id(gp, repo)
             else:
                 # No repository: a folder per conversation, so that two chats
                 # never write over each other.
-                path = ar_core.private_dir(path / self.opts["scratch"])
+                path = ar_core.user_dir(self.user, "workspaces", "scratch", self.opts["scratch"])
                 wid = f"scratch-{self.opts['scratch']}"
             lock = ar_git.ws_lock(self.user, wid)
             if not lock.acquire(blocking=False):
@@ -287,7 +290,7 @@ class Run:
                     if want and self.opts["resume"] and not ar_git.back_to(self.user, ws, want):
                         self.emit("notice", {"text": f"This chat worked on {want}, but the workspace has other work in progress: going on from there."})
                     self.branch = ar_git.state(self.user, wid)["branch"]
-            given, notes = ar_git.for_run(self.user, self.provider)
+            given, notes = ar_git.for_run(self.user, self.provider, read_only=self.opts["sandbox_mode"] == "read_only")
             self.redactor = ar_core.Redactor([g["token"] for g in given])
             for note in notes:
                 self.emit("notice", {"text": note})

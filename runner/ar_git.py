@@ -104,16 +104,18 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _http(provider: str, url: str, *, token: str = "", method: str = "GET", body: dict | None = None,
-          timeout: float = 20) -> tuple[object, dict]:
+          form: bool = False, timeout: float = 20) -> tuple[object, dict]:
     headers = {"Accept": "application/json", "User-Agent": "mav-agent-runner"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     if provider == "github" and url.startswith(GITHUB_API):
         headers["Accept"] = "application/vnd.github+json"
         headers["X-GitHub-Api-Version"] = "2022-11-28"
-    data = json.dumps(body).encode() if body is not None else None
-    if data:
-        headers["Content-Type"] = "application/json"
+    data = None
+    if body is not None:
+        # Signing in (OAuth) is documented with a form, the APIs with JSON.
+        data = (urllib.parse.urlencode(body) if form else json.dumps(body)).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
     ctx = ssl.create_default_context()
     if provider == "gitlab" and ca_file():
         ctx.load_verify_locations(cafile=str(ca_file()))
@@ -226,7 +228,21 @@ def _public(c: dict) -> dict:
     meta = json.loads(c["metadata"])
     return {"id": c["id"], "provider": c["provider"], "mode": c["auth_mode"], "label": c["label"],
             "account": c["account_label"], "status": _state(c), "error": c["error"], "scopes": json.loads(c["scopes"]),
-            "expires_at": c["expires_at"], "last_check_at": c["last_check_at"], "warning": meta.get("warning", "")}
+            "expires_at": c["expires_at"], "last_check_at": c["last_check_at"], "warning": meta.get("warning", ""),
+            "read_token": _can_only_read(c)}
+
+
+READ_SCOPES = {"read_api", "read_repository", "read_user", "read_registry"}
+
+
+def _can_only_read(c: dict) -> bool:
+    """Can this connection give a token that writes nothing? A GitHub App
+    makes one on demand; a GitLab token says what it may do. What another
+    GitHub token may do is not known here: it counts as able to write."""
+    if c["auth_mode"] == "github_app":
+        return True
+    scopes = set(json.loads(c["scopes"]))
+    return c["provider"] == "gitlab" and bool(scopes) and not scopes - READ_SCOPES
 
 
 def _state(c: dict) -> str:
@@ -334,7 +350,12 @@ def _device_start(user: str, provider: str, payload: dict) -> dict:
     if provider != "github" or not client:
         raise RunnerError(400, "Signing in on GitHub needs the owner to give a GitHub App's client ID first. "
                                "A fine-grained token works without it.")
-    res, _ = _http("github", f"{GITHUB_URL}/login/device/code", method="POST", body={"client_id": client})
+    try:
+        res, _ = _http("github", f"{GITHUB_URL}/login/device/code", method="POST", form=True, body={"client_id": client})
+    except RunnerError as exc:
+        if exc.extra.get("kind") not in ("auth", "forbidden"):
+            raise
+        raise RunnerError(400, "GitHub does not know this client ID: the owner has to check it under Git servers.") from exc
     if not res.get("device_code"):
         raise RunnerError(502, str(res.get("error_description") or "GitHub did not start the sign-in."))
     _device[(user, provider)] = {"client": client, "device_code": res["device_code"], "label": str(payload.get("label") or ""),
@@ -354,7 +375,7 @@ def connect_complete(user: str, provider: str) -> dict:
     if time.time() < flow["next"]:
         return {"ok": True, "pending": True}
     flow["next"] = time.time() + flow["interval"]
-    res, _ = _http("github", f"{GITHUB_URL}/login/oauth/access_token", method="POST", body={
+    res, _ = _http("github", f"{GITHUB_URL}/login/oauth/access_token", method="POST", form=True, body={
         "client_id": flow["client"], "device_code": flow["device_code"],
         "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
     err = res.get("error")
@@ -414,7 +435,7 @@ def _token(c: dict, repos: list[str] | None = None, write: bool = False) -> str:
         secret = VAULT.get(c["token_ref"])
         # A run may last: never hand over a token about to end.
         if secret.get("refresh") and (secret.get("until") or 0) - now() < 3 * 3600:
-            res, _ = _http("github", f"{GITHUB_URL}/login/oauth/access_token", method="POST", body={
+            res, _ = _http("github", f"{GITHUB_URL}/login/oauth/access_token", method="POST", form=True, body={
                 "client_id": secret["client"], "grant_type": "refresh_token", "refresh_token": secret["refresh"]})
             if not res.get("access_token"):
                 _mark(c, "expired", "Sign in on GitHub again.")
@@ -535,12 +556,11 @@ def revoke(user: str, gid) -> dict:
     return {"ok": True}
 
 
-READ_SCOPES = {"read_api", "read_repository", "read_user", "read_registry"}
-
-
-def for_run(user: str, provider: str) -> tuple[list[dict], list[str]]:
+def for_run(user: str, provider: str, read_only: bool = False) -> tuple[list[dict], list[str]]:
     """What the grants of an agent give to its run: ([{provider, host, token,
-    repos, mode}], what to tell the person)."""
+    repos, mode}], what to tell the person). `read_only`: a run that may
+    change nothing here may change nothing on the server either, so a grant
+    to write counts as one to read."""
     out, notes = [], []
     for g in grants(user):
         if g["agent"] != AGENT_OF[provider]:
@@ -551,13 +571,11 @@ def for_run(user: str, provider: str) -> tuple[list[dict], list[str]]:
             continue
         try:
             c = _connection(user, g["connection"])
-            narrow = c["auth_mode"] == "github_app"
-            if g["mode"] == "read" and not narrow:
-                scopes = set(json.loads(c["scopes"]))
-                if g["provider"] != "gitlab" or not scopes or scopes - READ_SCOPES:
-                    continue  # this token can write: a reading agent does not get it
-            out.append({"provider": g["provider"], "url": base_url(g["provider"]), "repos": g["repos"], "mode": g["mode"],
-                        "token": _token(c, g["repos"], g["mode"] == "write"), "account": c["account_label"],
+            mode = "read" if read_only else g["mode"]
+            if mode == "read" and not _can_only_read(c):
+                continue  # this token can write: a reading agent does not get it
+            out.append({"provider": g["provider"], "url": base_url(g["provider"]), "repos": g["repos"], "mode": mode,
+                        "token": _token(c, g["repos"], mode == "write"), "account": c["account_label"],
                         "identity": json.loads(c["metadata"])})
         except RunnerError as exc:
             notes.append(f"{name}: {exc}")

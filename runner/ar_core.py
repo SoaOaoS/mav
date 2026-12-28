@@ -60,9 +60,18 @@ def check_user(user) -> str:
 
 
 def user_dir(user: str, *parts: str) -> Path:
-    path = private_dir(ROOT / "users" / check_user(user))
+    """A private folder of this account. Never outside of it, whatever the
+    names given or a symlink left there say."""
+    users = os.path.realpath(ROOT / "users")
+    own = os.path.realpath(os.path.join(users, check_user(user)))
+    if not own.startswith(users + os.sep):
+        raise RunnerError(400, "Unknown account.")
+    path = private_dir(Path(own))
     for p in parts:
-        path = private_dir(path / p)
+        full = os.path.realpath(os.path.join(path, p))
+        if not full.startswith(own + os.sep):
+            raise RunnerError(400, "That folder is not one of this account.")
+        path = private_dir(Path(full))
     return path
 
 

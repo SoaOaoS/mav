@@ -13,6 +13,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "runner"), str(Path(__file__).resolve().parent)]
@@ -21,6 +22,7 @@ import agents_support  # noqa: E402
 import ar_cli  # noqa: E402
 import ar_core  # noqa: E402
 import ar_git  # noqa: E402
+import ar_runs  # noqa: E402
 from agents_support import OTHER_PAT, PAT, GitHub, Runner  # noqa: E402
 
 READY = agents_support.sandbox_works()
@@ -55,6 +57,46 @@ class PartsTest(unittest.TestCase):
                 ar_git.check_repo("github", bad)
         self.assertEqual(ar_git.check_repo("gitlab", "group/sub/app"), "group/sub/app")
         self.assertNotEqual(ar_git.ws_id("github", "a/b--c"), ar_git.ws_id("github", "a--b/c"))
+
+    def test_an_account_stays_in_its_folder(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(ar_core, "ROOT", Path(tmp).resolve()):
+            ar_core.ensure_layout()
+            own = ar_core.user_dir("7", "workspaces", "scratch", "chat")
+            self.assertEqual(own, ar_core.ROOT / "users/7/workspaces/scratch/chat")
+            self.assertEqual({p.stat().st_mode & 0o777 for p in (own, own.parent, own.parents[1], own.parents[2])}, {0o700})
+            ar_core.user_dir("8")
+            (ar_core.ROOT / "users/7/away").symlink_to(ar_core.ROOT / "users/8")
+            for user, *parts in (("7", "../8"), ("7", "away"), ("7", "/etc"), ("../7",), ("",)):
+                with self.assertRaises(ar_core.RunnerError, msg=(user, parts)):
+                    ar_core.user_dir(user, *parts)
+
+    def test_who_is_given_a_token(self):
+        """A grant to read, or a run that may change nothing: only a token
+        that cannot write, and the agent is told what it has."""
+        def given(provider, auth, scopes, mode, read_only=False):
+            grant = {"agent": "claude-code", "provider": provider, "status": "active", "connection": 1, "repos": ["a/b"], "mode": mode}
+            c = {"auth_mode": auth, "provider": provider, "scopes": json.dumps(scopes), "account_label": "x", "metadata": "{}"}
+            with mock.patch.multiple(ar_git, grants=lambda u: [grant], _connection=lambda u, i: c, base_url=lambda p: f"https://{p}",
+                                     _token=lambda c, repos, write: "writes" if write or auth != "github_app" else "reads"):
+                return [(g["mode"], g["token"]) for g in ar_git.for_run("7", "claude", read_only)[0]]
+
+        fine, reads, api = ["fine-grained"], ["read_api", "read_repository"], ["api"]
+        self.assertEqual(given("github", "pat", fine, "write"), [("write", "writes")])
+        self.assertEqual(given("github", "pat", fine, "write", True), [])
+        self.assertEqual(given("github", "oauth", fine, "write", True), [])
+        self.assertEqual(given("github", "pat", fine, "read"), [])
+        self.assertEqual(given("github", "github_app", [], "write"), [("write", "writes")])
+        self.assertEqual(given("github", "github_app", [], "write", True), [("read", "reads")])
+        self.assertEqual(given("github", "github_app", [], "read"), [("read", "reads")])
+        self.assertEqual(given("gitlab", "pat", api, "write", True), [])
+        self.assertEqual(given("gitlab", "pat", [], "read"), [])
+        self.assertEqual([m for m, _ in given("gitlab", "pat", reads, "read")], ["read"])
+        ws = {"provider": "github", "repo": "a/b", "default_branch": "main"}
+        with mock.patch.object(ar_runs, "agents_md", lambda: {"text": ""}):
+            for mode in ("read", "write"):
+                told = ar_runs._instructions("claude", ws, None, "agent/x", "workspace_write",
+                                             [{"provider": "github", "url": "https://github", "repos": ["a/b"], "mode": mode}])
+                self.assertEqual(("do not push" in told, "to read only" in told, "You may push" in told), (mode == "read", mode == "read", mode == "write"))
 
     def test_the_vault(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -326,6 +368,19 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("do not push", res["text"])
         self.assertIn("indent with tabs", res["text"])  # the repository's AGENTS.md, for Claude Code
 
+    def test_a_run_that_only_reads_gets_no_token(self):
+        self.r.sign_in(user="42")
+        self.connect("42")  # allowed to write
+        self.assertIn("GITHUB_TOKEN", self.r.run("ENV: ", user="42", workspace="github:sam/app")["text"])
+        res = self.r.run("ENV: \nBASH: git push origin HEAD:refs/heads/nope 2>&1; true\nRULES: ", user="42",
+                         workspace="github:sam/app", sandbox_mode="read_only")
+        self.assertEqual(res["kind"], "done", res["last"])
+        env = res["text"].split("Common")[0]
+        for var in ("GITHUB_TOKEN", "GH_TOKEN"):
+            self.assertNotIn(var, env)
+        self.assertIn("do not push", res["text"])
+        self.assertEqual(self.gh.git("sam/app", "branch", "--list", "nope"), "")
+
     def test_a_grant_is_for_one_agent_and_its_repositories(self):
         self.r.sign_in(user="34")
         self.r.sign_in("codex", user="34")
@@ -365,6 +420,9 @@ class RunnerTest(unittest.TestCase):
     def test_signing_in_on_github(self):
         self.assertEqual(self.r.call("POST", "/integrations/github/connect/start", {"mode": "oauth"}, user="38")[0], 400)
         self.r.call("PUT", "/config", {"global": {"github_client_id": "Iv23testclient"}})
+        wrong = self.r.call("POST", "/integrations/github/connect/start", {"mode": "oauth"}, user="38")[1]
+        self.assertIn("does not know this client ID", wrong["error"])
+        self.gh.client = "Iv23testclient"
         flow = self.r.post("/integrations/github/connect/start", {"mode": "oauth"}, user="38")
         self.assertEqual((flow["url"], flow["code"]), ("https://github.com/login/device", "WXYZ-1234"))
         self.assertTrue(self.r.post("/integrations/github/connect/complete", user="38")["pending"])
