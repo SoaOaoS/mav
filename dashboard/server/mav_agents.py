@@ -214,6 +214,8 @@ def messages_of(turn: dict) -> list[dict]:
     if not text and not turn.get("tools"):
         return [ask]
     answer = {"role": "mav", "text": text, "ts": turn.get("end_ts") or turn["ts"], "agent": turn["agent"], "id": turn["id"]}
+    if turn.get("error"):
+        answer["cli"] = {"agent": turn["agent"], "kind": turn.get("kind") or ""}
     for key in ("tools", "work"):
         if turn.get(key):
             answer[key] = turn[key]
@@ -287,9 +289,10 @@ def choice(sid: str, agent: str) -> dict:
 
 def stream_chat(prompt: str, sid: str, agent: str, files: list | None = None, *, via: str = "", context: str = ""):
     """A chat's answer by an agent: the same events as `stream_answer`."""
-    if occli is None or not occli.configured():
-        yield _sse("error", {"message": "The agents are not set up on this Mav.", "session": sid, "cli": {"agent": agent, "kind": "not_set_up"}})
+    if occli is None:
+        yield _sse("error", {"message": "The agents are not set up on this Mav.", "session": sid})
         return
+    kept = [{k: f.get(k) for k in ("url", "mime", "filename")} for f in files or [] if not str(f.get("url") or "").startswith("data:")]
     user, picked = mav_core.uid(), choice(sid, agent)
     # The agent's own memory of this chat, when it worked in the same place.
     known = (mav_chat.session_meta(sid).get("cli_sessions") or {}).get(agent) or {}
@@ -310,11 +313,15 @@ def stream_chat(prompt: str, sid: str, agent: str, files: list | None = None, *,
             "resume": known.get("session") or "", "branch": known.get("branch") or "", "scratch": sid, "source": "chat",
             "files": _files(files or [])}, timeout=60)
     except (occli.RunnerError, ValueError, OSError) as exc:
-        yield _sse("error", {"message": str(exc), "session": sid, "cli": {"agent": agent, "kind": getattr(exc, "kind", "")}})
+        # The question is kept with what went wrong, to ask it again.
+        kind = getattr(exc, "kind", "")
+        turn = occli.begin_turn(mav_core.BOT_DIR, sid, agent, prompt, "", via=via, files=kept)
+        occli.end_turn(mav_core.BOT_DIR, sid, turn["id"], error=str(exc), kind=kind)
+        yield _sse("error", {"message": str(exc), "session": sid, "id": turn["id"], "user_id": turn["user_id"],
+                             "cli": {"agent": agent, "kind": kind}})
         return
     _title(sid, prompt)
-    turn = occli.begin_turn(mav_core.BOT_DIR, sid, agent, prompt, res["id"], via=via, files=[
-        {k: f.get(k) for k in ("url", "mime", "filename")} for f in files or [] if not str(f.get("url") or "").startswith("data:")])
+    turn = occli.begin_turn(mav_core.BOT_DIR, sid, agent, prompt, res["id"], via=via, files=kept)
     yield _sse("start", {"session": sid, "agent": agent, "recalled": 0, "cli": {"run": res["id"]}})
 
     f, stopped, first = occli.Follow(res["id"], user), False, None
@@ -348,7 +355,7 @@ def stream_chat(prompt: str, sid: str, agent: str, files: list | None = None, *,
     yield _sse("metrics", {"ttft_ms": int((first - started) * 1000) if first else None,
                            "total_ms": int((time.time() - started) * 1000), "steps": 1, "model": result["model"], "cli": True})
     if result.get("error"):
-        yield _sse("error", {"message": result["error"], "session": sid, "text": result["text"],
+        yield _sse("error", {"message": result["error"], "session": sid, "text": result["text"], "id": turn["id"], "user_id": turn["user_id"],
                              "cli": {"agent": agent, "kind": result["kind"], "run": res["id"]}})
         return
     interrupted = stopped or bool(result.get("cancelled"))

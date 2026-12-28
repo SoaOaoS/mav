@@ -118,6 +118,7 @@ const TOOL_LABELS = {
   webfetch: "Reading a web page",
   websearch: "Searching the web",
   task: "Delegating to a helper",
+  todo: "Planning the steps",
   memory_remember: "Memory updated",
   memory_update: "Memory updated",
   memory_forget: "Forgot something",
@@ -526,6 +527,7 @@ const WAIT_LINES = [
 function waitLabel(st, s) {
   let label = st.files ? "Reading your file" : WAIT_LINES[0][1];
   for (const [at, l] of WAIT_LINES) if (at && s >= at) label = l;
+  if (st.note && s < 90) return st.note; // a coding agent says what it prepares
   if (st.tools.some((t) => t.status === "running" || t.status === "pending"))
     label = s >= 90 ? "Taking longer than usual" : "Working";
   return label;
@@ -541,7 +543,7 @@ function paintWaiting(st, bubble) {
     row = bubble.lastElementChild;
   }
   // Updated in place: the animations keep running smoothly.
-  const label = `${waitLabel(st, s)}…`;
+  const label = `${waitLabel(st, s).replace(/…$/, "")}…`;
   const time = s >= 3 ? fmtSeconds(s * 1000) : "";
   const lab = row.querySelector(".wait-label");
   const tim = row.querySelector(".wait-time");
@@ -631,6 +633,11 @@ function applyEvent(st, ev, d) {
     paintStream(st);
   } else if (ev === "check") {
     st.reply.check = d; // the figures, looked up in the pages read
+  } else if (ev === "agent") {
+    // A coding agent: what it prepares, and the repository it worked on.
+    if (d.kind === "workspace") st.reply.work = d;
+    else if (d.kind === "notice") toast(d.text || "", { duration: 7000 });
+    else st.note = d.text || "";
   } else if (ev === "metrics") {
     st.reply.metrics = d;
     const acts = st.el && st.el.querySelector(".msg-actions");
@@ -645,6 +652,12 @@ function applyEvent(st, ev, d) {
     st.done = true;
   } else if (ev === "error") {
     st.error = d.message || "Something went wrong.";
+    if (d.cli) {
+      st.cli = st.reply.cli = d.cli;
+      if (d.user_id && st.userMsg) st.userMsg.id = d.user_id;
+      // What it had written stays, with why it stopped under it.
+      if (st.reply.text) st.reply.text += `\n\n⚠️ ${st.error}`;
+    }
     st.done = true;
   }
   if (st.voice) voiceHeard(st, ev, d);
@@ -939,7 +952,7 @@ async function finalizeStream(st, opts = {}) {
     // We lost the stream for good: the server has the real answer.
     reloadThread(st.sid);
   } else if (st.error && !reply.text) {
-    if (onScreen) addError(st.error);
+    if (onScreen) addError(st.error, st.cli);
   } else {
     if (!reply.text) reply.text = "_(no answer)_";
     // Push into the thread only if this chat is on screen; otherwise the thread
@@ -1004,10 +1017,10 @@ function sendQueued(sid, item) {
   attachStream(st, start, { prompt: item.text, retry: item });
 }
 
-function addError(msg) {
+function addError(msg, cli) {
   if (typeof pebbleOops === "function") pebbleOops();
   appendMessage(
-    { role: "mav", text: msg, agent: currentAgent(), error: true },
+    { role: "mav", text: msg, agent: (cli && cli.agent) || currentAgent(), error: true, cli },
     { last: true },
   );
 }

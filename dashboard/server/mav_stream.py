@@ -613,7 +613,7 @@ def stream_answer(
     def sse(event: str, data: dict) -> str:
         return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
-    if not raw_session and not helper and mav_agents.is_cli(ag):
+    if not helper and mav_agents.is_cli(ag):
         # Claude Code or Codex, with the person's subscription: not the engine.
         yield from mav_agents.stream_chat(prompt, sid, ag, files, via=via, context=context)
         return

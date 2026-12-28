@@ -26,6 +26,7 @@ const SHELL = [
   "./assets/js/pebble.js",
   "./assets/js/projects.js",
   "./assets/js/voice.js",
+  "./assets/js/agents.js",
   "./assets/js/app.js",
   "./assets/fonts/fraunces.woff2",
   "./assets/fonts/instrument-sans-400.woff2",

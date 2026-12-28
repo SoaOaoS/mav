@@ -211,6 +211,14 @@ class AgentsChatTest(unittest.TestCase):
             for k, v in keep.items():
                 os.environ.pop(k) if v is None else os.environ.update({k: v})
 
+    def test_a_routine_run_now(self):
+        job = {"name": "Tidy", "prompt": "SAY: tidied", "time": "08:00", "agent": "claude-code"}
+        self.assertEqual(self.owner.post("/api/job/save", job)[0], 200)
+        res = self.owner.post("/api/job/run", {"name": "Tidy"})[1]
+        self.assertTrue(res["ok"], res)
+        sid = next(s["id"] for s in self.owner.get("/api/sessions")[1]["sessions"] if "Tidy" in s["title"])
+        self.assertEqual(events(self.owner.get(f"/api/stream?session={sid}&from=0")[1])[-1][1]["text"], "tidied")
+
     def test_a_removed_member_leaves_nothing(self):
         res = self.owner.post("/api/family/add", {"name": "Bob", "password": "bob-password-1"})[1]
         bob = Client(self.stack)
