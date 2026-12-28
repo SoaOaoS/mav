@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "runner"
 TOKEN = "runner-token-for-tests"
 PAT = "github_pat_TESTTOKEN0123456789abcdef"
+GITLAB_PAT = "glpat-SamsOwnToken0123456789"
 OTHER_PAT = "github_pat_OTHERTOKEN0123456789abc"
 
 # Both CLIs in one: the prompt says what to do, so that a test reads alone.
@@ -141,6 +143,7 @@ class GitHub:
                 self.send_response(code)
                 for k, v in headers:
                     self.send_header(k, v)
+                self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
                 self.wfile.write(raw)
@@ -148,6 +151,10 @@ class GitHub:
             def _any(self):
                 gh.hits.append(f"{self.command} {self.path}")
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                if gh.prefix:
+                    if not self.path.startswith(f"{gh.prefix}/"):
+                        return self._json(404, {"error": "another application"})
+                    self.path = self.path.removeprefix(gh.prefix)
                 if ".git/" in self.path:
                     return self._git(body)
                 if self.path.startswith("/login/"):  # documented with a form, not JSON
@@ -161,6 +168,8 @@ class GitHub:
                     return self._json(200, {"access_token": "ghu_DEVICETOKEN0123456789", "refresh_token": "ghr_REFRESH0123456789", "expires_in": 28800,
                                             "refresh_token_expires_in": 15552000} if gh.device_ok else {"error": "authorization_pending"})
                 token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+                if self.path.startswith("/api/v4/"):
+                    return self._json(*gh.gitlab(self.path.removeprefix("/api/v4").partition("?")[0], token))
                 if token.startswith("ghu_"):
                     token = PAT
                 if token not in gh.tokens:
@@ -207,8 +216,14 @@ class GitHub:
             do_GET = do_POST = _any
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
-        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}{self.prefix}"
+        self.ca = self._tls() if self.prefix else ""
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    prefix = ""
+
+    def gitlab(self, path: str, token: str) -> tuple[int, dict]:
+        return 404, {"message": "404 Not Found"}
 
     def git(self, repo: str, *args: str) -> str:
         return subprocess.run(["git", "-C", str(self.folder / f"{repo}.git"), *args], capture_output=True, text=True).stdout.strip()
@@ -227,6 +242,46 @@ class GitHub:
     def close(self) -> None:
         self.server.shutdown()
         self.server.server_close()
+
+
+class GitLab(GitHub):
+    """A GitLab somebody hosts at home: under a path, with a certificate
+    signed by their own authority (`ca`)."""
+
+    prefix = "/gitlab"
+
+    def __init__(self, folder: Path):
+        super().__init__(folder)
+        self.tokens = {GITLAB_PAT: ("sam", ["sam/app"], True)}
+        self.admin = False
+
+    def _tls(self) -> str:
+        at = self.folder / "tls"
+        at.mkdir()
+        (at / "san").write_text("subjectAltName=IP:127.0.0.1\n")
+        for cmd in ("req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj /CN=HomeCA",
+                    "req -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -subj /CN=gitlab",
+                    "x509 -req -in srv.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out srv.pem -days 2 -extfile san"):
+            subprocess.run(["openssl", *cmd.split()], cwd=at, check=True, capture_output=True)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(at / "srv.pem", at / "srv.key")
+        self.server.socket = ctx.wrap_socket(self.server.socket, server_side=True)
+        self.url = self.url.replace("http://", "https://")
+        return (at / "ca.pem").read_text()
+
+    def gitlab(self, path: str, token: str) -> tuple[int, dict]:
+        if token not in self.tokens:
+            return 401, {"message": "401 Unauthorized"}
+        login, repos, _ = self.tokens[token]
+        if path == "/user":
+            return 200, {"username": login, "name": login.title(), "commit_email": f"{login}@home.example", **({"is_admin": True} if self.admin else {})}
+        if path == "/personal_access_tokens/self":
+            return 200, {"scopes": ["api", "write_repository"], "expires_at": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 30 * 86400))}
+        if path == "/projects":
+            return 200, [{"path_with_namespace": r, "default_branch": "main"} for r in repos]
+        if urllib.parse.unquote(path.removeprefix("/projects/")) in repos:
+            return 200, {"default_branch": "main"}
+        return 404, {"message": "404 Project Not Found"}
 
 
 class Runner:

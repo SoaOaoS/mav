@@ -61,7 +61,7 @@ Si l'agent ne peut pas répondre (limite atteinte, modèle refusé, session expi
 
 ## GitHub et GitLab
 
-**Réglages → Agents → Your Git accounts.** Trois façons pour GitHub : un jeton *fine-grained* (conseillé), la connexion par code avec une GitHub App, ou les jetons d'une heure d'une GitHub App installée. Pour GitLab, un jeton personnel, de projet ou de compte *bot* ; le propriétaire donne l'adresse de votre GitLab sous **Git servers**, elle peut rester sur votre réseau privé.
+**Réglages → Agents → Your Git accounts.** Trois façons pour GitHub : un jeton *fine-grained* (conseillé), la connexion par code avec une GitHub App, ou les jetons d'une heure d'une GitHub App installée. Pour GitLab, un jeton personnel, de projet ou de compte *bot*, sur gitlab.com ou sur [votre propre instance](#gitlab-auto-heberge).
 
 Mav refuse un jeton GitHub classique, sans expiration ou valable plus de 90 jours, et le jeton d'un administrateur GitLab. Un jeton GitLab qui dure plus longtemps est accepté, avec un avertissement.
 
@@ -75,6 +75,32 @@ Rien n'est ouvert aux agents tant que vous ne l'avez pas permis, **agent par age
 Avec le réglage **Read only** (sous *More options*), un agent ne change rien, ni dans la copie ni sur le serveur : même avec le droit d'écrire, il ne reçoit pas de jeton qui le permette.
 
 Un agent travaille sur une branche `agent/…`. Il ne pousse pas sur la branche principale et ne réécrit pas l'historique, mais ce garde-fou est dans sa copie : **protégez la branche principale** sur GitHub ou GitLab, c'est la vraie serrure.
+
+## Votre propre GitLab {#gitlab-auto-heberge}
+
+Le propriétaire donne son adresse, puis chacun connecte son compte.
+
+:::steps
+### Donner l'adresse
+
+**Réglages → Agents**, bouton **Address** sur la carte GitLab. Par exemple `https://gitlab.example.com`, `https://192.168.1.20:8443` ou `https://example.com/gitlab`. Mav vérifie qu'un GitLab répond avant d'enregistrer ; s'il est seulement éteint, **Save anyway** garde l'adresse.
+
+### Ajouter son certificat, s'il est signé par vous
+
+Collez le certificat de votre autorité (`-----BEGIN CERTIFICATE-----`), jamais sa clé. Il sert à Mav, à Git et aux outils des agents.
+
+### Créer un compte pour les agents
+
+Dans GitLab, un compte ordinaire avec le rôle *Developer* sur les projets utiles. Mav refuse le jeton d'un administrateur, même si l'instance est la vôtre.
+
+### Connecter son jeton
+
+Sur la carte GitLab, **Connect**. Droits du jeton : `read_api` et `read_repository` pour lire, `api` et `write_repository` pour ouvrir des demandes de fusion. GitLab 15.5 ou plus récent.
+:::
+
+Seul le serveur de Mav doit joindre GitLab : rien n'est à ouvrir sur Internet. Le service passe par le DNS de la machine ; avec Docker, un nom qui n'existe que dans son `/etc/hosts` n'est pas vu, donnez l'adresse IP. Une adresse en `http://` est acceptée sur un réseau privé seulement, car les jetons y circulent en clair.
+
+Il y a une seule adresse pour toute la famille. Pour en changer, déconnectez d'abord les comptes GitLab.
 
 ## Les instructions communes
 

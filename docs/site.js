@@ -522,7 +522,10 @@
       rail.style.setProperty("--i", i);
       $(".day-mav", sec).style.setProperty("--i", i);
       mav.set(b.dataset.state || "idle");
-      if (user) stop();
+      if (user) {
+        sec.dataset.started = "1"; // your choice: it does not start by itself over it
+        stop();
+      }
     });
     $(".day-mav", sec).style.setProperty("--i", 0);
     function stop() {

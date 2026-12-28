@@ -154,7 +154,8 @@ def _instructions(provider: str, ws: dict | None, folder: Path | None, branch: s
             var = "GITHUB_TOKEN" if ws["provider"] == "github" else "GITLAB_TOKEN"
             what = "pull request" if ws["provider"] == "github" else "merge request"
             tool = "gh" if ws["provider"] == "github" else "glab"
-            facts.append(f"- You may push this branch and open a {what} (`{tool}` when it is installed, else the API with "
+            api = "https://api.github.com" if ws["provider"] == "github" else f"{ar_git.gitlab_url()}/api/v4"
+            facts.append(f"- You may push this branch and open a {what} (`{tool}` when it is installed, else the API, {api}, with "
                          f"${var}). Never force push, never delete a branch, never change CI variables, members, tokens or "
                          "runners. Never print a token.")
         else:

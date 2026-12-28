@@ -124,7 +124,7 @@ Commence la connexion : `{"flow_id", "url", "code", "needs_code"}`. Avec `needs_
 :::
 
 :::endpoint PUT /api/agents/cli/config member
-Vos réglages d'un agent : `{"provider", "settings": {"model", "workspace", "reasoning_effort", "sandbox_mode", "timeout_s", "fallback_model", "enabled"}}`. Propriétaire : `"scope": "everybody"` pour tout le monde, et `{"global": {"gitlab_url", "gitlab_ca", "github_client_id"}}`.
+Vos réglages d'un agent : `{"provider", "settings": {"model", "workspace", "reasoning_effort", "sandbox_mode", "timeout_s", "fallback_model", "enabled"}}`. Propriétaire : `"scope": "everybody"` pour tout le monde, et `{"global": {"gitlab_url", "gitlab_ca", "github_client_id"}}`. L'adresse de GitLab est vérifiée avant d'être gardée ; `"gitlab_force": true` la garde même s'il ne répond pas.
 :::
 
 :::endpoint POST /api/agents/cli/runs/start member

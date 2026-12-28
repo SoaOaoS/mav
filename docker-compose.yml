@@ -106,6 +106,7 @@ services:
       TZ: ${TZ:-UTC}
       MAV_RUNNER_TOKEN: ${MAV_RUNNER_TOKEN:-}
       MAV_AGENT_MAX_RUNS: ${MAV_AGENT_MAX_RUNS:-4}
+      MAV_GITLAB_URL: ${MAV_GITLAB_URL:-}
     # Each agent runs in a box of its own (bubblewrap), made from namespaces
     # that Docker's default filters refuse. They are lifted for this container
     # only, which runs as an ordinary user and holds nothing of Mav.

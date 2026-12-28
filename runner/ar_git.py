@@ -13,12 +13,16 @@ Part of the agent runner (see agent_runner.py).
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
+import http.client
+import ipaddress
 import json
 import os
 import re
 import shlex
 import shutil
+import socket
 import ssl
 import subprocess
 import threading
@@ -59,7 +63,7 @@ def check_repo(provider: str, repo) -> str:
 def gitlab_url() -> str:
     """The GitLab everybody here uses. Chosen by the owner only: the runner
     sends requests to it, so a family member cannot point it anywhere."""
-    return ar_core.get_global("gitlab_url", os.environ.get("MAV_GITLAB_URL", "https://gitlab.com")).rstrip("/")
+    return (ar_core.get_global("gitlab_url") or os.environ.get("MAV_GITLAB_URL") or "https://gitlab.com").strip().rstrip("/")
 
 
 def ca_file() -> Path | None:
@@ -72,27 +76,111 @@ def base_url(provider: str) -> str:
     return GITHUB_URL if provider == "github" else gitlab_url()
 
 
-def set_gitlab(url: str | None, ca: str | None) -> None:
-    if url is not None:
-        url = url.strip().rstrip("/") or "https://gitlab.com"
+def clean_gitlab_url(url: str) -> str:
+    """An address as people type it: "gitlab.lan" is https://gitlab.lan."""
+    url = url.strip() or "https://gitlab.com"
+    url = (url if "://" in url else f"https://{url}").rstrip("/")
+    try:
         p = urllib.parse.urlparse(url)
-        if p.scheme != "https" or not p.hostname or p.username or p.query or p.fragment:
-            raise RunnerError(400, "Give GitLab's address, starting with https://.")
-        if url != gitlab_url() and ar_core.row("SELECT 1 FROM git_connections WHERE provider='gitlab'"):
-            raise RunnerError(409, "Disconnect the GitLab accounts first: their tokens belong to the current address.")
-        ar_core.set_global("gitlab_url", url)
+        host, _ = p.hostname, p.port  # a port that is not a number raises
+    except ValueError:
+        host = None
+    if (not host or p.scheme not in ("https", "http") or p.username is not None or p.query or p.fragment
+            or not re.fullmatch(r"[A-Za-z0-9.:\[\]_-]+", p.netloc) or not re.fullmatch(r"(/[A-Za-z0-9._~-]+)*", p.path)):
+        raise RunnerError(400, "Give GitLab's address, like https://gitlab.example.com.")
+    return f"{p.scheme}://{p.netloc.lower()}{p.path}"
+
+
+def refuse_plain(url: str) -> None:
+    """Without TLS a token travels in the clear: only on a private network."""
+    p = urllib.parse.urlparse(url)
+    if p.scheme != "http":
+        return
+    try:
+        found = {ipaddress.ip_address(a[4][0].partition("%")[0]) for a in socket.getaddrinfo(p.hostname, p.port or 80, type=socket.SOCK_STREAM)}
+    except (OSError, ValueError) as exc:
+        raise RunnerError(502, f"{url} cannot be reached ({p.hostname} has no address here: check the name or its DNS).", kind="unreachable") from exc
+    if any(ip.is_global for ip in found):
+        raise RunnerError(400, "This address is on the Internet: use https://, or the tokens would travel in the clear.")
+
+
+def _tls(ca: str = "") -> ssl.SSLContext:
+    """What this machine trusts, and an authority the owner gave. People make
+    those by hand: they are checked as git and curl do, not to the letter of
+    the standard as recent Pythons would."""
+    ctx = ssl.create_default_context()
+    if ca:
+        ctx.load_verify_locations(cadata=ca)
+        ctx.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)
+        ctx.verify_flags |= getattr(ssl, "VERIFY_X509_PARTIAL_CHAIN", 0)
+    return ctx
+
+
+def probe_gitlab(url: str, ca: str) -> None:
+    """Does a GitLab answer there? Asked without any token, and said in words
+    that help when it does not."""
+    refuse_plain(url)
+    opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=_tls(ca)))
+    req = urllib.request.Request(f"{url}/api/v4/version", headers={"Accept": "application/json", "User-Agent": "mav-agent-runner"})
+    kind, raw, to = "", b"", ""
+    try:
+        with opener.open(req, timeout=10) as r:
+            code, kind, raw = r.status, r.headers.get("Content-Type", ""), r.read(10_000)
+    except urllib.error.HTTPError as exc:
+        with exc:
+            code, kind, to, raw = exc.code, exc.headers.get("Content-Type", ""), exc.headers.get("Location", ""), exc.read(10_000)
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        why = str(getattr(exc, "reason", exc))
+        if "CERTIFICATE_VERIFY_FAILED" in why:
+            why = ("its certificate is for another name" if "ostname mismatch" in why or "IP address mismatch" in why else
+                   "its certificate is not known here: paste the certificate authority that signed it")
+        elif "WRONG_VERSION_NUMBER" in why or "RECORD_LAYER" in why:
+            why = "it does not speak https there: check the port, or use http:// on a private network"
+        elif isinstance(getattr(exc, "reason", None), socket.gaierror):
+            why = "this server does not know that name: check its DNS, or give an IP address"
+        raise RunnerError(502, f"{url} cannot be reached ({why}).", kind="unreachable") from exc
+    if 300 <= code < 400:
+        there = urllib.parse.urljoin(f"{url}/", to).split("?")[0].split("/api/v4")[0]
+        raise RunnerError(400, f"{url} sends elsewhere: {there[:200]}. Give the address GitLab itself answers at.", kind="unreachable")
+    try:
+        answer = json.loads(raw)
+    except ValueError:
+        answer = None
+    # Without a token GitLab says 401, in JSON, whatever its version.
+    if code not in (200, 401) or "json" not in kind or not isinstance(answer, dict) or not {"message", "version"} & set(answer):
+        raise RunnerError(400, f"{url} answers, but not like a GitLab (code {code}). Is it the right address, with no sign-in page in front?",
+                          kind="unreachable")
+
+
+def set_gitlab(url: str | None, ca: str | None, force: bool = False) -> None:
+    """The GitLab to use, checked before it is kept. `force`: keep it even if
+    it does not answer now."""
+    current = gitlab_url()
+    url = current if url is None else clean_gitlab_url(url)
+    path = ar_core.ROOT / "state" / "gitlab-ca.pem"
     if ca is not None:
-        path = ar_core.ROOT / "state" / "gitlab-ca.pem"
-        if not ca.strip():
-            path.unlink(missing_ok=True)
-            return
+        ca = ca.strip() and ca.strip() + "\n"
         if "PRIVATE KEY" in ca:
             raise RunnerError(400, "That is a private key: give only the certificate.")
         try:
-            ssl.create_default_context().load_verify_locations(cadata=ca.strip() + "\n")
+            if ca:
+                ssl.create_default_context().load_verify_locations(cadata=ca)
         except (ssl.SSLError, ValueError) as exc:
             raise RunnerError(400, "That is not a certificate (PEM, -----BEGIN CERTIFICATE-----).") from exc
-        ar_core.atomic_write(path, ca.strip() + "\n", mode=0o644)
+    if url != current and ar_core.row("SELECT 1 FROM git_connections WHERE provider='gitlab'"):
+        raise RunnerError(409, "Disconnect the GitLab accounts first: their tokens belong to the current address.")
+    if url != current or ca:
+        try:
+            probe_gitlab(url, path.read_text() if ca is None and path.is_file() else ca or "")
+        except RunnerError as exc:
+            if not force or exc.extra.get("kind") != "unreachable":
+                raise
+    if url != current:
+        ar_core.set_global("gitlab_url", url)
+    if ca:
+        ar_core.atomic_write(path, ca, mode=0o644)
+    elif ca is not None:
+        path.unlink(missing_ok=True)
 
 
 # --------------------------------------------------------------------- HTTP
@@ -116,9 +204,9 @@ def _http(provider: str, url: str, *, token: str = "", method: str = "GET", body
         # Signing in (OAuth) is documented with a form, the APIs with JSON.
         data = (urllib.parse.urlencode(body) if form else json.dumps(body)).encode()
         headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
-    ctx = ssl.create_default_context()
-    if provider == "gitlab" and ca_file():
-        ctx.load_verify_locations(cafile=str(ca_file()))
+    if provider == "gitlab":
+        refuse_plain(url)
+    ctx = _tls(ca_file().read_text() if provider == "gitlab" and ca_file() else "")
     opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=ctx))
     try:
         with opener.open(urllib.request.Request(url, data=data, method=method, headers=headers), timeout=timeout) as r:
@@ -571,6 +659,8 @@ def for_run(user: str, provider: str, read_only: bool = False) -> tuple[list[dic
             continue
         try:
             c = _connection(user, g["connection"])
+            if g["provider"] == "gitlab":
+                refuse_plain(base_url("gitlab"))
             mode = "read" if read_only else g["mode"]
             if mode == "read" and not _can_only_read(c):
                 continue  # this token can write: a reading agent does not get it
@@ -632,7 +722,10 @@ def write_setup(folder: Path, given: list[dict], default_branch: str = "", ident
     if workspace:
         lines += ["[safe]", f"\tdirectory = {_quoted(workspace)}"]
     for g in given:
-        host = urllib.parse.urlparse(g["url"]).netloc
+        # A GitLab may live under a path (https://example.com/gitlab): git asks
+        # with the host and the whole path.
+        at = urllib.parse.urlparse(g["url"])
+        host, root, under = at.netloc, f"{at.scheme}://{at.netloc}", at.path.strip("/")
         var = "GITHUB_TOKEN" if g["provider"] == "github" else "GITLAB_TOKEN"
         env[var] = g["token"]
         if g["provider"] == "github":
@@ -640,14 +733,21 @@ def write_setup(folder: Path, given: list[dict], default_branch: str = "", ident
         else:
             env["GITLAB_HOST"] = g["url"]
         login = "x-access-token" if g["provider"] == "github" else "oauth2"
-        allowed = "|".join(shlex.quote(r) for r in g["repos"])
-        helper += (f"case \"$proto://$host\" in {shlex.quote(g['url'])}) case \"$path\" in {allowed}) "
+        allowed = "|".join(shlex.quote(f"{under}/{r}" if under else r) for r in g["repos"])
+        helper += (f"case \"$proto://$host\" in {shlex.quote(root)}) case \"$path\" in {allowed}) "
                    f"printf 'username={login}\\npassword=%s\\n' \"${var}\" ;; esac ;; esac\n")
-        lines += [f'[credential "{g["url"]}"]', f"\thelper = {ar_sandbox.RUN}/bin/git-credential-mav", "\tuseHttpPath = true",
+        lines += [f'[credential "{root}"]', f"\thelper = {ar_sandbox.RUN}/bin/git-credential-mav", "\tuseHttpPath = true",
                   f'[url "{g["url"]}/"]', f"\tinsteadOf = git@{host}:", f"\tinsteadOf = ssh://git@{host}/"]
     if ca_file():
         shutil.copyfile(ca_file(), folder / "gitlab-ca.pem")
         lines += [f'[http "{gitlab_url()}"]', f"\tsslCAInfo = {ar_sandbox.RUN}/gitlab-ca.pem"]
+        known = _system_cas()
+        if known and any(g["provider"] == "gitlab" for g in given):
+            # For glab, curl and the like, to open a merge request there: the
+            # usual authorities and this one.
+            (folder / "ca-bundle.pem").write_text(f"{known.rstrip()}\n{ca_file().read_text()}")
+            env.update(dict.fromkeys(("SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS"),
+                                     f"{ar_sandbox.RUN}/ca-bundle.pem"))
     (folder / "gitconfig").write_text("\n".join(lines) + "\n")
     extra = f"|refs/heads/{default_branch}" if re.fullmatch(r"[\w./-]+", default_branch) else ""
     for path, text in ((folder / "bin" / "git-credential-mav", helper), (folder / "hooks" / "pre-push", PRE_PUSH % extra),
@@ -655,6 +755,16 @@ def write_setup(folder: Path, given: list[dict], default_branch: str = "", ident
         path.write_text(text)
         path.chmod(0o700)
     return env
+
+
+def _system_cas() -> str:
+    """The certificate authorities this machine trusts, in one text."""
+    for path in (os.environ.get("SSL_CERT_FILE"), ssl.get_default_verify_paths().cafile,
+                 "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
+        with contextlib.suppress(OSError):
+            if path and (text := Path(path).read_text("utf-8", "replace")).strip():
+                return text
+    return ""
 
 
 def _quoted(value: str) -> str:
@@ -731,7 +841,9 @@ def _fetch_mirror(user: str, provider: str, repo: str, wid: str) -> str:
     opts = ["-c", "credential.helper=", "-c",
             f"credential.helper=!f() {{ [ \"$1\" = get ] && printf 'username={login}\\npassword=%s\\n' \"$MAV_GIT_TOKEN\"; }}; f",
             "-c", "http.followRedirects=false", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always"]
-    if os.environ.get("MAV_GIT_INSECURE"):  # the tests' local server
+    # Plain http: a GitLab on a private network (refuse_plain, asked just above
+    # by _repo_info), or the tests' local server.
+    if os.environ.get("MAV_GIT_INSECURE") or (provider == "gitlab" and gitlab_url().startswith("http://")):
         opts += ["-c", "protocol.http.allow=always"]
     if provider == "gitlab" and ca_file():
         opts += ["-c", f"http.sslCAInfo={ca_file()}"]
@@ -808,13 +920,14 @@ def ensure(user: str, provider: str, repo: str) -> dict:
                   f"if git rev-parse -q --verify origin/{quoted} >/dev/null; then git checkout -q -B {quoted} origin/{quoted}; "
                   f"git remote set-head origin {quoted}; fi")
     else:
-        script = "git fetch -q --prune /mirror '+refs/heads/*:refs/remotes/origin/*'"
+        script = (f"git remote set-url origin {shlex.quote(url)} 2>/dev/null || git remote add origin {shlex.quote(url)}\n"
+                  "git fetch -q --prune /mirror '+refs/heads/*:refs/remotes/origin/*'")
     code, out = in_workspace(user, wid, script, mirror=True, timeout=600)
     if code:
         raise RunnerError(502, f"Git: {out.splitlines()[-1][:200] if out else 'the workspace could not be made'}")
     ar_core.execute("INSERT INTO workspaces (user_id, id, provider, repo, url, default_branch, created_at, updated_at) "
                     "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id, id) DO UPDATE SET default_branch=excluded.default_branch, "
-                    "updated_at=excluded.updated_at", (user, wid, provider, repo, url, branch, now(), now()))
+                    "updated_at=excluded.updated_at, url=excluded.url", (user, wid, provider, repo, url, branch, now(), now()))
     return ws_view(user, workspace(user, wid))
 
 

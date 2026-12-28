@@ -62,5 +62,6 @@ Après une modification à la main : `mav restart`, ou `docker compose restart`.
 | `MAV_NO_AGENTS` | | `1` à l'installation : sans le service des [agents de code](agents-abonnement.md) |
 | `MAV_RUNNER_URL`, `MAV_RUNNER_TOKEN` | écrits par l'installeur | Où joindre ce service, et son secret (`/etc/mav-agent-runner.env`) |
 | `MAV_AGENT_MAX_RUNS`, `MAV_AGENT_MAX_RUNS_PER_USER` | `4`, `2` | Tâches d'agents en même temps, en tout et par personne |
+| `MAV_GITLAB_URL` | `https://gitlab.com` | Votre [GitLab auto-hébergé](agents-abonnement.md#gitlab-auto-heberge) pour les agents ; l'adresse donnée dans Réglages → Agents passe avant |
 | `MAV_SANDBOX_TOOLS` | | Dossiers d'outils en plus pour les agents, en lecture seule, séparés par `:` |
 | `OPENCODE_ENABLE_EXA` | | `1` active la recherche web intégrée (le réglage le fait pour vous) |
