@@ -1,4 +1,4 @@
-# Mav — one image, three roles (engine, worker, web): see docker-compose.yml.
+# Mav — one image, its roles (engine, worker, web, agents): see docker-compose.yml.
 #   docker build -t mav .            (or: docker compose build)
 #
 # Built in stages so the final image carries only what runs: Node and the
@@ -41,9 +41,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     MAV_VERSION_FILE=/app/VERSION
 
 # tini: a proper PID 1. git/curl: tools the helpers may use. ca-certificates:
-# HTTPS for the engine and the MCP connections.
+# HTTPS for the engine and the MCP connections. bubblewrap: the box the coding
+# agents run in (the optional "agents" role).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git tini \
+ && apt-get install -y --no-install-recommends bubblewrap ca-certificates curl git tini \
  && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man /usr/share/info \
  && groupadd --gid 1000 mav \
  && useradd --uid 1000 --gid 1000 --home-dir /data/home --no-create-home --shell /bin/bash mav
@@ -60,7 +61,7 @@ COPY . /app
 # read-only for the mav user) recompile it.
 RUN echo "$MAV_VERSION" >/app/VERSION \
  && chmod +x /app/docker/entrypoint.sh /app/run-opencode.sh \
- && python -m compileall -q -j 0 /app/bot /app/dashboard/server
+ && python -m compileall -q -j 0 /app/bot /app/dashboard/server /app/runner
 
 VOLUME ["/data"]
 EXPOSE 8787

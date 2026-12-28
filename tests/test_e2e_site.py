@@ -238,7 +238,8 @@ class Site(unittest.TestCase):
     def test_the_theme_is_one_choice_for_the_site_and_the_docs(self):
         page = self.page("docs/index.html", color_scheme="light")
         page.click(".top .theme-btn")
-        self.assertEqual(page.get_attribute("html", "data-theme"), "dark")
+        # The change goes through a view transition: at the next frame, not at once.
+        page.wait_for_function("document.documentElement.dataset.theme === 'dark'", timeout=5000)
         page.goto(self.url + "index.html")
         self.assertEqual(page.get_attribute("html", "data-theme"), "dark")
 

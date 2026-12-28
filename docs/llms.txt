@@ -30,6 +30,7 @@
 - [Courriel et agendas](https://getmav.dev/docs/courriel-agenda.md): Donner à Mav votre boîte mail pour qu'il repère ce qui vous attend et prépare des réponses, et vos agendas pour le briefing et les routines avant un rendez-vous.
 - [Notifications](https://getmav.dev/docs/notifications.md): Où Mav vous prévient (le téléphone, le navigateur, ntfy, Gotify, Discord, Slack), et comment il décide de vous déranger ou d'attendre.
 - [Exécuter du code](https://getmav.dev/docs/code.md): Laisser les aides calculer exactement, analyser un tableur ou produire un vrai fichier, en exécutant du code sur votre machine. Désactivé par défaut, et pourquoi.
+- [Claude Code et Codex, avec votre abonnement](https://getmav.dev/docs/agents-abonnement.md): Confier du code et des dépôts à Claude Code et à Codex avec votre propre abonnement, connecter GitHub ou GitLab, choisir ce que chaque agent peut ouvrir, et ce qui protège vos accès.
 - [Comptes famille](https://getmav.dev/docs/famille.md): Plusieurs personnes sur un même Mav, chacune avec ses conversations, sa mémoire et ses routines, et ce que le propriétaire garde pour lui.
 
 ## Référence

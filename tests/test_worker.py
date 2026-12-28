@@ -102,6 +102,24 @@ class WorkerRoutineTest(unittest.TestCase):
         self.assertEqual(kw["topic"], "briefing")
         self.assertIn("received your briefing", body)
 
+    def test_a_routine_for_a_coding_agent(self):
+        """Claude Code and Codex are not the engine's: their routines go to
+        the runner (occli), with the account of the routine's owner."""
+        asked = []
+        results = [{"text": "Two pull requests are waiting."}, {"text": "", "error": "Sign in again.", "kind": "auth"}]
+        keep = mav_worker.occli.run_task
+        mav_worker.occli.run_task = lambda *a, **kw: (asked.append((a, kw)), results.pop(0))[1]
+        try:
+            job = {"name": "Reviews", "prompt": "Which reviews are waiting?", "agent": "claude-code", "owner": 12}
+            asyncio.run(self._run(job))
+            asyncio.run(self._run(job))  # an expired sign-in: said once, not asked again
+        finally:
+            mav_worker.occli.run_task = keep
+        self.assertEqual(asked[0][0][2:], ("claude-code", "Which reviews are waiting?", 12))
+        self.assertEqual(len(asked), 2)
+        self.assertEqual([(t, b) for t, b, _ in self.sent],
+                         [("🔁 Reviews", "Two pull requests are waiting."), ("⚠️ Reviews failed", "Sign in again.")])
+
     def test_routine_finishes_without_events(self):
         start = time.time()
         asyncio.run(self._run({"name": "Quiet", "prompt": "hello", "agent": "assistant"},

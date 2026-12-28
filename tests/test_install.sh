@@ -8,7 +8,7 @@ mkdir -p "$T/bin"
 # Arch-like system: `hostname -I` does not exist (it made v1.0.0 stop silently).
 printf '#!/bin/sh\necho "hostname: invalid option -- I" >&2\nexit 64\n' >"$T/bin/hostname"
 chmod +x "$T/bin/hostname"
-export PATH="$T/bin:$PATH" MAV_ENV_BOT="$T/none" MAV_ENV_DASH="$T/none" MAV_ENV_SERVER="$T/none"
+export PATH="$T/bin:$PATH" MAV_ENV_BOT="$T/none" MAV_ENV_DASH="$T/none" MAV_ENV_SERVER="$T/none" MAV_ENV_AGENTS="$T/none"
 fail=0
 check() {  # check "name" "expected" command…
   local name="$1" want="$2" out; shift 2
@@ -58,6 +58,17 @@ check "routines survive an update" "KEEP-ME" bash -c "
   echo '[]' > \"\$D/bot/jobs.json\"     # what the shipped placeholder does
   restore_file \"\$D/bot/jobs.json\" \"\$snap\"
   cat \"\$D/bot/jobs.json\""
+
+# The coding agents: prepared by default, never when asked not to.
+check "agent runner prepared" "Preparing the coding agents" bash install.sh --yes --dry-run
+check "agent runner left out" "Without the coding agents" env MAV_NO_AGENTS=1 bash install.sh --yes --dry-run
+# Its secret is made once, private, and an update keeps it: another one would
+# cut the web app from the runner until both restart.
+check "runner token kept by an update" "same private" bash -c "
+  ENV_AGENTS='$T/agents.env'; AGENTS_PORT=4100
+  $(sed -n '/^gen_password() {/,/^}/p; /^env_get() {/,/^}/p; /^write_agents_env() {/,/^}/p' install.sh)
+  write_agents_env; a=\$(cat '$T/agents.env'); write_agents_env
+  grep -qE '^MAV_RUNNER_TOKEN=.{30,}' '$T/agents.env' && [ \"\$a\" = \"\$(cat '$T/agents.env')\" ] && [ \$(stat -c %a '$T/agents.env') = 600 ] && echo same private"
 
 # An unexpected error is reported, never silent.
 check "errors are reported" "Unexpected error (line" bash -c "

@@ -16,6 +16,7 @@ import time
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "bot"), str(ROOT / "dashboard" / "server")]
@@ -100,6 +101,16 @@ class AttachmentTest(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        there = mock.patch.object(mav_chat.mav_core, "ATTACH_DIR", self.dir)
+        there.start()
+        self.addCleanup(there.stop)
+
+    def test_only_a_file_of_the_chats_is_given(self):
+        (self.dir / "link.txt").symlink_to("/etc/hostname")
+        for url in ("file:///etc/hostname", f"file://{self.dir}/../../etc/hostname", f"file://{self.dir}/link.txt", f"file://{self.dir}"):
+            part = mav_chat._parts("look", [{"url": url, "mime": "text/plain", "filename": "x"}])[1]
+            self.assertEqual(part["type"], "text", url)
+            self.assertIn("not a file of this chat", part["text"])
 
     def part(self, name, mime, size=10):
         path = self.dir / name

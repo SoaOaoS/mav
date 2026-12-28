@@ -12,6 +12,7 @@
 | `tests/test_engine_tuning.py` | engine defaults, the quick helper, locked edits, caches, launcher switches |
 | `tests/test_core_fixes.py` | atomic writes, private permissions, auth cache, input parsing |
 | `tests/test_family.py`, `test_auth.py`, `test_security.py` | isolation, sign-in, the HTTP guards |
+| `tests/test_agent_runner.py`, `test_agents_chat.py` | the coding agents: the runner alone, then through the web app, with pretend programs in the real sandbox (needs bubblewrap, git, `runner/requirements.txt`; skipped without) |
 | `tests/test_e2e_*.py` | the real web app in Chromium (Playwright) against the fake engine |
 | `tests/*.sh` | the CLI, the installer (dry), versioning, Postgres with Docker |
 

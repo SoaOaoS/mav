@@ -1,0 +1,10 @@
+# Lets Mav's agent runner make unprivileged user namespaces (bubblewrap), which
+# Ubuntu 24.04 refuses to programs without a profile. Nothing else changes: the
+# unit (mav-agent-runner.service) is what confines the service.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile mav-agent-runner flags=(unconfined) {
+  userns,
+  include if exists <local/mav-agent-runner>
+}

@@ -111,6 +111,42 @@ Une nouvelle conversation copiée de celle-ci, jusqu'à la réponse `message` si
 
 Autres actions sur une conversation, toutes `POST` avec `{"id": "…"}` : `rename` (`title`), `delete`, `pin`, `summary`, `compact`, `model` (`model`), `project` (`project`, vide pour la sortir de son projet). `GET /api/session/export?id=` donne une conversation en Markdown, `GET /api/sessions/export` toutes, dans un zip.
 
+## Agents de code {#agents-cli}
+
+Tout ce que fait **Réglages → Agents** ([la page](agents-abonnement.md)). `{agent}` vaut `claude` ou `codex`, `{git}` vaut `github` ou `gitlab`. Sans le service des agents, `GET /api/agents/cli` répond `{"available": false, "reason"}` et le reste `503`. Une route `PUT` accepte aussi `POST`. Aucune réponse ne contient de jeton.
+
+:::endpoint GET /api/agents/cli member
+Les agents : `status` (`not_installed`, `disconnected`, `starting`, `pending_user`, `verifying`, `connected`, `expired`, `error`), version, compte, réglages et modèles.
+:::
+
+:::endpoint POST /api/agents/cli/{agent}/connect/start member
+Commence la connexion : `{"flow_id", "url", "code", "needs_code"}`. Avec `needs_code`, renvoyez le code de la page à `connect/complete` (`{"flow_id", "code"}`). `disconnect` efface les identifiants, `test` pose une question d'un mot.
+:::
+
+:::endpoint PUT /api/agents/cli/config member
+Vos réglages d'un agent : `{"provider", "settings": {"model", "workspace", "reasoning_effort", "sandbox_mode", "timeout_s", "fallback_model", "enabled"}}`. Propriétaire : `"scope": "everybody"` pour tout le monde, et `{"global": {"gitlab_url", "gitlab_ca", "github_client_id"}}`.
+:::
+
+:::endpoint POST /api/agents/cli/runs/start member
+Lance une tâche : `{"provider", "prompt", "model", "workspace"}`, où `workspace` est `github:compte/depot`, `gitlab:groupe/projet` ou `none`. Renvoie `{"id"}`.
+:::
+
+:::endpoint GET /api/agents/cli/runs/{id}/stream?from={n} member
+Le déroulé d'une tâche, en *Server-Sent Events* : `status`, `notice`, `delta`, `tool`, `model`, `workspace`, puis `done` ou `error`. `POST …/runs/{id}/cancel` l'arrête, `GET …/runs` donne les dernières.
+:::
+
+:::endpoint POST /api/agents/cli/integrations/{git}/connect/start member
+Connecte un compte : `{"mode": "pat", "token", "label"}`. Autres modes : `oauth` (code à taper, suivi de `connect/complete`), `github_app`, `bot`. Aussi `rotate` et `disconnect` (`{"id"}`), et `GET …/{git}/repos?connection=`.
+:::
+
+:::endpoint POST /api/agents/cli/grants member
+Ouvre des dépôts à un agent : `{"agent": "claude-code", "provider": "github", "connection", "repos": [], "mode": "read" | "write", "days"}`. `{"action": "revoke", "id"}` les reprend.
+:::
+
+`GET` et `POST /api/agents/cli/workspaces` : les copies de dépôts (`{"action": "clone", "ref": "github:compte/depot"}`, `update` ou `delete` avec `id`). `GET /api/agents/cli/agents-md` : les instructions communes ; `PUT` (`{"text"}`), propriétaire. `POST /api/agents/cli/{agent}/install` (`{"version"}`), propriétaire. `GET /api/agents/cli/secrets/status` : le chiffrement est-il en place.
+
+Dans une conversation, `agent` vaut `claude-code` ou `codex` sur `/api/run/start`. `POST /api/session/model` prend alors `{"id", "model": "claude-code/opus", "workspace"}`, et le flux ajoute l'événement `agent` (`kind` : `status`, `notice`, `workspace`).
+
 ## Projets
 
 :::endpoint GET /api/projects member

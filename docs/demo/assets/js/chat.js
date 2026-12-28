@@ -87,6 +87,8 @@ async function openChat(id, { push = true } = {}) {
     state.chat.title = s.title || state.chat.title;
     state.chat.agent = s.agent || state.chat.agent;
     state.chat.model = s.model || "";
+    state.chat.cliModel = s.cli_model || {};
+    state.chat.cliWorkspace = s.cli_workspace || "";
     // Its answer ran while we were away: read it again from the start.
     const old = streamOf(id);
     if (old && old.detached) {
@@ -317,6 +319,8 @@ function appendMessage(
         ${m.recalled ? `<div class="recall-note">${I("brain")} Used ${m.recalled} thing${m.recalled > 1 ? "s" : ""} from memory</div>` : ""}
         ${m.interrupted ? `<div class="recall-note interrupted-note">${I("square")} Stopped by you — the rest was kept.</div>` : ""}
         ${figureCheckHtml(m.check)}
+        ${cliWorkHtml(m.work)}
+        ${cliErrorActions(m.cli)}
         <div class="msg-actions">
           <button class="icon-btn" data-act="copy" title="Copy">${I("copy")}</button>
           <button class="icon-btn" data-act="download" title="Download as Markdown">${I("download")}</button>
@@ -346,6 +350,7 @@ const VIA_TAGS = {
   suggestion: ["sparkle", "Suggestion"],
   alert: ["bell", "From an alert"],
   api: ["plug", "From a program"],
+  vscode: ["branch", "From VS Code"],
 };
 function viaTagHtml(via) {
   const t = VIA_TAGS[via];
@@ -714,6 +719,7 @@ $("#compactBtn").addEventListener("click", async () => {
 /* Another model for this chat only (the default stays for every other). */
 $("#modelBtn").addEventListener("click", async () => {
   if (!state.chat.id || !needLive()) return;
+  if (isCliAgent(currentAgent())) return cliChatDialog(); // its models are its own
   let res;
   try {
     res = await api.get("models");

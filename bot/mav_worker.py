@@ -25,6 +25,7 @@ import httpx
 
 import ocbriefing
 import occalendar
+import occli
 import ocevents
 import ocusage
 from ocbus import EventBus
@@ -344,11 +345,15 @@ async def run_job(job: dict, extra_context: str = "") -> None:
     if not ok:
         log.info("routine %s skipped: %s", name, why)
         return
-    if usage.blocked():
+    agent = job.get("agent") or DEFAULT_AGENT
+    known = await agent_known(agent)
+    # Claude Code or Codex, with the subscription of the routine's owner: the
+    # budget is about the model Mav pays for, not about them.
+    cli = agent in occli.HELPERS and not known
+    if usage.blocked() and not cli:
         log.warning("routine %s skipped: the monthly budget is used up", name)
         return
-    agent = job.get("agent") or DEFAULT_AGENT
-    if not await agent_known(agent):
+    if not known and not cli:
         agent = ""
     session_id = await routine_session(name)
     owner = job_owner(job)
@@ -358,18 +363,26 @@ async def run_job(job: dict, extra_context: str = "") -> None:
     context = await asyncio.to_thread(briefing_context, owner) if briefing else ""
     context = "\n\n".join(c for c in (context, extra_context) if c)
     prompt = goal_checkin(job) if job.get("kind") == "goal" else job["prompt"]
-    answer, tracker = await run_prompt(session_id, prompt, agent, context, owner)
+    if cli:
+        res = await asyncio.to_thread(occli.run_task, BOT_DIR, session_id, agent, prompt, owner, context=context, title=name)
+        answer, error = res["text"], res.get("error")
+    else:
+        res = {}
+        answer, tracker = await run_prompt(session_id, prompt, agent, context, owner)
+        error = tracker.error
 
-    if tracker.error:
+    if error:
         retries = int(job.get("retries", JOB_RETRIES))
+        if res.get("kind") in ("auth", "quota", "not_set_up", "not_installed", "sandbox", "timeout"):
+            retries = 0  # asking again in a minute changes nothing
         if retries > 0:
-            log.warning("routine %s failed (%s), retrying in %.0fs", name, tracker.error, JOB_RETRY_DELAY)
+            log.warning("routine %s failed (%s), retrying in %.0fs", name, error, JOB_RETRY_DELAY)
             await asyncio.sleep(JOB_RETRY_DELAY)
             await run_job(dict(job, retries=retries - 1), extra_context)
             return
         notify(
             f"⚠️ {name} failed",
-            str(tracker.error)[:200],
+            str(error)[:200],
             chat_id=owner,
             topic="routine",
             url=f"./#chat/{session_id}",

@@ -16,7 +16,7 @@ function openSettingsTab(tab) {
     $("#advanced").open = true;
   }
   if (!$(`#spanel-${tab}`)) tab = "model";
-  if (!isOwner()) tab = "general"; // the rest is the owner's
+  if (!isOwner() && tab !== "cli") tab = "general"; // the rest is the owner's
   $$("[data-stab]").forEach((t) =>
     t.classList.toggle("is-active", t.dataset.stab === tab),
   );
@@ -33,6 +33,7 @@ function openSettingsTab(tab) {
         loadMail();
       },
       usage: loadUsage,
+      cli: loadCli,
       general: () => {
         if (!isOwner()) return;
         loadCode();

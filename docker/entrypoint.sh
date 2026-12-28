@@ -4,6 +4,7 @@
 #   engine   the opencode agent engine (restarted when the web app asks)
 #   worker   routines, watching, memory, notifications (restarted with it)
 #   web      the web app and its API (applies the database schema first)
+#   agents   the agent runner, optional (its own volume, /agents, not /data)
 #
 # Everything Mav keeps lives in /data (one volume shared by the three):
 #   /data/home      the engine's $HOME: ~/.config/opencode (model, helpers,
@@ -20,6 +21,22 @@ DATA="${MAV_DATA:-/data}"
 APP="${MAV_APP:-/app}"
 RUN_UID="${MAV_UID:-1000}"
 RUN_GID="${MAV_GID:-1000}"
+
+# The agent runner shares nothing with the three others.
+if [[ "$role" == agents ]]; then
+  export MAV_AGENTS_DIR="${MAV_AGENTS_DIR:-/agents}"
+  if [[ "$(id -u)" == 0 ]]; then
+    install -d -m 700 -o "$RUN_UID" -g "$RUN_GID" "$MAV_AGENTS_DIR"
+    exec setpriv --reuid="$RUN_UID" --regid="$RUN_GID" --clear-groups --bounding-set=-all "$0" agents
+  fi
+  export HOME="$MAV_AGENTS_DIR" MAV_RUNNER_BIND=0.0.0.0 MAV_RUNNER_PORT=4100
+  if [[ -z "${MAV_RUNNER_TOKEN:-}" ]]; then
+    echo "[mav agents] set MAV_RUNNER_TOKEN in .env first (openssl rand -hex 32)" >&2
+    exit 2
+  fi
+  cd "$APP/runner"
+  exec python3 agent_runner.py
+fi
 
 export HOME="$DATA/home" MAV_USER_HOME="$DATA/home"
 export BOT_DIR="$DATA/bot"

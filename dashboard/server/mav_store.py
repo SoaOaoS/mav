@@ -669,6 +669,9 @@ def forget_account(uid: int) -> dict:
             out["rows"] += int(rows[0]["n"]) if rows else 0
         except Exception:  # noqa: BLE001
             pass
+    import mav_agents  # noqa: PLC0415
+
+    mav_agents.forget(uid)  # their sign-ins, tokens and workspaces, in the runner
     subs = mav_core.read_json(mav_core.PUSH_FILE, [])
     if isinstance(subs, list) and any(x.get("user") == uid for x in subs):
         mav_core.write_json(mav_core.PUSH_FILE, [x for x in subs if x.get("user") != uid])

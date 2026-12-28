@@ -101,12 +101,42 @@ event bus (`ocbus.py`) with a slow poll as backup, reading only the newest
 priority (`ocpriority.py`); below the person's level they wait for the
 daily digest.
 
+## The coding agents
+
+`runner/agent_runner.py` is a separate service (its own Unix account, or its
+own container and volume). The web app and the worker reach it through
+`bot/occli.py` with a shared secret and the person's id (`X-Mav-User`); the
+engine is never given that secret.
+
+- **A chat turn**: `mav_stream.stream_answer` hands a turn over to
+  `mav_agents.stream_chat` when the helper is `claude-code` or `codex`
+  (`is_cli`). It starts a run, follows its events and sends the usual ones
+  (`start`, `delta`, `tool`, `metrics`, `done`, `error`), plus `agent`
+  (what it prepares, the branch it worked on). The engine does not have
+  these turns: they are kept in `BOT_DIR/cli_turns/<chat>.json` and merged
+  by time (`merge`); revert, fork, export and delete know about them. Whoever
+  answers next is given what it missed (`context_for_engine`, `_transcript`).
+- **A run** (`ar_runs.Run`): lock the workspace, update it from a clean
+  mirror, new `agent/…` branch, start the program in the box, turn its JSON
+  lines into events, kill the whole box at the end, on cancel or on time out.
+- **Git tokens**: AES-256-GCM files, the key beside them, readable by the
+  runner only. A *write* grant puts the token in the run's environment, with
+  a credential helper that answers for the granted repositories only. A
+  *read* grant, or a run in `read_only` mode, never gets a token that could
+  write: the runner fetches for it. When the connection can give a token that
+  only reads (`_can_only_read`), the agent gets that one.
+- **Sign-in**: the program's own login runs in the box; the runner shows its
+  link and passes the code on. Tests use pretend programs and a pretend
+  GitHub (`tests/agents_support.py`).
+
 ## Storage
 
 | Where | What |
 | --- | --- |
 | Postgres (`scripts/schema.sql`, applied by `mav_store.prepare_database`) | facts, conversations (exchanges), notifications, watch items, events, drafts, actions, documents |
 | `BOT_DIR/*.json` | `jobs.json`, `jobs_state.json`, `auth.json`, `usage.json`, `dash_sessions.json` (chat metadata: owner, helper, model, pin, title lock), `push_subs.json`, channels, calendars, media index |
+| `BOT_DIR/cli_turns/*.json` | the chat turns answered by a coding agent (private) |
+| `/var/lib/mav-agents` (the runner's, or the `mav-agents` volume) | `state/agents.db` (connections, grants, runs), `secrets/`, `users/<id>/` (sign-ins, workspaces), `cli/` (the programs), `AGENTS.md`. Not in Mav's backup |
 | `~/.config/opencode/` | `opencode.json` (model, providers, MCP, defaults), `AGENTS.md` (custom instructions), `agent/*.md` (helpers) |
 | `~/.local/share/opencode/` | the engine's own database (`opencode.db`: chats) |
 | `~/workspace/mav-files/` | files the helpers hand over (`[[file:…]]` cards) |

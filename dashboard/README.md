@@ -137,13 +137,14 @@ demo, PWA). No bundler.
 | GET      | `/api/session/export?id=` · `/api/sessions/export`                                   | Markdown export of one chat · every chat in a zip                                |
 | POST     | `/api/session/revert` (`{id, message?}`)                                             | take back a question and what follows (regenerate, edit); returns its text       |
 | POST     | `/api/session/fork` (`{id, message?}`)                                               | a new chat copied from this one, up to that answer                               |
-| POST     | `/api/session/compact` · `/api/session/model` (`{id, model}`)                        | summarise a long chat (engine compaction) · a model for this chat only           |
+| POST     | `/api/session/compact` · `/api/session/model` (`{id, model, workspace?}`)                        | summarise a long chat (engine compaction) · a model for this chat only           |
 | GET      | `/api/models`                                                                        | models of the configured provider, for a chat's own model                        |
 | GET/POST | `/api/config/websearch` (`{enabled}`)                                                | built-in web search (opencode's websearch tool through Exa, off by default)     |
 | GET/POST | `/api/config/routing` (`{mode: auto|off}`)                                           | pick the model for each message (needs a background model)                      |
 | GET/POST | `/api/voice` · `/api/voice/save` (owner) · POST `/api/voice/speech` (`{text}` → audio) · `/api/voice/transcribe` (`{audio, mime, lang}`) | talking with Mav: the optional voice server (OpenAI audio API) |
 | GET      | `/api/metrics`                                                                       | Prometheus text: engine and database up, running answers, routines, cost         |
 | GET      | `/api/agents`                                                                        | helpers with descriptions, and the default                                       |
+| *        | `/api/agents/cli…`                                                                   | Claude Code and Codex with a subscription: sign-in, settings, Git accounts, grants, workspaces, runs. Passed on to the runner (`server/mav_agents.py: ROUTES`), which decides who may do what |
 | GET/POST | `/api/jobs`, `/api/job/save` · `delete` · `toggle` · `run`                           | routines                                                                         |
 | GET      | `/api/job-results`                                                                   | latest report of each routine                                                    |
 | GET/POST | `/api/watch`, `/api/watch/add` · `remove`                                            | keep an eye on (`web`, `price`, `news`)                                          |

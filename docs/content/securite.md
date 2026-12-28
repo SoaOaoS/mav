@@ -16,6 +16,7 @@ Seules routes publiques : `/api/auth/*`, `/api/health` et `/api/hooks/*` (un web
 - Les requêtes d'un autre site sont refusées (en-têtes `Sec-Fetch-Site` et `Origin`).
 - Le moteur a son propre mot de passe : seuls les services de Mav lui parlent, pas même l'outil de lecture de pages des aides.
 - Les fichiers de secrets restent lisibles par le seul propriétaire, et une sauvegarde les contient : rangez-la comme un mot de passe.
+- Les [agents de code](agents-abonnement.md#protection) tournent sous leur propre compte, chacun dans un bac à sable, et leurs jetons Git sont chiffrés.
 - Avec des [comptes famille](famille.md), chaque appel vérifie à qui appartient la conversation, la routine ou le souvenir qu'il touche.
 
 ## Ce qui sort de votre machine

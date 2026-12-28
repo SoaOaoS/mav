@@ -204,6 +204,17 @@ def _within(p: Path, roots: list) -> bool:
     return False
 
 
+def chat_file(url: str) -> Path | None:
+    """The file behind a `file://` attachment, when it is one Mav keeps for the
+    chats (uploaded, archived, made by a helper). Anything else on this
+    machine: None, so a message cannot make a model read it."""
+    full = os.path.realpath(url.removeprefix("file://"))
+    for root in (*ASSET_ROOTS, mav_core.ATTACH_DIR):
+        if full.startswith(os.path.realpath(root) + os.sep):
+            return Path(full)
+    return None
+
+
 def serve_asset(path: str):
     """Return (bytes, mime) if the path is an allowed image, else None."""
     if not path:

@@ -8,6 +8,7 @@ Type=simple
 User=__USER__
 WorkingDirectory=__BOT_DIR__
 EnvironmentFile=__ENV_BOT__
+EnvironmentFile=-__ENV_AGENTS__
 ExecStart=__BOT_DIR__/venv/bin/python __BOT_DIR__/mav_worker.py
 Restart=always
 RestartSec=5
