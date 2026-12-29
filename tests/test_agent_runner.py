@@ -24,7 +24,7 @@ import ar_cli  # noqa: E402
 import ar_core  # noqa: E402
 import ar_git  # noqa: E402
 import ar_runs  # noqa: E402
-from agents_support import GITLAB_PAT, OTHER_PAT, PAT, GitHub, GitLab, Runner  # noqa: E402
+from agents_support import CLASSIC_PAT, GITLAB_PAT, OTHER_PAT, PAT, GitHub, GitLab, Runner  # noqa: E402
 
 READY = agents_support.sandbox_works()
 
@@ -336,15 +336,19 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue(g["ok"], g)
         return c["connection"], g["grant"]
 
-    def test_tokens_that_are_refused(self):
-        def give(token):
-            return self.r.call("POST", "/integrations/github/connect/start", {"mode": "pat", "token": token}, user="30")
+    def test_any_token_and_expiry_are_accepted(self):
+        def give(token, user="30"):
+            return self.r.call("POST", "/integrations/github/connect/start", {"mode": "pat", "token": token}, user=user)
 
-        self.assertIn("classic", give("ghp_0123456789abcdef")[1]["error"])
-        self.assertIn("refused this token", give("github_pat_WRONG0123456789")[1]["error"])
+        classic = give(CLASSIC_PAT, "50")
+        self.assertTrue(classic[1]["ok"], classic)
+        self.assertIn("classic", classic[1]["connection"]["scopes"])
+        self.assertIn("refused this token", give("github_pat_WRONG0123456789", "51")[1]["error"])
         keep, self.gh.expires = self.gh.expires, ""
         try:
-            self.assertIn("90 days", give(PAT)[1]["error"])
+            no_expiry = give(PAT, "52")
+            self.assertTrue(no_expiry[1]["ok"], no_expiry)
+            self.assertIn("no expiration", no_expiry[1]["connection"]["warning"])
         finally:
             self.gh.expires = keep
 
@@ -550,12 +554,16 @@ class OwnGitLabTest(unittest.TestCase):
         res = self.server(gitlab_url=self.gl.url + "/", gitlab_ca=self.gl.ca)[1]
         self.assertEqual((res["global"]["gitlab_url"], res["global"]["gitlab_ca"]), (self.gl.url, True))
 
-        # An administrator's token is refused, even at home.
+        # An administrator's token and admin scopes are accepted, even at home.
         ask = {"mode": "pat", "token": GITLAB_PAT}
         self.gl.admin = True
-        self.assertIn("administers GitLab", self.r.post("/integrations/gitlab/connect/start", ask)["error"])
+        self.gl.scopes = ["api", "read_repository", "write_repository", "sudo", "admin_mode"]
+        admin = self.r.post("/integrations/gitlab/connect/start", ask)
+        self.assertTrue(admin["ok"], admin)
+        self.assertEqual(admin["connection"]["account"], "sam")
+        self.assertIn("sudo", admin["connection"]["scopes"])
         self.gl.admin = False
-        self.assertEqual(self.r.post("/integrations/gitlab/connect/start", ask)["connection"]["account"], "sam")
+        self.gl.scopes = ["api", "write_repository"]
         self.assertEqual(self.server(gitlab_url="https://gitlab.com")[0], 409)
         self.assertTrue(self.r.post("/grants", {"agent": "claude-code", "provider": "gitlab", "repos": ["sam/app"], "mode": "write"})["ok"])
 

@@ -242,28 +242,43 @@ def _epoch(value) -> int | None:
 
 # --------------------------------------------------------------- checking a token
 def _check_github(token: str) -> dict:
-    if token.startswith(("ghp_", "gho_")):
-        raise RunnerError(400, "This is a classic token: it opens every repository of the account. Create a fine-grained "
-                               "one (Settings → Developer settings → Fine-grained tokens), for the repositories you choose.")
     me, headers = _http("github", f"{GITHUB_API}/user", token=token)
-    _http("github", f"{GITHUB_API}/user/repos?per_page=1", token=token)
+    # A token may be scoped to the user only: /user is enough to prove it.
+    try:
+        _http("github", f"{GITHUB_API}/user/repos?per_page=1", token=token)
+    except RunnerError as exc:
+        if exc.extra.get("kind") == "auth":
+            raise
     expires = _epoch(headers.get("github-authentication-token-expiration"))
+    raw_scopes = headers.get("x-oauth-scopes", "")
+    scopes = [x.strip() for x in raw_scopes.split(",") if x.strip()]
+    if not scopes:
+        if token.startswith("github_pat_"):
+            scopes = ["fine-grained"]
+        elif token.startswith("ghu_"):
+            scopes = ["oauth"]
+        else:
+            scopes = ["classic"]
     login = str(me.get("login") or "")
-    return {"account": login, "expires_at": expires, "scopes": ["fine-grained"], "name": str(me.get("name") or login),
+    return {"account": login, "expires_at": expires, "scopes": scopes, "name": str(me.get("name") or login),
             "email": f"{me.get('id')}+{login}@users.noreply.github.com"}
 
 
 def _check_gitlab(token: str) -> dict:
     api = f"{gitlab_url()}/api/v4"
     me, _ = _http("gitlab", f"{api}/user", token=token)
-    info, _ = _http("gitlab", f"{api}/personal_access_tokens/self", token=token)
-    _http("gitlab", f"{api}/projects?membership=true&per_page=1", token=token)
+    try:
+        info, _ = _http("gitlab", f"{api}/personal_access_tokens/self", token=token)
+    except RunnerError as exc:
+        if exc.extra.get("kind") == "auth":
+            raise
+        info = {}
+    try:
+        _http("gitlab", f"{api}/projects?membership=true&per_page=1", token=token)
+    except RunnerError as exc:
+        if exc.extra.get("kind") == "auth":
+            raise
     scopes = [str(s) for s in info.get("scopes") or []]
-    if {"sudo", "admin_mode"} & set(scopes):
-        raise RunnerError(400, "This token has administration rights (sudo or admin_mode): create one without them.")
-    if me.get("is_admin"):
-        raise RunnerError(400, "This account administers GitLab: an agent must not have it. Create an ordinary account "
-                               "for the agents (Developer on the projects you choose) and use its token.")
     return {"account": str(me.get("username") or ""), "expires_at": _epoch(info.get("expires_at")), "scopes": scopes,
             "name": str(me.get("name") or me.get("username") or ""),
             "email": str(me.get("commit_email") or me.get("email") or me.get("public_email") or "")}
@@ -287,28 +302,33 @@ def _jwt(app_id: str, key_pem: str) -> str:
 
 
 def _app_token(secret: dict, repos: list[str] | None = None, write: bool = False) -> str:
-    """A one-hour token of a GitHub App, for these repositories only."""
+    """A one-hour token of a GitHub App, for these repositories only.
+
+    A write grant asks for no permission subset: the token gets every
+    permission the App was installed with (administration included). A read
+    grant keeps the standard read-only subset.
+    """
     body: dict = {}
     if repos is not None:
         body["repositories"] = [r.split("/", 1)[1] for r in repos]
-        level = "write" if write else "read"
-        body["permissions"] = {"contents": level, "pull_requests": level, "issues": level, "metadata": "read"}
+        if not write:
+            body["permissions"] = {"contents": "read", "pull_requests": "read", "issues": "read", "metadata": "read"}
     res, _ = _http("github", f"{GITHUB_API}/app/installations/{secret['installation_id']}/access_tokens",
                    token=_jwt(secret["app_id"], secret["private_key"]), method="POST", body=body)
     return str(res["token"])
 
 
 # ------------------------------------------------------------- connections
-def _limit(provider: str, expires: int | None) -> str:
-    """Refuse a GitHub token that lives too long; warn for GitLab, whose
-    administrator may impose other rules."""
+def _limit(provider: str, expires: int | None) -> str:  # noqa: ARG001
+    """A token is the user's choice: only an already-expired one is refused.
+    Longer or non-expiring tokens are accepted, with a warning."""
     days = None if expires is None else (expires - now()) / DAY
     if days is not None and days <= 0:
         raise RunnerError(400, "This token has already expired.")
-    if days is not None and days <= MAX_TOKEN_DAYS + 1:
+    if days is None:
+        return "This token has no expiration: it stays valid until you revoke it."
+    if days <= MAX_TOKEN_DAYS + 1:
         return ""
-    if provider == "github":
-        raise RunnerError(400, f"Give this token an expiration of {MAX_TOKEN_DAYS} days or less.")
     return f"This token lives longer than {MAX_TOKEN_DAYS} days: a shorter one is safer."
 
 
@@ -379,18 +399,14 @@ def _validate(provider: str, mode: str, payload: dict) -> tuple[dict, dict]:
         granted, _ = _http("github", f"{GITHUB_API}/app/installations/{secret['installation_id']}",
                            token=_jwt(secret["app_id"], secret["private_key"]))
         rights = granted.get("permissions") or {}
-        if "administration" in rights or "organization_administration" in rights:
-            raise RunnerError(400, "This App has administration rights: remove them on GitHub first.")
         slug = str(app.get("slug") or "app")
         return secret, {"account": f"{slug}[bot]", "expires_at": None, "scopes": [f"{k}:{v}" for k, v in sorted(rights.items())],
                         "name": f"{slug}[bot]", "email": f"{slug}[bot]@users.noreply.github.com"}
     if mode not in (("pat",) if provider == "github" else ("pat", "bot")):
         raise RunnerError(400, "Unknown way to connect.")
     token = str(payload.get("token") or "").strip()
-    if not re.fullmatch(r"[\x21-\x7e]{16,1000}", token):
+    if not re.fullmatch(r"[\x21-\x7e]{8,1000}", token):
         raise RunnerError(400, "Paste the whole token.")
-    if provider == "github" and not token.startswith(("github_pat_", "ghp_", "gho_")):
-        raise RunnerError(400, "Paste a fine-grained token (it starts with github_pat_).")
     info = _check_github(token) if provider == "github" else _check_gitlab(token)
     info["warning"] = _limit(provider, info["expires_at"])
     return {"token": token}, info

@@ -202,6 +202,7 @@ function renderCliGit() {
       ${mine.length ? `<ul class="cli-list">${mine.map((c) => `<li data-id="${c.id}">
         <div class="ltext"><strong>${esc(c.label)}${c.label !== c.account ? ` <small>${esc(c.account)}</small>` : ""}</strong>
           <span class="lmeta">${{ pat: "personal token", bot: "bot token", oauth: "signed in", github_app: "GitHub App" }[c.mode] || c.mode}${c.expires_at ? ` · until ${esc(fmtDay(c.expires_at))}` : ""}</span>
+          ${(c.scopes || []).length ? `<span class="hint">${esc(c.scopes.join(", "))}</span>` : ""}
           ${c.error || c.warning ? `<span class="hint warn">${esc(c.error || c.warning)}</span>` : ""}</div>
         <span class="badge ${c.status === "connected" ? "ok" : "warn"}">${{ connected: "Connected", expired: "Expired" }[c.status] || "Problem"}</span>
         ${c.mode === "oauth" ? "" : `<button class="icon-btn" data-cli="git-rotate" title="Replace the token" aria-label="Replace the token">${I("refresh")}</button>`}
@@ -474,9 +475,9 @@ function gitDialog(provider, replace = null) {
   const g = CLI.git[provider] || {};
   const url = provider === "github" ? "https://github.com/settings/personal-access-tokens/new" : `${g.url || "https://gitlab.com"}/-/user_settings/personal_access_tokens`;
   const how = provider === "github"
-    ? `Create a <a class="link" href="${url}" target="_blank" rel="noopener noreferrer">fine-grained token</a>: only the repositories needed, 90 days at most, with “Contents” and “Pull requests” (read, or read and write).`
-    : `Create a <a class="link" href="${esc(webLink(url))}" target="_blank" rel="noopener noreferrer">personal or project token</a> with the Developer role and 90 days at most: <code>read_api</code> and <code>read_repository</code> to read, <code>api</code> and <code>write_repository</code> to open merge requests.${/^https:\/\/gitlab\.com$/.test(g.url || "") ? "" : " Do you administer this GitLab? Create an ordinary account there for the agents, and use its token: an administrator's is refused."}`;
-  const modes = [["pat", provider === "github" ? "A fine-grained token" : "A token"]];
+    ? `Use any <a class="link" href="${url}" target="_blank" rel="noopener noreferrer">GitHub token</a> you want — fine-grained or classic — with any scopes and expiration. Mav keeps it as is; its own permissions are the real limit.`
+    : `Use any <a class="link" href="${esc(webLink(url))}" target="_blank" rel="noopener noreferrer">personal, project or bot token</a>, with the scopes you choose (admin included). The token's own permissions are the real limit.`;
+  const modes = [["pat", provider === "github" ? "A GitHub token" : "A token"]];
   if (provider === "github") {
     if (g.oauth) modes.push(["oauth", "Sign in on GitHub"]);
     modes.push(["github_app", "A GitHub App (tokens of one hour)"]);
@@ -655,7 +656,7 @@ function grantDialog(g = null) {
     body: `<div class="field-grid">
         <div class="field"><label for="grAgent">Agent</label><select id="grAgent">${cliOptions(CLI.info.providers.map((p) => [p.agent, p.name]), g ? g.agent : "")}</select></div>
         <div class="field"><label for="grConn">With</label><select id="grConn">${connectionOptions(first)}</select></div>
-        <div class="field"><label for="grMode">It may</label><select id="grMode">${cliOptions([["read", "Read: propose changes here"], ["write", "Read and write: push a branch, open a request"]], g ? g.mode : "read")}</select></div>
+        <div class="field"><label for="grMode">It may</label><select id="grMode">${cliOptions([["read", "Read: no write token"], ["write", "Full token: write and whatever the token allows"]], g ? g.mode : "read")}</select></div>
         <div class="field"><label for="grDays">For (days)</label><input id="grDays" type="number" min="1" max="90" value="90" /></div>
       </div>
       <div class="field"><span class="field-label">Repositories</span><div id="grRepos"></div></div>

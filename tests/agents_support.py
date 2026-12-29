@@ -24,6 +24,7 @@ TOKEN = "runner-token-for-tests"
 PAT = "github_pat_TESTTOKEN0123456789abcdef"
 GITLAB_PAT = "glpat-SamsOwnToken0123456789"
 OTHER_PAT = "github_pat_OTHERTOKEN0123456789abc"
+CLASSIC_PAT = "ghp_CLASSICTOKEN0123456789abcdef"
 
 # Both CLIs in one: the prompt says what to do, so that a test reads alone.
 FAKE_CLI = r'''#!/usr/bin/python3
@@ -125,7 +126,7 @@ class GitHub:
 
     def __init__(self, folder: Path):
         self.folder = folder
-        self.tokens = {PAT: ("sam", ["sam/app"], True), OTHER_PAT: ("lee", ["lee/secret"], True)}
+        self.tokens = {PAT: ("sam", ["sam/app"], True), OTHER_PAT: ("lee", ["lee/secret"], True), CLASSIC_PAT: ("sam", ["sam/app"], True)}
         self.expires = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(time.time() + 30 * 86400))
         self.device_ok = False
         self.client = ""  # the client ID of the GitHub App
@@ -254,6 +255,7 @@ class GitLab(GitHub):
         super().__init__(folder)
         self.tokens = {GITLAB_PAT: ("sam", ["sam/app"], True)}
         self.admin = False
+        self.scopes = ["api", "write_repository"]
 
     def _tls(self) -> str:
         at = self.folder / "tls"
@@ -276,7 +278,7 @@ class GitLab(GitHub):
         if path == "/user":
             return 200, {"username": login, "name": login.title(), "commit_email": f"{login}@home.example", **({"is_admin": True} if self.admin else {})}
         if path == "/personal_access_tokens/self":
-            return 200, {"scopes": ["api", "write_repository"], "expires_at": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 30 * 86400))}
+            return 200, {"scopes": self.scopes, "expires_at": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 30 * 86400))}
         if path == "/projects":
             return 200, [{"path_with_namespace": r, "default_branch": "main"} for r in repos]
         if urllib.parse.unquote(path.removeprefix("/projects/")) in repos:
