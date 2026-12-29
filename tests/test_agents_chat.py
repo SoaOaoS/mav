@@ -258,5 +258,43 @@ class WithoutRunnerTest(unittest.TestCase):
             self.assertEqual(Client(stack).get("/api/agents/cli")[1]["reason"], "offline")
 
 
+class SyncAgentsBaseTest(unittest.TestCase):
+    """Mav's rules reach the runner as owner data: the runner refuses them
+    from anyone else, so the startup sync was silently doing nothing."""
+
+    def _sync(self, text):
+        from unittest import mock
+        import mav_agents
+
+        calls = {}
+
+        class FakeCli:
+            @staticmethod
+            def configured():
+                return True
+
+            @staticmethod
+            def call(method, path, user, body=None, **kw):
+                calls.update(method=method, path=path, user=user, body=body, kw=kw)
+                return {}
+
+        with mock.patch.object(mav_agents, "occli", FakeCli), \
+             mock.patch.object(mav_agents.mav_engine, "read_agents", return_value={"text": text}):
+            return mav_agents.sync_agents_base(0), calls
+
+    def test_the_base_is_pushed_as_owner(self):
+        ok, calls = self._sync("# Mav\n")
+        self.assertTrue(ok)
+        self.assertEqual(calls["method"], "PUT")
+        self.assertEqual(calls["path"], "/agents-md/base")
+        self.assertEqual(calls["body"], {"text": "# Mav\n"})
+        self.assertTrue(calls["kw"].get("owner"))
+
+    def test_nothing_is_pushed_without_rules(self):
+        ok, calls = self._sync("")
+        self.assertFalse(ok)
+        self.assertEqual(calls, {})
+
+
 if __name__ == "__main__":
     unittest.main()

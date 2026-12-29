@@ -622,17 +622,26 @@
               </div>
             </header>
 
-            <div class="tabs" role="tablist">
-              <button class="tab is-active owner-only" data-stab="model">Model</button>
-              <button class="tab owner-only" data-stab="instructions">
-                Custom instructions
-              </button>
-              <button class="tab owner-only" data-stab="helpers">Helpers</button>
-              <button class="tab owner-only" data-stab="connections">Connections</button>
-              <button class="tab" data-stab="cli">Agents</button>
-              <button class="tab owner-only" data-stab="usage">Usage</button>
-              <button class="tab" data-stab="general">General</button>
-            </div>
+            <div class="settings-layout">
+            <nav class="settings-side" aria-label="Settings sections">
+              <div class="side-group">
+                <div class="side-title">Assistant</div>
+                <button class="side-tab is-active owner-only" data-stab="model">Model</button>
+                <button class="side-tab owner-only" data-stab="instructions">Custom instructions</button>
+                <button class="side-tab owner-only" data-stab="helpers">Helpers</button>
+              </div>
+              <div class="side-group">
+                <div class="side-title">Tools</div>
+                <button class="side-tab owner-only" data-stab="connections">Connections</button>
+                <button class="side-tab" data-stab="cli">Agents</button>
+              </div>
+              <div class="side-group">
+                <div class="side-title">System</div>
+                <button class="side-tab owner-only" data-stab="usage">Usage</button>
+                <button class="side-tab" data-stab="general">General</button>
+              </div>
+            </nav>
+            <div class="settings-panels">
 
             <!-- Model -->
             <div class="spanel is-active" id="spanel-model">
@@ -909,7 +918,7 @@
                 <div class="cli-grid" id="cliProviders"></div>
 
                 <div class="panel-bar">
-                  <h3 class="sub">Your Git accounts</h3>
+                  <h3 class="sub">Your Git accounts — used by Mav and the agents</h3>
                   <button class="btn btn-ghost btn-sm" id="cliGitServer" hidden>Git servers</button>
                 </div>
                 <div class="cli-grid" id="cliGit"></div>
@@ -1253,6 +1262,8 @@
                   </button>
                 </div>
               </details>
+            </div>
+            </div>
             </div>
           </div>
         </section>

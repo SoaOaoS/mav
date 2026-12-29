@@ -178,7 +178,9 @@ def sync_agents_base(user: int | None = None) -> bool:
         text = mav_engine.read_agents().get("text", "")
         if not text:
             return False
-        occli.call("PUT", "/agents-md/base", mav_core.uid() if user is None else user, {"text": text}, timeout=10)
+        # Mav's own rules are owner data: the runner only lets the owner write them.
+        occli.call("PUT", "/agents-md/base", mav_core.uid() if user is None else user, {"text": text},
+                   timeout=10, owner=True)
         return True
     except Exception:  # noqa: BLE001 — a sync can be retried next time
         return False
