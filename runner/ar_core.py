@@ -168,6 +168,17 @@ CREATE TABLE IF NOT EXISTS agent_runs (
   result TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS agent_runs_user ON agent_runs (user_id, started_at DESC);
+CREATE TABLE IF NOT EXISTS agent_usage (
+  user_id TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  day TEXT NOT NULL,
+  runs INTEGER NOT NULL DEFAULT 0,
+  input INTEGER NOT NULL DEFAULT 0,
+  output INTEGER NOT NULL DEFAULT 0,
+  cache_read INTEGER NOT NULL DEFAULT 0,
+  cache_write INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, provider, day)
+);
 CREATE TABLE IF NOT EXISTS git_connections (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,

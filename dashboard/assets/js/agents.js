@@ -16,7 +16,7 @@ const cliApi = {
   post: (path, body) => api.post(`agents/cli${path}`, body, { timeout: 700000 }),
 };
 
-const CLI = { info: null, git: { connections: [], github: {}, gitlab: {} }, grants: [], spaces: [], runs: [], md: null, run: null, poll: 0, open: new Set() };
+const CLI = { info: null, git: { connections: [], github: {}, gitlab: {} }, grants: [], spaces: [], runs: [], md: null, limits: null, run: null, poll: 0, open: new Set() };
 const CLI_STATUS = {
   not_installed: ["Not installed", ""],
   disconnected: ["Not connected", ""],
@@ -57,7 +57,7 @@ const fmtDay = (ts) => new Date(ts * 1000).toLocaleDateString([], { day: "numeri
 async function loadCli() {
   if (!LIVE) {
     CLI.info = CLI_DEMO.info;
-    Object.assign(CLI, { git: CLI_DEMO.git, grants: CLI_DEMO.grants, spaces: CLI_DEMO.spaces, runs: CLI_DEMO.runs, md: CLI_DEMO.md });
+    Object.assign(CLI, { git: CLI_DEMO.git, grants: CLI_DEMO.grants, spaces: CLI_DEMO.spaces, runs: CLI_DEMO.runs, md: CLI_DEMO.md, limits: CLI_DEMO.limits });
     return renderCli();
   }
   const fresh = newest("cli");
@@ -71,8 +71,8 @@ async function loadCli() {
   CLI.info = info;
   if (!info.available) return renderCli();
   renderCli();
-  const [git, grants, spaces, runs, md] = await Promise.all(
-    ["/integrations", "/grants", "/workspaces", "/runs?limit=15", "/agents-md"].map((p) => cliApi.get(p).catch(() => null)),
+  const [git, grants, spaces, runs, md, limits] = await Promise.all(
+    ["/integrations", "/grants", "/workspaces", "/runs?limit=15", "/agents-md", "/usage"].map((p) => cliApi.get(p).catch(() => null)),
   );
   if (!fresh()) return;
   if (git) CLI.git = git;
@@ -80,6 +80,7 @@ async function loadCli() {
   if (spaces) CLI.spaces = spaces.workspaces || [];
   if (runs) CLI.runs = runs.runs || [];
   if (md) CLI.md = md;
+  if (limits) CLI.limits = limits;
   renderCli();
   // Come back to a task still at work (the page was reloaded).
   const busy = CLI.runs.find((r) => r.status === "running" && r.source === "app");
@@ -124,6 +125,7 @@ function renderCli() {
   $("#cliSandbox").hidden = box.ok !== false;
   $("#cliSandbox").textContent = box.ok === false ? `The agents cannot run on this server yet: ${box.error}` : "";
   renderCliProviders();
+  renderCliLimits();
   renderCliGit();
   renderCliGrants();
   renderCliSpaces();
@@ -187,6 +189,74 @@ function cliCard(p) {
 function renderCliProviders() {
   $("#cliProviders").innerHTML = (CLI.info.providers || []).map(cliCard).join("");
   watchCli();
+}
+
+/* ---------- Limits: what is left of each subscription ---------- */
+function fmtWhen(ts) {
+  const d = new Date(ts * 1000);
+  const diff = (d - new Date()) / 1000;
+  if (diff <= 0) return "now";
+  if (diff < 6 * 3600) {
+    const mins = Math.max(1, Math.round(diff / 60));
+    const h = Math.floor(mins / 60);
+    return h ? `in ${h} h ${String(mins % 60).padStart(2, "0")}` : `in ${mins} min`;
+  }
+  if (diff < 24 * 3600) return `at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  return `on ${d.toLocaleDateString([], { day: "numeric", month: "short" })}`;
+}
+function cliLimitCard(id, p) {
+  if (!p || p.connected === false) return "";
+  const name = id === "claude" ? "Claude Code" : "Codex";
+  const plan = p.plan ? ` · ${p.plan.charAt(0).toUpperCase()}${p.plan.slice(1)}` : "";
+  let inner = "";
+  if (p.status === "error") {
+    inner = `<p class="hint warn">${esc(p.error || "Could not read the limits.")}</p>`;
+  } else {
+    const rows = (p.windows || [])
+      .map((w) => {
+        const pct = Math.max(0, Math.min(100, w.pct || 0));
+        const cls = pct >= 100 ? "is-over" : pct >= 80 ? "is-high" : "";
+        return `<div class="limit-row">
+          <span class="limit-label">${esc(w.label)}</span>
+          <div class="usage-meter ${cls}"><i style="width:${pct}%"></i></div>
+          <span class="limit-pct">${Math.round(w.pct || 0)}%</span>
+          <span class="limit-when">${w.resets_at ? `resets ${esc(fmtWhen(w.resets_at))}` : ""}</span>
+        </div>`;
+      })
+      .join("");
+    inner = `<div class="limit-rows">${rows || `<p class="hint">No window reported.</p>`}</div>`;
+  }
+  const t = ((CLI.limits && CLI.limits.totals && CLI.limits.totals[id]) || { today: 0, week: 0 });
+  const days = (CLI.limits && CLI.limits.days) || [];
+  const vals = days.map((d) => d[id] || 0);
+  const max = Math.max(...vals, 0);
+  const bars = vals
+    .map((v, i) => {
+      const h = max ? Math.max(2, Math.round((90 * v) / max)) : 2;
+      return `<i class="${v ? "" : "is-zero"}" style="height:${h}px" title="${esc(days[i].day)} · ${compact(v)} tokens"></i>`;
+    })
+    .join("");
+  return `<div class="card limit-card" data-limit="${id}">
+    <div class="cli-head">
+      ${agentAvatar(id === "claude" ? "claude-code" : "codex")}
+      <div class="ltext"><strong>${esc(name)}${esc(plan)}</strong>
+        <span class="lmeta">${p.checked_at ? `checked ${esc(fmtRel(p.checked_at))}` : ""}</span></div>
+    </div>
+    ${inner}
+    <div class="limit-tokens"><span>Today <strong>${compact(t.today || 0)}</strong></span><span>7 days <strong>${compact(t.week || 0)}</strong></span></div>
+    <div class="usage-bars limit-bars" aria-label="Tokens per day, last 7 days">${bars}</div>
+  </div>`;
+}
+function renderCliLimits() {
+  const el = $("#cliLimits");
+  if (!el) return;
+  if (!CLI.limits) {
+    el.innerHTML = "";
+    return;
+  }
+  const prov = CLI.limits.providers || {};
+  const cards = ["claude", "codex"].map((id) => cliLimitCard(id, prov[id])).filter(Boolean).join("");
+  el.innerHTML = cards || `<p class="hint">Connect Claude Code or Codex to see what is left of their limits.</p>`;
 }
 
 function renderCliGit() {
@@ -876,6 +946,7 @@ function followCliRun(id, provider) {
       renderCliRuns();
       renderCliSpaces();
       refreshCliProviders(); // an expired sign-in shows on its card
+      cliApi.get("/usage").then((u) => { CLI.limits = u; renderCliLimits(); }).catch(() => {});
     } catch (_) {}
   });
 }
@@ -900,6 +971,15 @@ $("#cliRunForm").addEventListener("submit", async (e) => {
 });
 $("#cliConsoleStop").addEventListener("click", () => {
   if (CLI.run) cliApi.post(`/runs/${CLI.run.runId}/cancel`, {}).catch(cliError);
+});
+$("#cliLimitsRefresh").addEventListener("click", async () => {
+  if (!needLive()) return;
+  try {
+    CLI.limits = await cliApi.get("/usage?refresh=1");
+    renderCliLimits();
+  } catch (ex) {
+    cliError(ex);
+  }
 });
 
 /* ---------- Events of the whole screen ---------- */
@@ -1009,7 +1089,7 @@ const CLI_DEMO = (() => {
       providers: [
         { id: "claude", agent: "claude-code", name: "Claude Code", version: "2.1.358", tested_version: "2.1.358", status: "connected", account: "sam@example.com", last_check_at: t - 240, settings,
           models: [{ id: "default", label: "Claude Code's default" }, { id: "opus", label: "Claude Opus" }, { id: "sonnet", label: "Claude Sonnet" }] },
-        { id: "codex", agent: "codex", name: "Codex CLI", version: "0.180.0", tested_version: "0.180.0", status: "disconnected", account: "", settings: { ...settings, workspace: "" },
+        { id: "codex", agent: "codex", name: "Codex CLI", version: "0.180.0", tested_version: "0.180.0", status: "connected", account: "sam@example.com", last_check_at: t - 240, settings: { ...settings, workspace: "" },
           models: [{ id: "default", label: "Codex's default" }] },
       ],
     },
@@ -1024,5 +1104,17 @@ const CLI_DEMO = (() => {
       { id: "2", provider: "claude", model: "sonnet", source: "routine", status: "done", workspace: "github:sam/recipes", prompt_summary: "Which pull requests wait for me?", started_at: t - 50000, duration_s: 38 },
     ],
     md: { text: "# Common instructions\n\n- Answer in the language of the request.\n- Make the smallest change that does the job.\n- Run the tests after a change, and say what was not checked.\n", updated_at: t - 86400, versions: [] },
+    limits: {
+      providers: {
+        claude: { connected: true, status: "ok", plan: "pro", checked_at: t - 60, error: "",
+          windows: [{ key: "five_hour", label: "5 hours", pct: 38, resets_at: t + 9000 },
+            { key: "seven_day", label: "Week", pct: 62, resets_at: t + 3 * 86400 }] },
+        codex: { connected: true, status: "ok", plan: "plus", checked_at: t - 60, error: "",
+          windows: [{ key: "primary_window", label: "5 hours", pct: 12, resets_at: t + 7200 },
+            { key: "secondary_window", label: "Week", pct: 4, resets_at: t + 5 * 86400 }] },
+      },
+      days: Array.from({ length: 7 }, (_, i) => ({ day: `day ${i + 1}`, claude: 200000 + i * 30000, codex: 90000 + i * 10000 })),
+      totals: { claude: { today: 380000, week: 1900000 }, codex: { today: 150000, week: 800000 } },
+    },
   };
 })();

@@ -230,6 +230,14 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual(res["last"]["session"], "11111111-2222-3333-4444-555555555555")
         self.assertEqual(self.r.get("/runs?limit=1")["runs"][0]["status"], "done")
 
+    def test_what_a_run_spent_is_counted(self):
+        res = self.r.run("SAY: count me", "claude")
+        self.assertEqual(res["kind"], "done", res["last"])
+        u = self.r.get("/usage", user="7")
+        self.assertGreaterEqual(u["totals"]["claude"]["today"], 3)
+        self.assertEqual(len(u["days"]), 7)
+        self.assertEqual(u["days"][-1]["day"], time.strftime("%Y-%m-%d"))
+
     def test_the_test_button(self):
         res = self.r.post("/providers/claude/test")
         self.assertTrue(res["ok"], res)

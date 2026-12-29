@@ -54,12 +54,13 @@ ROUTES = [
     ("GET", r"/secrets/status", "/secrets/status"),
     ("GET", r"/workspaces", "/workspaces"),
     ("POST", r"/workspaces", "/workspaces"),
+    ("GET", r"/usage", "/usage"),
     ("GET", r"/runs", "/runs"),
     ("POST", r"/runs/start", "/runs/start"),
     ("GET", rf"/runs/{_RUN}", r"/runs/\1"),
     ("POST", rf"/runs/{_RUN}/cancel", r"/runs/\1/cancel"),
 ]
-SLOW = ("/connect/", "/test", "/workspaces", "/integrations", "/grants", "/disconnect")
+SLOW = ("/connect/", "/test", "/workspaces", "/integrations", "/grants", "/disconnect", "/usage")
 
 
 def _me() -> dict:

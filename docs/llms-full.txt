@@ -1114,6 +1114,12 @@ Chaque personne connecte **son** compte. C'est le programme officiel qui se conn
 
 Si l'agent ne peut pas répondre (limite atteinte, modèle refusé, session expirée), Mav le dit et propose de réessayer, de changer de modèle ou de poser la question à Mav.
 
+## Vos limites
+
+**Réglages → Agents → Limits** montre ce qu'il reste de chaque abonnement : la fenêtre de 5 heures et celle de la semaine, en pourcentage consommé, avec l'heure de remise à zéro, telles que le fournisseur les rapporte. Le serveur les demande avec le jeton de la connexion, et les garde deux minutes ; **Refresh** les relit tout de suite.
+
+Sous chaque agent, les jetons que ses tâches lancées depuis Mav ont consommés aujourd'hui et sur les 7 derniers jours, avec une barre par jour. Ce ne sont que les tâches passées par Mav : l'usage de Claude Code ou de Codex ailleurs n'est pas compté là.
+
 ## GitHub et GitLab
 
 **Réglages → Agents → Your Git accounts.** Trois façons pour GitHub : un jeton *fine-grained* (conseillé), la connexion par code avec une GitHub App, ou les jetons d'une heure d'une GitHub App installée. Pour GitLab, un jeton personnel, de projet ou de compte *bot*, sur gitlab.com ou sur [votre propre instance](#gitlab-auto-heberge).
@@ -1452,6 +1458,10 @@ Lance une tâche : `{"provider", "prompt", "model", "workspace"}`, où `workspac
 
 :::endpoint GET /api/agents/cli/runs/{id}/stream?from={n} member
 Le déroulé d'une tâche, en *Server-Sent Events* : `status`, `notice`, `delta`, `tool`, `model`, `workspace`, puis `done` ou `error`. `POST …/runs/{id}/cancel` l'arrête, `GET …/runs` donne les dernières.
+:::
+
+:::endpoint GET /api/agents/cli/usage member
+Les limites des abonnements et les jetons dépensés : `{"providers": {"claude": {"connected", "status", "plan", "windows": [{"key", "label", "pct", "resets_at"}], "error"}, "codex": …}, "days": [{"day", "claude", "codex", "claude_runs", "codex_runs"}], "totals": {"claude": {"today", "week"}, …}}`. `?refresh=1` relit les limites chez le fournisseur ; sinon elles sont gardées deux minutes.
 :::
 
 :::endpoint POST /api/agents/cli/integrations/{git}/connect/start member

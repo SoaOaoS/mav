@@ -22,6 +22,7 @@ import ar_cli
 import ar_core
 import ar_git
 import ar_sandbox
+import ar_usage
 from ar_core import PROVIDERS, RunnerError, now
 
 MAX_RUNS = int(os.environ.get("MAV_AGENT_MAX_RUNS", "4"))
@@ -233,6 +234,7 @@ class Run:
         self.text = ""
         self.tools = 0
         self.exit_code: int | None = None
+        self.usage: dict = {}  # tokens this run spent, as the CLI reported them
         self.started = time.time()
         self.stop_reason = ""
         self.proc: subprocess.Popen | None = None
@@ -411,6 +413,9 @@ class Run:
                 if isinstance(event, dict):
                     self._take(parser.feed(event))
             self.exit_code = proc.wait()
+            for key, value in (parser.usage or {}).items():
+                if isinstance(value, (int, float)):
+                    self.usage[key] = self.usage.get(key, 0) + value
             self.say(self.redactor.flush())
             err.seek(0)
             errors = err.read(20000).decode("utf-8", "replace")
@@ -476,6 +481,8 @@ class Run:
         if error:
             error = self.redactor.clean(error)
         result = {"text": self.text[-100_000:], "work": self.opts.get("work") or {}, "tools": self.tools}
+        with contextlib.suppress(Exception):  # the counters must never fail a run
+            ar_usage.record(self.user, self.provider, self.usage)
         ar_core.execute(
             "UPDATE agent_runs SET status=?, model=?, branch=?, session=?, finished_at=?, exit_code=?, error=?, error_kind=?, "
             "result=? WHERE id=?",

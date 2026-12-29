@@ -32,6 +32,7 @@ import ar_core
 import ar_git
 import ar_runs
 import ar_sandbox
+import ar_usage
 from ar_core import RunnerError
 
 # Taken out of the environment at once: nothing started from here inherits it.
@@ -134,6 +135,10 @@ def post_grant(c: Call) -> dict:
     return ar_git.grant(c.user, c.body)
 
 
+def usage(c: Call) -> dict:
+    return ar_usage.view(c.user, c.query.get("refresh") == "1")
+
+
 def health(c: Call) -> dict:  # noqa: ARG001
     return {"ok": True, "sandbox": ar_sandbox.problem() or "ok", "stats": ar_runs.stats(),
             "versions": {p: a.installed() for p, a in ar_cli.ADAPTERS.items()}}
@@ -143,6 +148,7 @@ CLI, GIT, RID = r"(claude|codex)", r"(github|gitlab)", r"([0-9a-f]{32})"
 ROUTES = [
     ("GET", r"/health", health),
     ("GET", r"/providers", providers),
+    ("GET", r"/usage", usage),
     ("POST", rf"/providers/{CLI}/test", lambda c, p: ar_runs.test(c.user, p)),
     ("POST", rf"/providers/{CLI}/install", install),
     ("POST", rf"/auth/{CLI}/start", lambda c, p: ar_cli.connect_start(c.user, p)),

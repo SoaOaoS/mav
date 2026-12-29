@@ -6121,6 +6121,61 @@ body.is-voice {
 }
 
 
+/* Limits: what is left of each subscription (agents.js) */
+.limit-card {
+  min-width: 0;
+  padding: var(--s4);
+}
+.limit-rows {
+  display: grid;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+}
+.limit-row {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) 1fr auto;
+  grid-template-areas: "label meter pct" "when when when";
+  align-items: center;
+  column-gap: var(--s3);
+  row-gap: 2px;
+}
+.limit-label {
+  grid-area: label;
+  font-size: 13px;
+  font-weight: 600;
+}
+.limit-row .usage-meter {
+  grid-area: meter;
+  margin: 0;
+}
+.limit-pct {
+  grid-area: pct;
+  min-width: 3.2em;
+  text-align: right;
+  font: 600 13px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.limit-when {
+  grid-area: when;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.limit-tokens {
+  display: flex;
+  gap: var(--s4);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.limit-tokens strong {
+  color: var(--ink);
+  font-family: var(--mono);
+}
+.limit-bars {
+  height: 56px;
+  margin: var(--s2) 0 0;
+}
+
+
 /* Who to talk to, chosen when a new chat starts */
 .welcome-agents { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
 .welcome-agents-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-right: 2px; }

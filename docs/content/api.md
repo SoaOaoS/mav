@@ -135,6 +135,10 @@ Lance une tâche : `{"provider", "prompt", "model", "workspace"}`, où `workspac
 Le déroulé d'une tâche, en *Server-Sent Events* : `status`, `notice`, `delta`, `tool`, `model`, `workspace`, puis `done` ou `error`. `POST …/runs/{id}/cancel` l'arrête, `GET …/runs` donne les dernières.
 :::
 
+:::endpoint GET /api/agents/cli/usage member
+Les limites des abonnements et les jetons dépensés : `{"providers": {"claude": {"connected", "status", "plan", "windows": [{"key", "label", "pct", "resets_at"}], "error"}, "codex": …}, "days": [{"day", "claude", "codex", "claude_runs", "codex_runs"}], "totals": {"claude": {"today", "week"}, …}}`. `?refresh=1` relit les limites chez le fournisseur ; sinon elles sont gardées deux minutes.
+:::
+
 :::endpoint POST /api/agents/cli/integrations/{git}/connect/start member
 Connecte un compte : `{"mode": "pat", "token", "label"}`. Autres modes : `oauth` (code à taper, suivi de `connect/complete`), `github_app`, `bot`. Aussi `rotate` et `disconnect` (`{"id"}`), et `GET …/{git}/repos?connection=`.
 :::
