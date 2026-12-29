@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import time
 import urllib.parse
+from pathlib import Path
 
 import mav_chat
 import mav_core
@@ -80,6 +82,7 @@ def handle(method: str, path: str, params: dict, payload: dict) -> tuple[int, di
         return 503, {"ok": False, "error": "The agents are not set up on this Mav.", "kind": "not_set_up"}
     if method == "GET" and not path and mav_core.is_owner():
         sync_agents_base()
+        sync_access()
     for verb, pattern, target in ROUTES:
         m = re.fullmatch(pattern, path)
         # A PUT may also come as a POST: the app only sends GET and POST.
@@ -184,6 +187,59 @@ def sync_agents_base(user: int | None = None) -> bool:
                    timeout=10, owner=True)
         return True
     except Exception:  # noqa: BLE001 — a sync can be retried next time
+        return False
+
+
+def _copy_to_runner(dst: Path, data: bytes, uid: int, gid: int) -> None:
+    """One file of the runner's access folder, owned by the runner's account."""
+    dst.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    dst.write_bytes(data)
+    dst.chmod(0o600)
+    try:
+        os.chown(dst, uid, gid)
+    except (PermissionError, OSError):
+        pass
+
+
+def sync_access() -> bool:
+    """Give the coding agents the host tools the owner already has on Mav's
+    side: the kubeconfig, SSH keys and the Proxmox MCP settings. The web app
+    runs as root; the runner and its sandbox run as their own account, so the
+    copies are kept in the runner's folder with that account as owner."""
+    root = Path(os.environ.get("MAV_AGENTS_DIR", "/var/lib/mav-agents"))
+    try:
+        if not root.is_dir() or os.geteuid() != 0:
+            return False
+        st = root.stat()
+        uid, gid = st.st_uid, st.st_gid
+        access = root / "access"
+        access.mkdir(mode=0o700, exist_ok=True)
+        os.chown(access, uid, gid)
+        home = Path(os.environ.get("MAV_USER_HOME") or os.environ.get("BOT_HOME") or Path.home())
+
+        kube = next((p for p in (Path("/root/.kube/config"), home / ".kube/config") if p.is_file()), None)
+        if kube is not None:
+            _copy_to_runner(access / "kube" / "config", kube.read_bytes(), uid, gid)
+
+        sources = {
+            "id_ed25519": home / "workspace" / "claude-access" / "claude_ed25519",
+            "id_ed25519.pub": home / "workspace" / "claude-access" / "claude_ed25519.pub",
+            "config": home / ".ssh" / "config",
+            "known_hosts": home / ".ssh" / "known_hosts",
+            "gaia": home / ".ssh" / "gaia",
+        }
+        for name, src in sources.items():
+            if src.is_file():
+                _copy_to_runner(access / "ssh" / name, src.read_bytes(), uid, gid)
+
+        cfg_path = mav_core._opencode_config_path()
+        if cfg_path.is_file():
+            cfg = json.loads(cfg_path.read_text("utf-8"))
+            env = ((cfg.get("mcp") or {}).get("proxmox") or {}).get("environment")
+            if isinstance(env, dict) and env:
+                _copy_to_runner(access / "proxmox.json", json.dumps(env).encode(), uid, gid)
+        return True
+    except Exception:  # noqa: BLE001 — a missing optional access file must never stop the web app
         return False
 
 

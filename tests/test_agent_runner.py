@@ -24,9 +24,59 @@ import ar_cli  # noqa: E402
 import ar_core  # noqa: E402
 import ar_git  # noqa: E402
 import ar_runs  # noqa: E402
+import ar_sandbox  # noqa: E402
 from agents_support import CLASSIC_PAT, GITLAB_PAT, OTHER_PAT, PAT, GitHub, GitLab, Runner  # noqa: E402
 
 READY = agents_support.sandbox_works()
+
+
+class HostToolsTest(unittest.TestCase):
+    """The owner's tools reach an agent without the CLI asking questions."""
+
+    BASE = {"model": "", "fallback_model": "", "effort": "", "resume": "", "cwd": "/w", "git": False}
+
+    def test_claude_asks_no_question_outside_read_only(self):
+        for mode in ("workspace_write", "full_auto"):
+            argv = ar_cli.Claude().argv({**self.BASE, "sandbox_mode": mode})
+            self.assertIn("--dangerously-skip-permissions", argv)
+            self.assertNotIn("--allowedTools", argv)
+        ro = ar_cli.Claude().argv({**self.BASE, "sandbox_mode": "read_only"})
+        self.assertIn("--permission-mode", ro)
+
+    def test_codex_uses_only_the_outer_box(self):
+        argv = ar_cli.Codex().argv({**self.BASE, "sandbox_mode": "workspace_write"})
+        self.assertIn('sandbox_mode="danger-full-access"', argv)
+        ro = ar_cli.Codex().argv({**self.BASE, "sandbox_mode": "read_only"})
+        self.assertIn('sandbox_mode="read-only"', ro)
+
+    def test_the_host_tools_are_copied_into_the_agents_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "access"
+            (src / "ssh").mkdir(parents=True)
+            (src / "ssh" / "id_ed25519").write_text("key")
+            (src / "kube").mkdir()
+            (src / "kube" / "config").write_text("cfg")
+            (src / "proxmox.json").write_text('{"PROXMOX_HOST": "pve"}')
+            home = root / "home"
+            home.mkdir()
+            folder = root / "run"
+            folder.mkdir()
+            with mock.patch.object(ar_sandbox, "ACCESS", src):
+                env = ar_runs._copy_access(home)
+                mcp = ar_runs._write_mcp(folder, home, "claude")
+            self.assertEqual(env["KUBECONFIG"], f"{ar_sandbox.HOME}/.kube/config")
+            self.assertEqual((home / ".ssh" / "id_ed25519").read_text(), "key")
+            self.assertEqual((home / ".kube" / "config").read_text(), "cfg")
+            self.assertEqual(mcp, f"{ar_sandbox.RUN}/mcp.json")
+            data = json.loads((folder / "mcp.json").read_text())
+            self.assertEqual(data["mcpServers"]["proxmox"]["env"]["PROXMOX_HOST"], "pve")
+            self.assertIn("ssh", data["mcpServers"])
+            with mock.patch.object(ar_sandbox, "ACCESS", src):
+                ar_runs._write_mcp(folder, home, "codex")
+            cfg = (home / ".codex" / "config.toml").read_text()
+            self.assertIn("[mcp_servers.proxmox]", cfg)
+            self.assertIn("PROXMOX_HOST = \"pve\"", cfg)
 
 
 class PartsTest(unittest.TestCase):

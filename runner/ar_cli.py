@@ -323,14 +323,14 @@ class Claude(Adapter):
         if opts.get("resume"):
             out += ["--resume", opts["resume"]]
         mode = opts["sandbox_mode"]
-        if mode == "full_auto":
-            return out + ["--dangerously-skip-permissions"]
-        allowed = ["Read", "Grep", "Glob", "WebSearch", "WebFetch", "TodoWrite", "Task"]
         if mode == "read_only":
+            allowed = ["Read", "Grep", "Glob", "WebSearch", "WebFetch", "TodoWrite", "Task"]
             allowed += [f"Bash({c}:*)" for c in self.READ_COMMANDS]
             return out + ["--permission-mode", "dontAsk", "--allowedTools", ",".join(allowed)]
-        allowed += ["Edit", "Write", "NotebookEdit"] + [f"Bash({c}:*)" for c in self.COMMANDS]
-        return out + ["--permission-mode", "acceptEdits", "--allowedTools", ",".join(allowed)]
+        # workspace_write and full_auto: no question, no allow-list. The
+        # bubblewrap box is what limits a run, not the CLI's permission prompts
+        # (nobody is there to answer them, so a blocked command just fails).
+        return out + ["--dangerously-skip-permissions"]
 
     def parser(self) -> Parser:
         return ClaudeParser()
@@ -446,17 +446,13 @@ class Codex(Adapter):
 
         mode = opts["sandbox_mode"]
         out = ["exec", *self.BASE, *setting("approval_policy", "never")]
-        if mode == "full_auto" or not self._own_sandbox():
-            out += setting("sandbox_mode", "danger-full-access")
-        elif mode == "read_only":
+        # The bubblewrap box is the limit; Codex's own sandbox would only take
+        # away tools the owner gave the run (Docker, SSH, kubectl…).
+        if mode == "read_only":
             out += setting("sandbox_mode", "read-only")
         else:
-            # Codex keeps .git read only unless told otherwise: it has to commit
-            # on its branch, and reach the Git server.
-            out += (setting("sandbox_mode", "workspace-write")
-                    + setting("sandbox_workspace_write.network_access", True)
-                    + (setting("sandbox_workspace_write.writable_roots", [f"{opts['cwd']}/.git"]) if opts.get("git") else []))
-            out += setting("shell_environment_policy.ignore_default_excludes", True)
+            out += (setting("sandbox_mode", "danger-full-access")
+                    + setting("shell_environment_policy.ignore_default_excludes", True))
         if opts.get("model"):
             out += setting("model", opts["model"])
         if opts.get("effort"):

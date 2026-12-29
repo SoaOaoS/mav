@@ -1089,6 +1089,11 @@ setup_agents() {
     useradd --system --user-group --home-dir "$AGENTS_DATA" --no-create-home \
       --shell "$(command -v nologin || echo /bin/false)" "$AGENTS_USER"
   fi
+  # Docker is a host tool the owner may hand to the agents; the sandbox only
+  # mounts the socket when this account can use it.
+  if getent group docker >/dev/null 2>&1 && ! id -nG "$AGENTS_USER" | grep -qw docker; then
+    usermod -aG docker "$AGENTS_USER" >/dev/null 2>&1 || true
+  fi
   install -d -m 700 -o "$AGENTS_USER" -g "$AGENTS_USER" "$AGENTS_DATA"
   # Its code belongs to root: an agent that got out of its box could not
   # change what runs next.

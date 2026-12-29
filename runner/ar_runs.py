@@ -182,6 +182,78 @@ def save_agents_md_base(text) -> dict:
     return agents_md()
 
 
+def _mcp_servers() -> dict:
+    """The MCP tools the host makes available to an agent, when configured.
+
+    The web app copies the Proxmox connection's environment into the runner's
+    access folder; SSH needs only the keys copied into the agent's home.
+    """
+    servers: dict = {}
+    prox = ar_sandbox.ACCESS / "proxmox.json"
+    if prox.is_file():
+        try:
+            env = json.loads(prox.read_text("utf-8"))
+        except (OSError, ValueError):
+            env = {}
+        if isinstance(env, dict) and env:
+            servers["proxmox"] = {"command": "npx", "args": ["-y", "@bldg-7/proxmox-mcp"],
+                                  "env": {str(k): str(v) for k, v in env.items()}}
+    if (ar_sandbox.ACCESS / "ssh").is_dir():
+        servers["ssh"] = {"command": "npx", "args": ["-y", "mcp-server-ssh"]}
+    return servers
+
+
+def _copy_access(home: Path) -> dict:
+    """Put the host tools the owner allowed into this agent's home; return the
+    environment that points at them (KUBECONFIG). The sandbox still decides
+    what exists; this only makes those copies visible inside it."""
+    src = ar_sandbox.ACCESS
+    env: dict[str, str] = {}
+    if not src.is_dir():
+        return env
+    kube = src / "kube" / "config"
+    if kube.is_file():
+        dst = home / ".kube" / "config"
+        dst.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        shutil.copyfile(kube, dst)
+        dst.chmod(0o600)
+        env["KUBECONFIG"] = f"{ar_sandbox.HOME}/.kube/config"
+    ssh = src / "ssh"
+    if ssh.is_dir():
+        dst = home / ".ssh"
+        dst.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for f in ssh.iterdir():
+            if f.is_file():
+                to = dst / f.name
+                shutil.copyfile(f, to)
+                to.chmod(0o600)
+    return env
+
+
+def _write_mcp(folder: Path, home: Path, provider: str) -> str:
+    """Write the MCP configuration each CLI reads; return Claude's file (to
+    pass with --mcp-config), or "" when there is nothing to add."""
+    servers = _mcp_servers()
+    if not servers:
+        return ""
+    if provider == "claude":
+        path = folder / "mcp.json"
+        ar_core.atomic_write(path, json.dumps({"mcpServers": servers}, ensure_ascii=False))
+        return f"{ar_sandbox.RUN}/mcp.json"
+    # Codex reads config.toml in its own home.
+    lines: list[str] = []
+    for name, srv in servers.items():
+        lines += [f"[mcp_servers.{name}]", f"command = {json.dumps(srv['command'])}",
+                  "args = [" + ", ".join(json.dumps(a) for a in srv["args"]) + "]"]
+        if srv.get("env"):
+            lines += ["env = { " + ", ".join(f"{k} = {json.dumps(v)}" for k, v in srv["env"].items()) + " }"]
+        lines.append("")
+    cfg = home / ".codex" / "config.toml"
+    cfg.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    ar_core.atomic_write(cfg, "\n".join(lines))
+    return ""
+
+
 def _instructions(provider: str, ws: dict | None, folder: Path | None, branch: str, mode: str, given: list[dict]) -> str:
     """What the agent reads first: the common file, then this run's facts. It
     goes in the agent's home, not in the repository: both CLIs read it there
@@ -391,13 +463,17 @@ class Run:
                 f"- {ar_sandbox.RUN}/attachments/{f['name']}" for f in self.opts["files"])
         argv = a.argv({**self.opts, "model": "" if model == "default" else model, "cwd": cwd, "git": bool(ws),
                        "effort": self.opts["reasoning_effort"]})
+        access_env = _copy_access(home)
+        mcp_config = _write_mcp(folder, home, self.provider)
+        if mcp_config:
+            argv += ["--mcp-config", mcp_config]
         binds = [*binds, (path, cwd, mode != "read_only"), (folder, ar_sandbox.RUN, False),
                  (folder / "instructions.md", f"{ar_sandbox.HOME}/{a.config_dir}/{name}", False)]
         parser = a.parser()
         with open(folder / "stderr", "w+b") as err:
             proc = subprocess.Popen(
                 ar_sandbox.command([prog, *argv], home=home, binds=binds, cwd=cwd),
-                env=ar_sandbox.env({**a.environment(), **git_env}), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                env=ar_sandbox.env({**a.environment(), **git_env, **access_env}), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=err, start_new_session=True)
             with self.cv:
                 self.proc = proc

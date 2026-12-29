@@ -1324,6 +1324,7 @@ def main():
             print(f"[mav web] {what}: failed ({exc})", flush=True)
     try:
         mav_agents.sync_agents_base(0)
+        mav_agents.sync_access()
     except Exception:  # noqa: BLE001
         pass
     if changed:

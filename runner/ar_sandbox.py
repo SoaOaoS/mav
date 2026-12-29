@@ -6,6 +6,10 @@ account and this one CLI, and one workspace. Not the vault, not the other
 accounts, not the runner, not Mav: they are not there at all. So the box does
 not depend on the good will of the CLI, whose own sandbox comes on top.
 
+The runner's own access folder (`ACCESS`) may add the machine's tools: the
+Docker socket, a kubeconfig and SSH keys copied there by the web app. They are
+the owner's choice; the rest of the machine stays out of reach.
+
 There is no way around it: without bubblewrap, nothing runs.
 """
 
@@ -22,6 +26,8 @@ from ar_core import ROOT, RunnerError
 
 HOME = "/home/agent"  # the agent's home, inside
 RUN = "/run/mav"      # this run's own files (Git set-up, attachments), read only
+ACCESS = ROOT / "access"  # host tools the web app makes available (docker, kube, ssh)
+DOCKER_SOCK = Path("/var/run/docker.sock")  # the host's daemon, when there is one
 
 # The parts of /etc programs need: names, DNS, certificates, the linker.
 ETC = ("alternatives", "ca-certificates", "ca-certificates.conf", "crypto-policies", "group", "host.conf", "hosts",
@@ -58,6 +64,16 @@ def _system() -> list[str]:
     return out
 
 
+def docker_socket() -> Path | None:
+    """The host's Docker socket, when this account may use it."""
+    try:
+        if DOCKER_SOCK.exists() and os.access(DOCKER_SOCK, os.R_OK | os.W_OK):
+            return DOCKER_SOCK
+    except OSError:
+        pass
+    return None
+
+
 def command(argv: list[str], *, home: Path | None = None, binds: list[tuple[Path, str, bool]] = (),
             cwd: str = HOME) -> list[str]:
     """`argv` in its box. `binds`: (folder outside, path inside, writable).
@@ -70,6 +86,9 @@ def command(argv: list[str], *, home: Path | None = None, binds: list[tuple[Path
     cmd += _system()
     if home is not None:
         cmd += ["--bind", str(home), HOME]
+    sock = docker_socket()
+    if sock is not None:
+        cmd += ["--bind", str(sock), "/run/docker.sock"]
     for outside, inside, writable in binds:
         cmd += ["--bind" if writable else "--ro-bind", str(outside), inside]
     return cmd + ["--chdir", cwd, "--", *argv]
@@ -82,6 +101,8 @@ def env(extra: dict | None = None) -> dict:
            "TERM": "dumb", "NO_COLOR": "1", "CI": "1", "GIT_TERMINAL_PROMPT": "0",
            "PATH": ":".join([f"{RUN}/bin", *path, *(f"{p}/bin" for p in path), "/usr/local/bin", "/usr/bin", "/bin"])}
     out.update({k: os.environ[k] for k in PASSED_ENV if os.environ.get(k)})
+    if docker_socket() is not None:
+        out["DOCKER_HOST"] = "unix:///run/docker.sock"
     out.update(extra or {})
     return out
 
