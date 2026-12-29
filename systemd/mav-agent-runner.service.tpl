@@ -23,11 +23,12 @@ ProtectSystem=strict
 ReadWritePaths=__AGENTS_DATA__
 ProtectHome=yes
 PrivateTmp=yes
-RestrictSUIDSGID=yes
 LockPersonality=yes
 RestrictRealtime=yes
 # Not ProtectKernelTunables, ProtectProc or RestrictNamespaces: each one stops
 # bubblewrap from making the box every agent runs in.
+# RestrictSUIDSGID is also deliberately absent: bubblewrap needs setuid in its
+# user namespace on some kernels (bwrap: Can't mkdir parents for /proc).
 #
 # Ubuntu 24.04 lets only programs with a profile make such a box: this one is
 # for this service alone (installed by install.sh; ignored elsewhere).
