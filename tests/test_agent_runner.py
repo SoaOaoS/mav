@@ -444,25 +444,6 @@ class RunnerTest(unittest.TestCase):
         run = self.r.run("SAY: private")
         self.assertEqual(self.r.call("GET", f"/runs/{run['id']}/stream", user="36")[0], 404)
 
-    def test_mavs_own_git_tools(self):
-        ids = [self.r.post("/integrations/github/connect/start", {"mode": "pat", "token": t}, user="60")["connection"]["id"]
-               for t in (PAT, OTHER_PAT)]
-        # Two accounts of one provider: the repositories of both, each with its connection.
-        seen = {r["repo"]: r["connection"] for r in self.r.get("/mav/git/repos", user="60")["repos"]}
-        self.assertEqual(seen, {"sam/app": ids[0], "lee/secret": ids[1]})
-        self.assertEqual(len(self.r.get("/mav/git/repos?provider=github", user="60")["repos"]), 2)
-
-        def ask(**body):
-            return self.r.call("POST", "/mav/git/request", {"provider": "github", "connection": ids[0], **body}, user="60")[1]
-
-        self.assertEqual(ask(path="/repos/sam/app")["data"], {"default_branch": "main"})
-        self.assertEqual(ask(path="/repos/sam/app/logs")["data"], "built\n")  # a text, not JSON
-        self.assertIn("No commits between", ask(method="POST", path="/repos/sam/app/pulls", body={})["error"])
-        self.assertEqual(ask(path="/repos/sam/app?q=two words")["data"], {"default_branch": "main"})
-        self.assertIn("Say which connection", ask(path="/user", connection=None)["error"])
-        self.assertIn("path starting", ask(path="/repos/../user")["error"])
-        self.assertEqual(self.r.get("/mav/git/repos", user="61")["repos"], [])
-
     def test_rotate_and_disconnect(self):
         c, _ = self.connect("37")
         other = self.r.call("POST", "/integrations/github/rotate", {"id": c["id"], "token": OTHER_PAT}, user="37")
@@ -595,9 +576,6 @@ class OwnGitLabTest(unittest.TestCase):
         self.assertIn("sudo", admin["connection"]["scopes"])
         self.gl.admin = False
         self.gl.scopes = ["api", "write_repository"]
-        for path in ("/user", "/api/v4/user"):  # as in GitLab's documentation too
-            res = self.r.post("/mav/git/request", {"provider": "gitlab", "path": path})
-            self.assertEqual(res["data"]["username"], "sam")
         self.assertEqual(self.server(gitlab_url="https://gitlab.com")[0], 409)
         self.assertTrue(self.r.post("/grants", {"agent": "claude-code", "provider": "gitlab", "repos": ["sam/app"], "mode": "write"})["ok"])
 

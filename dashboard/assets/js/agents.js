@@ -753,8 +753,7 @@ $("#cliMdOld").addEventListener("change", async (e) => {
   if (!e.target.value || !needLive()) return;
   try {
     const ed = $("#cliMd");
-    const old = await cliApi.get(`/agents-md?version=${e.target.value}`);
-    ed.value = old.extra_text ?? old.text; // only what is edited here, not Mav's base
+    ed.value = (await cliApi.get(`/agents-md?version=${e.target.value}`)).text;
     ed.dataset.dirty = "1";
     setStatus("cliMdState", "An earlier version: save it to use it again.");
   } catch (ex) {
@@ -1024,6 +1023,6 @@ const CLI_DEMO = (() => {
       { id: "1", provider: "claude", model: "sonnet", source: "chat", status: "done", workspace: "github:sam/recipes", prompt_summary: "Convert the recipes to metric units and open a pull request", started_at: t - 3700, duration_s: 214 },
       { id: "2", provider: "claude", model: "sonnet", source: "routine", status: "done", workspace: "github:sam/recipes", prompt_summary: "Which pull requests wait for me?", started_at: t - 50000, duration_s: 38 },
     ],
-    md: { base_text: "# Mav\n\n- Answer in the language of the request.\n- Be brief: the answer first.\n", extra_text: "- Make the smallest change that does the job.\n- Run the tests after a change, and say what was not checked.\n", updated_at: t - 86400, versions: [] },
+    md: { text: "# Common instructions\n\n- Answer in the language of the request.\n- Make the smallest change that does the job.\n- Run the tests after a change, and say what was not checked.\n", updated_at: t - 86400, versions: [] },
   };
 })();

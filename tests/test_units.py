@@ -400,40 +400,6 @@ class MemoryTools(unittest.TestCase):
                                   "params": {"name": "connections", "arguments": {}}})
         self.assertTrue(res["result"]["isError"])
         self.assertIn("No account", res["result"]["content"][0]["text"])
-        rows = {"ok": True, "connections": [{"id": 7, "provider": "github", "label": "Work", "account": "sam", "scopes": []}]}
-        with mock.patch.object(mav_git, "call", return_value=rows):
-            self.assertIn("connection 7 · github · Work", mav_git.tool_connections({}))  # its number, to choose it
-        with mock.patch.object(mav_git, "call", return_value={"ok": True, "data": "line 1\nline 2"}):
-            self.assertEqual(mav_git.tool_request({}), "line 1\nline 2")
-
-    def test_the_git_tools_leave_the_catalogs_git_alone(self):
-        import mav_agents
-        import mav_engine
-        from unittest import mock
-        theirs = {"type": "local", "command": ["uvx", "mcp-server-git", "--repository", "/srv/app"], "enabled": True}
-        old = {"type": "local", "command": ["python3", "/opt/mav/dashboard/tools/mav_git.py"], "enabled": True}
-        with tempfile.TemporaryDirectory() as tmp:
-            conf = Path(tmp) / "opencode.json"
-
-            def mcp():
-                return json.loads(conf.read_text())["mcp"]
-
-            with mock.patch.object(mav_engine.mav_core, "_opencode_config_path", return_value=conf), \
-                    mock.patch.object(mav_engine.mav_core, "BOT_DIR", Path(tmp)), \
-                    mock.patch.object(mav_agents, "occli") as runner:
-                runner.configured.return_value = True
-                conf.write_text(json.dumps({"mcp": {"git": theirs}}))
-                self.assertTrue(mav_engine.ensure_git_tool())
-                self.assertEqual(set(mcp()), {"git", "mav_git"})
-                self.assertEqual(mcp()["git"], theirs)
-                self.assertFalse(mav_engine.ensure_git_tool())  # nothing to change: no restart
-                conf.write_text(json.dumps({"mcp": {"git": old}}))  # its first name
-                self.assertTrue(mav_engine.ensure_git_tool())
-                self.assertEqual(set(mcp()), {"mav_git"})
-                runner.configured.return_value = False  # no runner, no accounts: no tools
-                self.assertTrue(mav_engine.ensure_git_tool())
-                self.assertEqual(mcp(), {})
-                self.assertFalse(mav_engine.ensure_git_tool())
 
     def test_whose_conversation_asks(self):
         import mav_stream

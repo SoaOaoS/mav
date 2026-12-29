@@ -288,10 +288,7 @@ function showAuthGate(mode, named) {
   $("#authError").hidden = true;
   $("#authGate").hidden = false;
   hideSplash();
-  setTimeout(() => {
-    // Not when someone is already typing: a password would go on in the name.
-    if (!$("#authForm").contains(document.activeElement)) $(askName ? "#authName" : "#authPassword").focus();
-  }, 50);
+  setTimeout(() => $(askName ? "#authName" : "#authPassword").focus(), 50);
 }
 $("#authForm").addEventListener("submit", async (e) => {
   e.preventDefault();

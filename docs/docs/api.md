@@ -143,7 +143,7 @@ Connecte un compte : `{"mode": "pat", "token", "label"}`. Autres modes : `oauth`
 Ouvre des dépôts à un agent : `{"agent": "claude-code", "provider": "github", "connection", "repos": [], "mode": "read" | "write", "days"}`. `{"action": "revoke", "id"}` les reprend.
 :::
 
-`GET` et `POST /api/agents/cli/workspaces` : les copies de dépôts (`{"action": "clone", "ref": "github:compte/depot"}`, `update` ou `delete` avec `id`). `GET /api/agents/cli/agents-md` : les instructions communes (`base_text` : l'AGENTS.md de Mav, `extra_text` : ce que vous y ajoutez) ; `PUT` (`{"extra"}`), propriétaire. `POST /api/agents/cli/{agent}/install` (`{"version"}`), propriétaire. `GET /api/agents/cli/secrets/status` : le chiffrement est-il en place.
+`GET` et `POST /api/agents/cli/workspaces` : les copies de dépôts (`{"action": "clone", "ref": "github:compte/depot"}`, `update` ou `delete` avec `id`). `GET /api/agents/cli/agents-md` : les instructions communes ; `PUT` (`{"text"}`), propriétaire. `POST /api/agents/cli/{agent}/install` (`{"version"}`), propriétaire. `GET /api/agents/cli/secrets/status` : le chiffrement est-il en place.
 
 Dans une conversation, `agent` vaut `claude-code` ou `codex` sur `/api/run/start`. `POST /api/session/model` prend alors `{"id", "model": "claude-code/opus", "workspace"}`, et le flux ajoute l'événement `agent` (`kind` : `status`, `notice`, `workspace`).
 

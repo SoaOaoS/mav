@@ -5995,13 +5995,6 @@ body.is-voice {
 .cli-acts {
   margin-bottom: var(--s4);
 }
-/* The address keeps its width: on a narrow card the buttons go below it. */
-.cli-card[data-git] .cli-head {
-  flex-wrap: wrap;
-}
-.cli-card[data-git] .cli-head .ltext {
-  flex: 1 1 110px;
-}
 .cli-card > .hint {
   margin-bottom: var(--s3);
 }

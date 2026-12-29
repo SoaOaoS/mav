@@ -192,9 +192,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _http(provider: str, url: str, *, token: str = "", method: str = "GET", body: dict | None = None,
-          form: bool = False, plain: bool = False, timeout: float = 20) -> tuple[object, dict]:
-    """`plain`: for the assistant, which reads the answer itself: a text (a
-    file, a job's log) comes as it is, a refusal in the server's own words."""
+          form: bool = False, timeout: float = 20) -> tuple[object, dict]:
     headers = {"Accept": "application/json", "User-Agent": "mav-agent-runner"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -213,19 +211,11 @@ def _http(provider: str, url: str, *, token: str = "", method: str = "GET", body
     try:
         with opener.open(urllib.request.Request(url, data=data, method=method, headers=headers), timeout=timeout) as r:
             raw = r.read(20_000_000)
-            if plain and raw and "json" not in r.headers.get("Content-Type", ""):
-                return raw[:200_000].decode("utf-8", "replace"), {}
             return (json.loads(raw) if raw else None), {k.lower(): v for k, v in r.headers.items()}
     except urllib.error.HTTPError as exc:
         name = "GitHub" if provider == "github" else "GitLab"
         if exc.code == 401:
             raise RunnerError(400, f"{name} refused this token: it is wrong, expired or revoked.", kind="auth") from exc
-        if plain:
-            with contextlib.suppress(OSError, ValueError):
-                said = json.loads(exc.read(20_000))
-                why = {k: said[k] for k in ("message", "error", "errors") if said.get(k)} if isinstance(said, dict) else said
-                raise RunnerError(400, f"{name} said no ({exc.code}): {json.dumps(why, ensure_ascii=False)[:1000]}") from exc
-            raise RunnerError(400, f"{name} said no ({exc.code}).") from exc
         if exc.code in (403, 404):
             raise RunnerError(400, f"{name} says this token has no access to that.", kind="forbidden") from exc
         raise RunnerError(502, f"{name} answered with an error ({exc.code}).") from exc
@@ -611,19 +601,16 @@ def mav_connections(user: str) -> dict:
 
 
 def mav_repos(user: str, provider: str | None = None, cid=None, query: str = "") -> list[dict]:
-    """What the accounts open, those of every one of them unless one is named."""
-    given = [_connection(user, cid)] if cid else connections(user, git_provider(provider) if provider else "")
-    out: dict[tuple, dict] = {}
-    failed: RunnerError | None = None
-    for c in given:
+    if provider:
+        provider = git_provider(provider)
+        return [{"provider": provider, **r} for r in repos(user, provider, cid, query)]
+    out: list[dict] = []
+    for p in ar_core.GIT_PROVIDERS:
         try:
-            for r in repos(user, c["provider"], c["id"], query):
-                out.setdefault((c["provider"], r["repo"]), {"provider": c["provider"], "connection": c["id"], **r})
-        except RunnerError as exc:
-            failed = exc
-    if failed and not out:
-        raise failed
-    return list(out.values())
+            out += [{"provider": p, **r} for r in repos(user, p, cid, query)]
+        except RunnerError:
+            continue
+    return out
 
 
 def mav_request(user: str, payload: dict) -> dict:
@@ -639,13 +626,10 @@ def mav_request(user: str, payload: dict) -> dict:
     c = _pick(user, provider, payload.get("connection"))
     token = _token(c)
     base = GITHUB_API if provider == "github" else f"{gitlab_url()}/api/v4"
-    if provider == "gitlab" and path.startswith("/api/v4/"):
-        path = path.removeprefix("/api/v4")  # written in full, as GitLab's documentation does
-    path = urllib.parse.quote(path, safe="/%?&=:,;+@!$'()*~[]")
     body = payload.get("body")
     if body is not None and not isinstance(body, dict):
         raise RunnerError(400, "A request body must be a JSON object.")
-    res, _ = _http(provider, base + path, token=token, method=method, body=body, plain=True)
+    res, _ = _http(provider, base + path, token=token, method=method, body=body)
     return {"ok": True, "data": res}
 
 
