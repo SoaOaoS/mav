@@ -46,6 +46,7 @@ class HostToolsTest(unittest.TestCase):
     def test_codex_uses_only_the_outer_box(self):
         argv = ar_cli.Codex().argv({**self.BASE, "sandbox_mode": "workspace_write"})
         self.assertIn('sandbox_mode="danger-full-access"', argv)
+        self.assertIn('shell_environment_policy.inherit="all"', argv)
         ro = ar_cli.Codex().argv({**self.BASE, "sandbox_mode": "read_only"})
         self.assertIn('sandbox_mode="read-only"', ro)
 

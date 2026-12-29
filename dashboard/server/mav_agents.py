@@ -196,6 +196,7 @@ def _copy_to_runner(dst: Path, data: bytes, uid: int, gid: int) -> None:
     dst.write_bytes(data)
     dst.chmod(0o600)
     try:
+        os.chown(dst.parent, uid, gid)
         os.chown(dst, uid, gid)
     except (PermissionError, OSError):
         pass
@@ -230,7 +231,12 @@ def sync_access() -> bool:
         }
         for name, src in sources.items():
             if src.is_file():
-                _copy_to_runner(access / "ssh" / name, src.read_bytes(), uid, gid)
+                data = src.read_bytes()
+                if name == "config":
+                    # Hosts the owner never pinned must still work (the key is
+                    # in the home, but nobody answers "yes" in a batch run).
+                    data += b"\nHost *\n  StrictHostKeyChecking accept-new\n"
+                _copy_to_runner(access / "ssh" / name, data, uid, gid)
 
         cfg_path = mav_core._opencode_config_path()
         if cfg_path.is_file():

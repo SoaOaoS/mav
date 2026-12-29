@@ -448,11 +448,9 @@ class Codex(Adapter):
         out = ["exec", *self.BASE, *setting("approval_policy", "never")]
         # The bubblewrap box is the limit; Codex's own sandbox would only take
         # away tools the owner gave the run (Docker, SSH, kubectl…).
-        if mode == "read_only":
-            out += setting("sandbox_mode", "read-only")
-        else:
-            out += (setting("sandbox_mode", "danger-full-access")
-                    + setting("shell_environment_policy.ignore_default_excludes", True))
+        out += (setting("sandbox_mode", "read-only" if mode == "read_only" else "danger-full-access")
+                + setting("shell_environment_policy.inherit", "all")
+                + setting("shell_environment_policy.ignore_default_excludes", True))
         if opts.get("model"):
             out += setting("model", opts["model"])
         if opts.get("effort"):
