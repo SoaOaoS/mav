@@ -182,6 +182,14 @@ class GitHub:
                                       [("github-authentication-token-expiration", gh.expires)] if gh.expires else [])
                 if path == "/user/repos":
                     return self._json(200, [{"full_name": r, "default_branch": "main", "permissions": {"push": True}} for r in repos])
+                if path == "/repos/sam/app/logs" and "sam/app" in repos:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain")
+                    self.send_header("Content-Length", "6")
+                    self.end_headers()
+                    return self.wfile.write(b"built\n")
+                if path == "/repos/sam/app/pulls" and self.command == "POST":
+                    return self._json(422, {"message": "Validation Failed", "errors": [{"message": "No commits between main and x"}]})
                 if path.removeprefix("/repos/") in repos:
                     return self._json(200, {"default_branch": "main"})
                 return self._json(404, {"message": "Not Found"})

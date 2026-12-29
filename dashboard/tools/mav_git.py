@@ -4,7 +4,7 @@ connections, their repositories, and make an API request with the token the
 user connected for the coding agents.
 
 An MCP server (stdio, JSON-RPC, stdlib only) that the engine starts as the
-"git" connection. It never holds a token: it asks the web app (with the
+"mav_git" connection. It never holds a token: it asks the web app (with the
 agent token), which asks the agent runner, which keeps the token in its vault.
 The person whose conversation is asking decides which account is used.
 """
@@ -60,7 +60,7 @@ def tool_connections(_: dict) -> str:
         return "No GitHub or GitLab account is connected yet. Open Settings → Agents → Your Git accounts."
     out = []
     for c in rows:
-        out.append(f"- {c.get('provider')} · {c.get('label')} · {c.get('account')} · scopes: {', '.join(c.get('scopes') or [])}")
+        out.append(f"- connection {c.get('id')} · {c.get('provider')} · {c.get('label')} · {c.get('account')} · scopes: {', '.join(c.get('scopes') or [])}")
     return "Connected Git accounts:\n" + "\n".join(out)
 
 
@@ -77,7 +77,7 @@ def tool_request(a: dict) -> str:
     res = call({"action": "request", "provider": a.get("provider"), "method": a.get("method") or "GET",
                 "path": a.get("path"), "body": a.get("body"), "connection": a.get("connection")})
     data = res.get("data")
-    text = json.dumps(data, ensure_ascii=False, indent=2)
+    text = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, indent=2)
     return text[:60_000] + ("\n… (truncated)" if len(text) > 60_000 else "")
 
 
@@ -89,7 +89,8 @@ TOOLS = {
                     "connection": {"type": "integer"}, "query": {"type": "string"}}, [])),
     "request": (tool_request, "Call a GitHub or GitLab API endpoint with your connected account. "
                 "For GitHub the path starts at https://api.github.com (e.g. /repos/owner/name/issues); "
-                "for GitLab it starts at /api/v4 (e.g. /projects/<url-encoded-path>/merge_requests). "
+                "for GitLab it starts after /api/v4 (e.g. /projects/<url-encoded-path>/merge_requests). "
+                "With several accounts of one provider, give the number of the connection. "
                 "Use GET for reading, POST/PUT/PATCH/DELETE to act.",
                 _obj({"provider": {"type": "string", "enum": ["github", "gitlab"]},
                       "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]},

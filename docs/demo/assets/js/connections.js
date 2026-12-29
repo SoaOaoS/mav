@@ -302,8 +302,8 @@ function addFromCatalog(it) {
 
 function renderMcp() {
   $("#mcpEditor").value = JSON.stringify(MCP, null, 2);
-  // "memory" is Mav's own (the assistant's memory tools), not a connection.
-  const names = Object.keys(MCP).filter((n) => n !== "memory");
+  // "memory" and "mav_git" are Mav's own tools, not connections.
+  const names = Object.keys(MCP).filter((n) => !["memory", "mav_git"].includes(n));
   $("#mcpCards").innerHTML = names.length
     ? names
         .map((n) => {

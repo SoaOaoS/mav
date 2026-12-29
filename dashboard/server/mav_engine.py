@@ -596,8 +596,31 @@ def ensure_memory_tool() -> bool:
 
 
 def ensure_git_tool() -> bool:
-    """Write (or fix) the "git" connection: Mav's own GitHub/GitLab tools,
-    using the same accounts as the coding agents, through the web app."""
+    """Write (or fix) the "mav_git" connection: Mav's own GitHub/GitLab tools,
+    using the same accounts as the coding agents, through the web app. Only
+    where the agent runner is set up: it keeps those accounts, and tools that
+    cannot work would weigh on every message. True if the config changed."""
+    import mav_agents  # noqa: PLC0415
+
+    ready = mav_agents.occli is not None and mav_agents.occli.configured()
+
+    def ours(entry) -> bool:
+        return isinstance(entry, dict) and any(str(c).endswith(GIT_TOOL.name) for c in entry.get("command") or [])
+
+    # It was first called "git", the name of the catalog's "Git repository".
+    p = mav_core._opencode_config_path()
+    dropped = False
+    with mav_fs.locked(p):
+        cfg = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+        mcp = cfg.get("mcp") or {}
+        for name in ("git",) if ready else ("git", "mav_git"):
+            if ours(mcp.get(name)):
+                del mcp[name]
+                dropped = True
+        if dropped:
+            write_engine_config(cfg, p)
+    if not ready:
+        return dropped
     api = os.environ.get("MAV_AGENT_API_URL") or f"http://127.0.0.1:{mav_core.PORT}"
     want = {
         "type": "local",
@@ -606,11 +629,11 @@ def ensure_git_tool() -> bool:
         "enabled": True,
     }
     mcp = _raw_mcp()
-    if mcp.get("git") == want:
-        return False
-    ok = bool(add_mcp_entry("git", want).get("ok"))
+    if mcp.get("mav_git") == want:
+        return dropped
+    ok = bool(add_mcp_entry("mav_git", want).get("ok"))
     _pending.pop("Connections", None)
-    return ok
+    return ok or dropped
 
 
 # opencode is a coding agent first: out of the box it offers coding helpers
@@ -1452,4 +1475,4 @@ def valid_agents() -> set:
     return set(_agents_cache["names"])
 
 
-__all__ = ['fallback_set', 'WEBSEARCH_ENV', 'websearch_state', 'websearch_set', 'model_choices', '_models_cache', 'metrics_text', 'engine_agents', 'engine_health', 'HEALTH_TTL', '_health_cache', '_unit_cache', 'AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'CODING_AGENTS', 'ENGINE_DEFAULTS', '_engine_defaults', 'ensure_engine_defaults', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']
+__all__ = ['fallback_set', 'WEBSEARCH_ENV', 'websearch_state', 'websearch_set', 'model_choices', '_models_cache', 'metrics_text', 'engine_agents', 'engine_health', 'HEALTH_TTL', '_health_cache', '_unit_cache', 'AGENT_NAME_RE', 'AGENT_TEMPLATE', 'DEFAULT_SERVER_UNITS', 'SECRET_HINTS', 'SERVER_UNIT_EXPLICIT', '_agents_cache', '_config_files', '_cpu_lock', '_cpu_prev', '_engine_error', '_engine_mcp_names', '_extract_oauth_code', '_fill', '_install_home', 'MEMORY_TOOL', 'agent_token', 'ensure_memory_tool', 'GIT_TOOL', 'ensure_git_tool', '_engine_up', 'keep_engine_warm', '_mask_secrets', '_mask_url', '_merge_secrets', '_normalize_mcp_entry', '_parse_frontmatter', '_pending', '_release_cache', '_semver', '_stored_key', '_unit_active', '_validate_mcp', 'add_mcp_entry', 'write_engine_config', 'CODING_AGENTS', 'ENGINE_DEFAULTS', '_engine_defaults', 'ensure_engine_defaults', 'agents_dir', 'config_snapshot', 'cpu_pct', 'delete_agent_file', 'engine_started_at', 'engine_status', 'find_runtime', 'get_agents', 'get_connections', 'get_status', 'install_from_catalog', 'installed_version', 'latest_release', 'list_agent_files', 'mark_pending', 'mcp_catalog', 'mcp_oauth_callback', 'mcp_oauth_remove', 'mcp_oauth_start', 'mcp_status', 'pending_changes', 'provider_current', 'provider_save', 'provider_snapshot', 'provider_test', 'read_agent_file', 'read_agents', 'read_mcp', 'restart_engine', 'server_unit', 'start_update', 'sys_metrics', 'update_running', 'update_status', 'valid_agents', 'version_info', 'write_agent_file', 'write_agents', 'write_mcp']
