@@ -115,6 +115,7 @@ semver_gt() {  # semver_gt A B → true if A > B (A, B like v1.2.3)
   local a="${1#v}" b="${2#v}"
   [[ "$a" != "$b" && "$(printf '%s\n%s\n' "$a" "$b" | sort -V | tail -1)" == "$a" ]]
 }
+is_release() { [[ "${1:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
 
 dashboard_url() {
   local bind port tls host
@@ -174,7 +175,7 @@ cmd_version() {
   latest="$(latest_version)"
   if [[ -z "$latest" ]]; then
     echo "latest:    unknown (no release found or GitHub unreachable)"
-  elif semver_gt "$latest" "$cur"; then
+  elif semver_gt "$latest" "$cur" || { ! is_release "$cur" && [[ "$latest" != "$cur" ]]; }; then
     echo "latest:    $latest  ${YEL}← update available: mav update${R}"
   else
     echo "latest:    $latest  ${GRN}(up to date)${R}"
@@ -336,7 +337,7 @@ cmd_update() {
 
   if [[ $local_copy -eq 0 && -z "$target" && "$channel" == "release" ]]; then
     target="$(latest_version)"
-    if [[ -z "$target" && "$cur" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    if [[ -z "$target" ]] && is_release "$cur"; then
       # A release install never falls back to the main branch: GitHub's feeds
       # can lag right after a release, and the switch used to stick (the
       # channel is saved by install.sh), so every later update kept
@@ -350,7 +351,11 @@ cmd_update() {
   fi
 
   if [[ $check -eq 1 ]]; then
-    if [[ -n "$target" ]] && semver_gt "$target" "$cur"; then echo "Update available: $cur → $target"; return 0; fi
+    # An install that is not on a release (a branch, a clone) can always move
+    # to the latest release, as the web app says.
+    if [[ -n "$target" ]] && { semver_gt "$target" "$cur" || { ! is_release "$cur" && [[ "$target" != "$cur" ]]; }; }; then
+      echo "Update available: $cur → $target"; return 0
+    fi
     echo "Up to date ($cur)."; return 0
   fi
   if [[ $local_copy -eq 0 && $force -eq 0 && -n "$target" && "$target" == "$cur" ]]; then

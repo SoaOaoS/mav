@@ -72,6 +72,11 @@ echo v1.2.0 >"$T/etc/version"
 # A release install never switches to main on a failed lookup (GitHub's
 # feeds lag right after a release; the switch stuck and updates followed main).
 STUB_NO_RELEASE=1 check "release stays on releases" "Could not reach GitHub" "$MAV" update
+# An install off the releases (a branch, a clone) can still move to the next one.
+echo main@2026-01-01 >"$T/etc/version"
+check "version: main → release offered" "update available" "$MAV" version
+check "update --check on main" "Update available: main@2026-01-01 → v1.2.0" "$MAV" update --check
+echo v1.2.0 >"$T/etc/version"
 # The API may be reachable even when the Atom feed is not: fall back to it.
 STUB_NO_ATOM=1 STUB_API_OK=1 check "atom unreachable → API fallback" "latest:    v1.5.0" "$MAV" version
 # Regression: the API is rate-limited (403) by default in the stub, so the
