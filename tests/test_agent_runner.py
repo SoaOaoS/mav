@@ -120,6 +120,18 @@ class PartsTest(unittest.TestCase):
         with at("93.184.215.14"):
             ar_git.refuse_plain("https://gitlab.example.com")
 
+    def test_mav_agents_md_is_base_and_extra(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(ar_core, "ROOT", Path(tmp).resolve()):
+            ar_core.ensure_layout()
+            ar_core.init_db()
+            ar_runs.save_agents_md_base("Mav base rule.\n")
+            saved = ar_runs.save_agents_md("Extra agent rule.\n", "Sam")
+            self.assertEqual((saved["base_text"], saved["extra_text"]), ("Mav base rule.\n", "Extra agent rule.\n"))
+            self.assertIn("Mav base rule.", saved["text"])
+            self.assertIn("Extra agent rule.", saved["text"])
+            old = ar_runs.agents_md_version(saved["versions"][-1])
+            self.assertIn("Mav base rule.", old["text"])
+
     def test_the_vault(self):
         with tempfile.TemporaryDirectory() as tmp:
             keep, ar_core.ROOT = ar_core.ROOT, Path(tmp)

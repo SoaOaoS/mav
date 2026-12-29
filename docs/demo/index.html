@@ -956,14 +956,15 @@
                 <ul class="list" id="cliRuns"></ul>
 
                 <div class="panel-bar">
-                  <h3 class="sub">Common instructions (AGENTS.md)</h3>
+                  <h3 class="sub">Extra instructions (added to Mav's AGENTS.md)</h3>
                   <div class="segmented" id="cliMdSeg">
                     <button class="is-active" data-v="edit">Text</button>
                     <button data-v="preview">Preview</button>
                   </div>
                 </div>
-                <p class="hint">Every agent reads this before a repository's own rules. Agents cannot change it.</p>
-                <textarea class="code-editor prose" id="cliMd" spellcheck="true" aria-label="Common instructions"></textarea>
+                <p class="hint">Mav's own AGENTS.md is always the base. Add anything specific to the coding agents below. Agents cannot change it.</p>
+                <details class="cli-more" id="cliMdBaseWrap"><summary>Mav's AGENTS.md (base, read-only)</summary><pre id="cliMdBase" class="cli-log"></pre></details>
+                <textarea class="code-editor prose" id="cliMd" spellcheck="true" aria-label="Extra instructions"></textarea>
                 <div class="card md" id="cliMdPreview" hidden></div>
                 <div class="row wrap cli-md-foot">
                   <button class="btn btn-primary" id="cliMdSave">Save</button>

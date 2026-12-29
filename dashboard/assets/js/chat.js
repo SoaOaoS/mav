@@ -6,6 +6,10 @@
    6. Chat
    ================================================================ */
 const messagesEl = $("#messages");
+messagesEl.addEventListener("click", (e) => {
+  const pick = e.target.closest("[data-pick-agent]");
+  if (pick) switchAgent(pick.dataset.pickAgent);
+});
 
 function setChatTitle(t) {
   state.chat.title = t || "";
@@ -200,9 +204,13 @@ function renderThread() {
     const name = (state.status && state.status.user_name) || "";
     const today = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
     const proj = typeof projectOf === "function" ? projectOf(state.project) : null;
+    const current = currentAgent();
+    const picks = (state.agents || []).map((a) => `<button type="button" class="chip welcome-agent${a === current ? " is-active" : ""}" data-pick-agent="${esc(a)}">${agentAvatar(a, "sm")} ${esc(agentDisplay(a))}</button>`).join("");
+    const picker = picks ? `<div class="welcome-agents"><span class="welcome-agents-label">Talk to</span>${picks}</div>` : "";
     messagesEl.innerHTML = `<div class="welcome">
       <p class="welcome-date">${esc(today)}${proj ? ` · <span class="welcome-project">in ${esc(proj.name)}</span>` : ""}</p>
       <h1>${esc(greet())}${name ? ", " + esc(name) : ""}.</h1>
+      ${picker}
     </div>`;
     refreshInbox();
     return;

@@ -103,13 +103,37 @@ Every agent (Claude Code, Codex) reads this before the repository's own rules.
 """
 
 
+def _agents_base() -> str:
+    """Mav's own global AGENTS.md, synced by the web app. Before the first
+    sync (or in tests), the small built-in common text is the base."""
+    path = ar_core.ROOT / "AGENTS.base.md"
+    try:
+        return path.read_text("utf-8")
+    except OSError:
+        return FIRST_AGENTS_MD
+
+
+def _agents_extra() -> str:
+    try:
+        return (ar_core.ROOT / "AGENTS.md").read_text("utf-8")
+    except OSError:
+        return ""
+
+
+def _agents_combined(base: str, extra: str) -> str:
+    parts = [x.strip() for x in (base, extra) if x and x.strip()]
+    return "\n\n".join(parts) + "\n" if parts else ""
+
+
 def agents_md() -> dict:
-    path = ar_core.ROOT / "AGENTS.md"
-    if not path.exists():
-        ar_core.atomic_write(path, FIRST_AGENTS_MD)
+    base, extra = _agents_base(), _agents_extra()
+    extra_path = ar_core.ROOT / "AGENTS.md"
+    base_path = ar_core.ROOT / "AGENTS.base.md"
+    stamps = [x.stat().st_mtime for x in (extra_path, base_path) if x.is_file()]
     history = ar_core.ROOT / "AGENTS.md.history"
     versions = sorted((int(p.stem) for p in history.glob("*.md") if p.stem.isdigit()), reverse=True)
-    return {"text": path.read_text("utf-8"), "updated_at": int(path.stat().st_mtime), "max_bytes": AGENTS_MD_MAX,
+    return {"text": _agents_combined(base, extra), "base_text": base, "extra_text": extra,
+            "updated_at": int(max(stamps)) if stamps else 0, "max_bytes": AGENTS_MD_MAX,
             "updated_by": ar_core.get_global("agents_md_by"), "versions": versions}
 
 
@@ -117,22 +141,43 @@ def agents_md_version(stamp) -> dict:
     path = ar_core.ROOT / "AGENTS.md.history" / f"{int(stamp)}.md"
     if not path.is_file():
         raise RunnerError(404, "That version is not kept any more.")
-    return {"text": path.read_text("utf-8")}
+    extra = path.read_text("utf-8")
+    return {"text": _agents_combined(_agents_base(), extra), "extra_text": extra, "base_text": _agents_base()}
 
 
 def save_agents_md(text, author: str) -> dict:
+    """Save the extra instructions; Mav's global AGENTS.md is the base."""
     if not isinstance(text, str):
         raise RunnerError(400, "Text required.")
     if len(text.encode()) > AGENTS_MD_MAX:
         raise RunnerError(413, f"Keep it under {AGENTS_MD_MAX // 1024} KB.")
-    before = agents_md()
-    if before["text"] != text:
+    before = _agents_extra()
+    if before != text:
         history = ar_core.private_dir(ar_core.ROOT / "AGENTS.md.history")
-        ar_core.atomic_write(history / f"{int(time.time() * 1000)}.md", before["text"])
+        ar_core.atomic_write(history / f"{int(time.time() * 1000)}.md", before)
         for old in sorted(history.glob("*.md"))[:-20]:
             old.unlink(missing_ok=True)
         ar_core.atomic_write(ar_core.ROOT / "AGENTS.md", text)
         ar_core.set_global("agents_md_by", author)
+    return agents_md()
+
+
+def save_agents_md_base(text) -> dict:
+    """Mav's global AGENTS.md, pushed by the web app; the runner only stores it."""
+    if not isinstance(text, str):
+        raise RunnerError(400, "Text required.")
+    if len(text.encode()) > AGENTS_MD_MAX:
+        raise RunnerError(413, f"Keep it under {AGENTS_MD_MAX // 1024} KB.")
+    path = ar_core.ROOT / "AGENTS.base.md"
+    if _agents_base() != text:
+        ar_core.atomic_write(path, text)
+    # The old built-in default becomes empty once Mav has its own rules.
+    extra = ar_core.ROOT / "AGENTS.md"
+    try:
+        if extra.is_file() and extra.read_text("utf-8") == FIRST_AGENTS_MD:
+            extra.unlink()
+    except OSError:
+        pass
     return agents_md()
 
 

@@ -436,6 +436,33 @@ class Handler(BaseHTTPRequestHandler):
             res = {"ok": False, "error": f"Memory unavailable: {exc}"}
         return self._send(200 if res.get("ok") else 400, res)
 
+    def _agent_git(self):
+        """The assistant's Git tools (dashboard/tools/mav_git.py): the same
+        GitHub/GitLab accounts as the coding agents, for whoever is talking."""
+        self.close_connection = True
+        import hmac  # noqa: PLC0415
+
+        got = self.headers.get("X-Mav-Agent-Token", "")
+        if not got or not hmac.compare_digest(got.encode(), mav_engine.agent_token().encode()):
+            return self._send(403, {"ok": False, "error": "forbidden"})
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            size = 0
+        if size > 256 * 1024:
+            return self._send(413, {"ok": False, "error": "Too large."})
+        payload = self._body()
+        who = mav_stream.asking_user()
+        if who is None:
+            return self._send(409, {"ok": False, "error": "Could not tell whose conversation this is: try again "
+                                    "in a moment, or say it in the answer instead."})
+        try:
+            with mav_core.as_user(who):
+                res = mav_agents.agent_git(payload)
+        except Exception as exc:  # noqa: BLE001
+            res = {"ok": False, "error": f"Git unavailable: {exc}"}
+        return self._send(200 if res.get("ok") else 400, res)
+
     def _sse_open(self):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -843,6 +870,8 @@ class Handler(BaseHTTPRequestHandler):
         path, _, _ = self.path.partition("?")
         if path == "/api/agent/memory":
             return self._agent_memory()
+        if path == "/api/agent/git":
+            return self._agent_git()
         if path == "/api/backup/restore":
             if self._cross_site(path):
                 return
@@ -1286,12 +1315,17 @@ def main():
     changed = []
     for what, step in (("model tuned for faster answers", lambda: mav_core.mav_provider.tune(mav_core._config_dir())),
                        ("memory tools set up", mav_engine.ensure_memory_tool),
+                       ("git tools set up", mav_engine.ensure_git_tool),
                        ("engine set up for an assistant", mav_engine.ensure_engine_defaults)):
         try:
             if step():
                 changed.append(what)
         except Exception as exc:  # noqa: BLE001
             print(f"[mav web] {what}: failed ({exc})", flush=True)
+    try:
+        mav_agents.sync_agents_base(0)
+    except Exception:  # noqa: BLE001
+        pass
     if changed:
         print(f"[mav web] {', '.join(changed)}: restarting the engine", flush=True)
         # Beside the web app: a restart through systemctl can take seconds.

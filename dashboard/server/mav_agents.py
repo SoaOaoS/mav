@@ -77,6 +77,8 @@ def handle(method: str, path: str, params: dict, payload: dict) -> tuple[int, di
         if method == "GET" and not path:
             return 200, {"available": False, "reason": "not_set_up", "owner": mav_core.is_owner()}
         return 503, {"ok": False, "error": "The agents are not set up on this Mav.", "kind": "not_set_up"}
+    if method == "GET" and not path and mav_core.is_owner():
+        sync_agents_base()
     for verb, pattern, target in ROUTES:
         m = re.fullmatch(pattern, path)
         # A PUT may also come as a POST: the app only sends GET and POST.
@@ -133,6 +135,31 @@ def helpers() -> dict[str, dict]:
     return out
 
 
+def agent_git(payload: dict) -> dict:
+    """The assistant's own Git tools: Mav uses the user's GitHub/GitLab
+    connections through the runner, never seeing the tokens itself."""
+    if occli is None or not occli.configured():
+        return {"ok": False, "error": "The agent runner is not set up on this machine."}
+    action = str(payload.get("action") or "")
+    try:
+        if action == "connections":
+            res = occli.call("GET", "/mav/git/connections", mav_core.uid(), timeout=15)
+        elif action == "repos":
+            q = urllib.parse.urlencode({k: v for k, v in (
+                ("provider", payload.get("provider")), ("connection", payload.get("connection")),
+                ("q", payload.get("query"))) if v not in (None, "")})
+            res = occli.call("GET", f"/mav/git/repos?{q}", mav_core.uid(), timeout=30)
+        elif action == "request":
+            body = {k: payload.get(k) for k in ("provider", "method", "path", "body", "connection")
+                    if payload.get(k) is not None}
+            res = occli.call("POST", "/mav/git/request", mav_core.uid(), body, timeout=60)
+        else:
+            return {"ok": False, "error": f"Unknown action: {action}"}
+    except occli.RunnerError as exc:
+        return {"ok": False, "error": str(exc), "kind": exc.kind}
+    return {"ok": True, **res}
+
+
 def stats() -> dict:
     if occli is None or not occli.configured():
         return {}
@@ -140,6 +167,21 @@ def stats() -> dict:
         return occli.call("GET", "/health", mav_core.uid(), timeout=3).get("stats") or {}
     except (occli.RunnerError, ValueError):
         return {}
+
+
+def sync_agents_base(user: int | None = None) -> bool:
+    """Push Mav's global AGENTS.md to the runner as the common base for the
+    coding agents. The runner stores it beside the extra instructions."""
+    if occli is None or not occli.configured():
+        return False
+    try:
+        text = mav_engine.read_agents().get("text", "")
+        if not text:
+            return False
+        occli.call("PUT", "/agents-md/base", mav_core.uid() if user is None else user, {"text": text}, timeout=10)
+        return True
+    except Exception:  # noqa: BLE001 — a sync can be retried next time
+        return False
 
 
 def forget(uid: int) -> None:

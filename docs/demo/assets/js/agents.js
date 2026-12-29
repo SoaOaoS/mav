@@ -244,7 +244,9 @@ function renderCliSpaces() {
 function renderCliMd() {
   if (!CLI.md) return;
   const ed = $("#cliMd");
-  if (!ed.dataset.dirty) ed.value = CLI.md.text || "";
+  if (!ed.dataset.dirty) ed.value = CLI.md.extra_text ?? CLI.md.text ?? "";
+  const base = $("#cliMdBase");
+  if (base) base.textContent = CLI.md.base_text || "";
   ed.readOnly = !CLI.info.owner;
   $("#cliMdSave").hidden = !CLI.info.owner;
   const v = CLI.md.versions || [];
@@ -761,7 +763,7 @@ $("#cliMdOld").addEventListener("change", async (e) => {
 $("#cliMdSave").addEventListener("click", async () => {
   if (!needLive()) return;
   try {
-    CLI.md = await cliApi.post("/agents-md", { text: $("#cliMd").value });
+    CLI.md = await cliApi.post("/agents-md", { extra: $("#cliMd").value });
     delete $("#cliMd").dataset.dirty;
     renderCliMd();
     setStatus("cliMdState", "Saved.", "ok");

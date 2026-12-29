@@ -96,7 +96,13 @@ def put_config(c: Call) -> dict:
 
 def put_agents_md(c: Call) -> dict:
     c.owner_only()
-    return {"ok": True, **ar_runs.save_agents_md(c.body.get("text"), c.author)}
+    text = c.body.get("extra") if "extra" in c.body else c.body.get("text")
+    return {"ok": True, **ar_runs.save_agents_md(text, c.author)}
+
+
+def put_agents_md_base(c: Call) -> dict:
+    c.owner_only()
+    return {"ok": True, **ar_runs.save_agents_md_base(c.body.get("text"))}
 
 
 def put_models(c: Call, provider: str) -> dict:
@@ -150,6 +156,7 @@ ROUTES = [
     ("GET", r"/agents-md", lambda c: ar_runs.agents_md_version(c.query["version"]) if c.query.get("version", "").isdigit()
         else ar_runs.agents_md()),
     ("PUT", r"/agents-md", put_agents_md),
+    ("PUT", r"/agents-md/base", put_agents_md_base),
     ("GET", r"/integrations", lambda c: ar_git.integrations(c.user, c.query.get("refresh") == "1")),
     ("POST", rf"/integrations/{GIT}/connect/start", lambda c, p: ar_git.connect_start(c.user, p, c.body)),
     ("POST", rf"/integrations/{GIT}/connect/complete", lambda c, p: ar_git.connect_complete(c.user, p)),
@@ -161,6 +168,10 @@ ROUTES = [
     ("GET", r"/secrets/status", lambda c: ar_core.VAULT.status()),
     ("GET", r"/workspaces", lambda c: ar_git.show(c.user, c.query["id"]) if c.query.get("id")
         else {"workspaces": ar_git.workspaces(c.user)}),
+    ("GET", r"/mav/git/connections", lambda c: ar_git.mav_connections(c.user)),
+    ("GET", r"/mav/git/repos", lambda c: {"repos": ar_git.mav_repos(
+        c.user, c.query.get("provider") or None, c.query.get("connection"), c.query.get("q", ""))}),
+    ("POST", r"/mav/git/request", lambda c: ar_git.mav_request(c.user, c.body)),
     ("POST", r"/workspaces", post_workspace),
     ("GET", r"/runs", lambda c: {"runs": ar_runs.history(c.user, int(c.query.get("limit") or 20) if (c.query.get("limit") or "20").isdigit() else 20)}),
     ("POST", r"/runs/start", lambda c: ar_runs.start(c.user, c.body)),

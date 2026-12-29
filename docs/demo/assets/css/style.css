@@ -6119,3 +6119,9 @@ body.is-voice {
 .msg:not(.is-last) .cli-fallback {
   display: none;
 }
+
+
+/* Who to talk to, chosen when a new chat starts */
+.welcome-agents { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.welcome-agents-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-right: 2px; }
+.welcome-agent { cursor: pointer; }

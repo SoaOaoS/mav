@@ -594,6 +594,45 @@ def repos(user: str, provider: str, cid=None, query: str = "") -> list[dict]:
     return [r for r in out if query.lower() in r["repo"].lower()]
 
 
+def mav_connections(user: str) -> dict:
+    """The Git accounts Mav can use in a conversation (never the tokens)."""
+    out = integrations(user)
+    return {"connections": out["connections"], "github": out["github"], "gitlab": out["gitlab"]}
+
+
+def mav_repos(user: str, provider: str | None = None, cid=None, query: str = "") -> list[dict]:
+    if provider:
+        provider = git_provider(provider)
+        return [{"provider": provider, **r} for r in repos(user, provider, cid, query)]
+    out: list[dict] = []
+    for p in ar_core.GIT_PROVIDERS:
+        try:
+            out += [{"provider": p, **r} for r in repos(user, p, cid, query)]
+        except RunnerError:
+            continue
+    return out
+
+
+def mav_request(user: str, payload: dict) -> dict:
+    """One GitHub/GitLab API request, as Mav, with the user's own connection."""
+    provider = git_provider(str(payload.get("provider") or ""))
+    method = str(payload.get("method") or "GET").upper()
+    if method not in ("GET", "POST", "PUT", "PATCH", "DELETE"):
+        raise RunnerError(400, "Unknown HTTP method.")
+    path = str(payload.get("path") or "").strip()
+    if (not path.startswith("/") or path.startswith("//") or "://" in path
+            or ".." in path.split("?", 1)[0].split("/")):
+        raise RunnerError(400, "Give an API path starting with /.")
+    c = _pick(user, provider, payload.get("connection"))
+    token = _token(c)
+    base = GITHUB_API if provider == "github" else f"{gitlab_url()}/api/v4"
+    body = payload.get("body")
+    if body is not None and not isinstance(body, dict):
+        raise RunnerError(400, "A request body must be a JSON object.")
+    res, _ = _http(provider, base + path, token=token, method=method, body=body)
+    return {"ok": True, "data": res}
+
+
 def _repo_info(c: dict, repo: str, token: str) -> dict:
     if c["provider"] == "github":
         r, _ = _http("github", f"{GITHUB_API}/repos/{repo}", token=token)

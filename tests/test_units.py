@@ -389,6 +389,18 @@ class MemoryTools(unittest.TestCase):
         self.assertTrue(res["result"]["isError"])
         self.assertIn("No such fact", res["result"]["content"][0]["text"])
 
+    def test_the_engine_sees_three_git_tools_and_reads_errors(self):
+        sys.path.insert(0, str(ROOT / "dashboard" / "tools"))
+        import mav_git
+        from unittest import mock
+        res = mav_git.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.assertEqual({t["name"] for t in res["result"]["tools"]}, {"connections", "repos", "request"})
+        with mock.patch.object(mav_git, "call", side_effect=mav_git.ToolError("No account")):
+            res = mav_git.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                  "params": {"name": "connections", "arguments": {}}})
+        self.assertTrue(res["result"]["isError"])
+        self.assertIn("No account", res["result"]["content"][0]["text"])
+
     def test_whose_conversation_asks(self):
         import mav_stream
         from unittest import mock

@@ -63,7 +63,7 @@ Si l'agent ne peut pas répondre (limite atteinte, modèle refusé, session expi
 
 **Réglages → Agents → Your Git accounts.** Trois façons pour GitHub : un jeton *fine-grained* (conseillé), la connexion par code avec une GitHub App, ou les jetons d'une heure d'une GitHub App installée. Pour GitLab, un jeton personnel, de projet ou de compte *bot*, sur gitlab.com ou sur [votre propre instance](#gitlab-auto-heberge).
 
-Mav accepte les jetons GitHub classiques ou fine-grained et les jetons GitLab, y compris administrateur, avec les scopes que vous choisissez. Un jeton qui vit plus de 90 jours ou sans expiration est accepté avec un avertissement.
+Mav accepte les jetons GitHub classiques ou fine-grained et les jetons GitLab, y compris administrateur, avec les scopes que vous choisissez. Un jeton qui vit plus de 90 jours ou sans expiration est accepté avec un avertissement. Ces mêmes comptes servent aussi à Mav dans la conversation : il peut lister les dépôts et appeler l'API GitHub/GitLab avec vos droits, sans jamais voir le jeton.
 
 Rien n'est ouvert aux agents tant que vous ne l'avez pas permis, **agent par agent et dépôt par dépôt** :
 

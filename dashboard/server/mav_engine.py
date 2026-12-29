@@ -401,6 +401,11 @@ def write_agents(text: str) -> dict:
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
     mark_pending("Custom instructions")
+    try:
+        import mav_agents  # noqa: PLC0415
+        mav_agents.sync_agents_base()
+    except Exception:  # noqa: BLE001
+        pass
     return {"ok": True, "path": str(p)}
 
 
@@ -548,6 +553,7 @@ def _raw_mcp() -> dict:
 # set up by the web app itself. They call back into the web app, which knows
 # whose conversation asks; a token keeps everyone else out.
 MEMORY_TOOL = Path(__file__).resolve().parents[1] / "tools" / "mav_memory.py"
+GIT_TOOL = Path(__file__).resolve().parents[1] / "tools" / "mav_git.py"
 
 
 def agent_token() -> str:
@@ -585,6 +591,24 @@ def ensure_memory_tool() -> bool:
     ok = bool(add_mcp_entry("memory", want).get("ok"))
     # Mav's own part, restarted for at once by the caller: not a change the
     # person has to apply.
+    _pending.pop("Connections", None)
+    return ok
+
+
+def ensure_git_tool() -> bool:
+    """Write (or fix) the "git" connection: Mav's own GitHub/GitLab tools,
+    using the same accounts as the coding agents, through the web app."""
+    api = os.environ.get("MAV_AGENT_API_URL") or f"http://127.0.0.1:{mav_core.PORT}"
+    want = {
+        "type": "local",
+        "command": [sys.executable, str(GIT_TOOL)],
+        "environment": {"MAV_AGENT_API_URL": api, "MAV_AGENT_TOKEN": agent_token()},
+        "enabled": True,
+    }
+    mcp = _raw_mcp()
+    if mcp.get("git") == want:
+        return False
+    ok = bool(add_mcp_entry("git", want).get("ok"))
     _pending.pop("Connections", None)
     return ok
 
