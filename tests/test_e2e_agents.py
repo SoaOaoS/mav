@@ -170,7 +170,8 @@ class AgentsE2E(unittest.TestCase):
         card.locator(f":text('{gl.url.removeprefix('https://')}')").wait_for()
 
         card.locator('[data-cli="git-connect"]').click()
-        page.wait_for_selector("#modalBody :text('Do you administer this GitLab?')")
+        page.wait_for_selector("#gitToken")
+        page.wait_for_selector("#modalBody :text('personal, project or bot token')")
         self.assertTrue(page.get_attribute("#modalBody a", "href").startswith(gl.url))
         page.fill("#gitToken", GITLAB_PAT)
         page.click("#modalFoot .btn-primary")
