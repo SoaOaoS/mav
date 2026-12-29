@@ -20,6 +20,10 @@ function openSettingsTab(tab) {
   $$("[data-stab]").forEach((t) =>
     t.classList.toggle("is-active", t.dataset.stab === tab),
   );
+  // On a phone the sections are one row that scrolls: show the one chosen.
+  const side = $(".settings-side");
+  const on = $("[data-stab].is-active");
+  if (side && on) side.scrollLeft += on.getBoundingClientRect().left - side.getBoundingClientRect().left - 60;
   $$(".spanel").forEach((p) =>
     p.classList.toggle("is-active", p.id === `spanel-${tab}`),
   );
