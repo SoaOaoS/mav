@@ -1020,9 +1020,16 @@ def start_update() -> dict:
         return {"ok": True, "already": True}
     if not Path(mav_core.MAV_CLI).exists():
         return {"ok": False, "error": "The mav command is not installed — run: sudo mav update"}
+    args = ["update", "--yes"]
+    # Install the release the panel advertises. `mav update` alone follows the
+    # saved channel, which can be main (after a lookup that failed once), and
+    # then the button would reinstall main and never reach the new release.
+    info = version_info()
+    if info.get("update_available") and _semver(info.get("latest", "")):
+        args += ["--to", info["latest"]]
     code, out = mav_core._run(
         ["systemd-run", "--unit=mav-update", "--collect", "--quiet",
-         "--description=Mav update", mav_core.MAV_CLI, "update", "--yes"],
+         "--description=Mav update", mav_core.MAV_CLI, *args],
         timeout=15,
     )
     if code != 0:

@@ -66,7 +66,12 @@ echo v1.2.0 >"$T/etc/version"
 check "already up to date"   "Already up to date (v1.2.0)"   "$MAV" update
 check "--force reinstalls"   "installer args=--update version=v1.2.0" "$MAV" update --force
 STUB_DL_FAIL=1 check "download fails → local copy" "installer args=--update version=v1.2.0 channel=" "$MAV" update --force
+echo main@2026-01-01 >"$T/etc/version"
 STUB_NO_RELEASE=1 check "no release → main"  "tar.gz/refs/heads/main" "$MAV" update
+echo v1.2.0 >"$T/etc/version"
+# A release install never switches to main on a failed lookup (GitHub's
+# feeds lag right after a release; the switch stuck and updates followed main).
+STUB_NO_RELEASE=1 check "release stays on releases" "Could not reach GitHub" "$MAV" update
 # The API may be reachable even when the Atom feed is not: fall back to it.
 STUB_NO_ATOM=1 STUB_API_OK=1 check "atom unreachable → API fallback" "latest:    v1.5.0" "$MAV" version
 # Regression: the API is rate-limited (403) by default in the stub, so the

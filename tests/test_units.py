@@ -1195,3 +1195,43 @@ class EngineVersion(unittest.TestCase):
         self.assertTrue(docker and installer)
         self.assertRegex(docker.group(1), r"^\d+\.\d+\.\d+$")  # never "latest"
         self.assertEqual(docker.group(1), installer.group(1))
+
+
+class UpdateTarget(unittest.TestCase):
+    """The update button installs the release the panel shows, even when the
+    saved channel is not releases (a failed lookup used to switch to main)."""
+
+    def _run(self, info):
+        from unittest import mock
+
+        import mav_engine
+
+        tmp = Path(tempfile.mkdtemp()) / "mav"
+        tmp.write_text("#!/bin/sh\n")
+        tmp.chmod(0o755)
+        calls = []
+
+        def fake_run(cmd, timeout=20):
+            calls.append(cmd)
+            return 0, ""
+
+        with mock.patch.object(mav_engine, "version_info", lambda *a, **k: info), \
+                mock.patch.object(mav_engine, "update_running", lambda: False), \
+                mock.patch.object(mav_engine.mav_core, "IN_DOCKER", False), \
+                mock.patch.object(mav_engine.mav_core, "MAV_CLI", str(tmp)), \
+                mock.patch.object(mav_engine.mav_core, "_run", fake_run):
+            res = mav_engine.start_update()
+        return res, calls
+
+    def test_button_asks_for_the_advertised_release(self):
+        res, calls = self._run({"installed": "main@2026-12-29", "latest": "v3.8.4",
+                                "update_available": True})
+        self.assertTrue(res["ok"])
+        self.assertEqual(calls[0][-2:], ["--to", "v3.8.4"])
+        self.assertEqual(calls[0][:2], ["systemd-run", "--unit=mav-update"])
+
+    def test_no_target_when_up_to_date(self):
+        res, calls = self._run({"installed": "v3.8.4", "latest": "v3.8.4",
+                                "update_available": False})
+        self.assertTrue(res["ok"])
+        self.assertEqual(calls[0][-2:], ["update", "--yes"])
